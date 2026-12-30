@@ -60,6 +60,13 @@ struct CaptureSheet: View {
     @State private var projPick: String?
     @State private var allProj = false
     @State private var saving = false
+    /// "wallet" was said and it isn't sure he means his Wallet: asked before anything is saved; the line he said No to
+    @State private var walletAsk = false
+    @State private var walletNo: String?
+    /// why the Wallet didn't take it, said here: the app's own alert can't come up over this sheet
+    @State private var walletProblem: String?
+    /// a photo came from Photos or another app, so its original stays there
+    @State private var fromElsewhere = false
     /// the last sort, for its Filed list: where each part went, Move it, Not what I meant (Dec 11 2026)
     @State private var filedOut: SortIt.Outcome?
     @State private var filedWords = ""
@@ -124,10 +131,23 @@ struct CaptureSheet: View {
     private var askProj: Bool { isNote && proj == nil && !projPicked && toProj.ask && !projects.isEmpty }
     /// A line that can plan days: typed here with nothing said about what it is ("task:", a kind or a project picked, a photo, a meeting)
     private var canStretch: Bool { canIdea && kindPick == nil && !guess.said && photo == nil && start.recording == nil && !projPicked }
+    /// "add to wallet", in the line or in the Claude field: it goes to the Wallet and nowhere else (Sources/Wallet/WalletIn.swift). Asked
+    /// before anything that files, plans or sends the line.
+    private var wallet: WalletCatch.Says {
+        let ask = claudeAsk ?? ""
+        switch (WalletCatch.read(title), WalletCatch.read(ask)) {
+        case (.yes(let a), .yes(let b)): return .yes([a, b].filter { !$0.isEmpty }.joined(separator: "\n"))
+        case (.yes(let a), _): return .yes([a, ask.trimmingCharacters(in: .whitespacesAndNewlines)].filter { !$0.isEmpty }.joined(separator: "\n"))
+        case (_, .yes(let b)): return .yes([lineWords, b].filter { !$0.isEmpty }.joined(separator: "\n"))
+        case (.no, .no): return .no
+        default: return .maybe
+        }
+    }
+    private var toWallet: Bool { if case .yes = wallet { return true } else { return false } }
     private var lineWords: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
     /// what it will plan, once the line is read
     private var planning: StretchLine? { canStretch && stretchFor == lineWords ? stretch : nil }
-    private var canAdd: Bool { isNote || (parsed.kind == .task && parsed.ok) }
+    private var canAdd: Bool { toWallet || isNote || (parsed.kind == .task && parsed.ok) }
 
     /// Task | Idea, over the card
     private var kindSwitch: some View {
@@ -179,8 +199,12 @@ struct CaptureSheet: View {
     private var ideaCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(isSort ? "Claude sorts" : "Add an idea").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
-                Text(guess.kind == "idea" ? guess.text : title.trimmingCharacters(in: .whitespacesAndNewlines)).foregroundColor(Kit.ink)
+                if toWallet {
+                    Label("Goes in your Wallet", systemImage: "lock").foregroundStyle(Kit.ink).accessibilityIdentifier("capture-wallet")
+                } else {
+                    Text(isSort ? "Claude sorts" : "Add an idea").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
+                    Text(guess.kind == "idea" ? guess.text : title.trimmingCharacters(in: .whitespacesAndNewlines)).foregroundColor(Kit.ink)
+                }
             }
             .font(.nx(size: 18, .semibold))
             if let photo {
@@ -203,7 +227,11 @@ struct CaptureSheet: View {
                 }
                 .accessibilityIdentifier("capture-photo")
             }
-            if let proj {
+            if toWallet {
+                Text("Locked at once, and kept nowhere else. Claude doesn’t see it.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                if saving { ProgressView().controlSize(.small) }
+                if let walletProblem { Text(walletProblem).font(.nx(.footnote)).foregroundStyle(Theme.late).accessibilityIdentifier("capture-wallet-problem") }
+            } else if let proj {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     goesToProject(proj.name)
                         .font(.nx(.footnote)).foregroundStyle(Kit.muted)
@@ -286,15 +314,55 @@ struct CaptureSheet: View {
 
     var body: some View {
         NavigationStack {
+            page
+            .fullScreenCover(isPresented: $snapping) {
+                SnapCamera { image in
+                    snapping = false
+                    if let image { addPhoto(image) }
+                    focused = true
+                }
+                .ignoresSafeArea()
+            }
+            .task(id: title) {
+                try? await Task.sleep(for: .milliseconds(120))
+                if !Task.isCancelled && canStretch && wallet == .no { await readStretch(lineWords) }
+            }
+            .photosPicker(isPresented: $library, selection: $photoItems, maxSelectionCount: 30, matching: .images)
+            .walletCovered(toWallet)
+            .walletAsk($walletAsk) { yes in
+                if yes { keepInWallet(lineWords) } else { walletNo = title; addIt() }
+            }
+            .onChange(of: title) {
+                reparse()
+                walletProblem = nil
+                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = onAdded != nil && asTask ? "task" : nil; projPicked = false; projPick = nil }
+            }
+            .onChange(of: photoItems) {
+                let items = photoItems
+                guard !items.isEmpty else { return }
+                photoItems = []
+                fromElsewhere = true
+                Task {
+                    for item in items {
+                        if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { addPhoto(img) }
+                        else { store.problem = "Couldn't read that photo." }
+                    }
+                }
+            }
+        }
+    }
+
+    // apart from the body: with every box, sheet and onChange in one chain the Mac's compiler can run past its time (docs/ci-lessons.md)
+    private var page: some View {
             ScrollView {
                 ScrollViewReader { slide in
                 VStack(alignment: .leading, spacing: 14) {
-                    if canIdea && start.recording == nil && (!title.isEmpty || photo != nil) { kindSwitch }
-                    if let planning { stretchCard(planning) } else if isNote { ideaCard } else {
+                    if canIdea && !toWallet && start.recording == nil && (!title.isEmpty || photo != nil) { kindSwitch }
+                    if toWallet { ideaCard } else if let planning { stretchCard(planning) } else if isNote { ideaCard } else {
                         card
                         fields
                     }
-                    if !isNote && (pickingDue || pickingPlan) { picker }
+                    if !isNote && !toWallet && (pickingDue || pickingPlan) { picker }
                     if let f = filedOut, !undone { filedBlock(f).id("filed") }
                     if !added.isEmpty || undone {
                         VStack(alignment: .leading, spacing: 6) {
@@ -331,7 +399,7 @@ struct CaptureSheet: View {
             }
             .onAppear {
                 if title.isEmpty, let text = start.text { title = text }
-                if photo == nil, let d = start.photo, let img = UIImage(data: d) { photo = img }
+                if photo == nil, let d = start.photo, let img = UIImage(data: d) { photo = img; fromElsewhere = true }
                 if onAdded != nil && asTask { kindPick = "task" }
                 reparse()
                 // the Action button's Capture anything, Go's Photo and the +'s Photo open on the camera; else the keyboard is up
@@ -339,35 +407,6 @@ struct CaptureSheet: View {
                 opened = true
                 if parent == nil { loadProjects() }
             }
-            .fullScreenCover(isPresented: $snapping) {
-                SnapCamera { image in
-                    snapping = false
-                    if let image { addPhoto(image) }
-                    focused = true
-                }
-                .ignoresSafeArea()
-            }
-            .task(id: title) {
-                try? await Task.sleep(for: .milliseconds(120))
-                if !Task.isCancelled && canStretch { await readStretch(lineWords) }
-            }
-            .photosPicker(isPresented: $library, selection: $photoItems, maxSelectionCount: 30, matching: .images)
-            .onChange(of: title) {
-                reparse()
-                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = onAdded != nil && asTask ? "task" : nil; projPicked = false; projPick = nil }
-            }
-            .onChange(of: photoItems) {
-                let items = photoItems
-                guard !items.isEmpty else { return }
-                photoItems = []
-                Task {
-                    for item in items {
-                        if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { addPhoto(img) }
-                        else { store.problem = "Couldn't read that photo." }
-                    }
-                }
-            }
-        }
     }
 
     // MARK: the line, and what was read
@@ -1015,6 +1054,11 @@ struct CaptureSheet: View {
     private func sortAgain() {
         let fix = fixText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let f = filedOut, !fix.isEmpty, !saving else { return }
+        // (Claude has read it by now, so this can't quietly make it look as if it hadn't)
+        if case .yes = WalletCatch.read(fix) {
+            store.problem = "This was captured the usual way, so Claude has read it. Press Undo, then capture it again with “add to wallet”."
+            return
+        }
         let folder: URL = store.folder
         let words = filedWords
         let rec = start.recording
@@ -1042,6 +1086,12 @@ struct CaptureSheet: View {
 
     private func addIt() {
         if saving { return }
+        // before anything reads, plans, files or sends the line
+        switch wallet {
+        case .yes(let words): keepInWallet(words); return
+        case .maybe where walletNo != title: walletAsk = true; return
+        default: break
+        }
         // Add right after typing: the line is read first, so days to work on something aren't sent to Claude
         let words: String = lineWords
         if canStretch && !words.isEmpty && stretchFor != words {
@@ -1065,6 +1115,47 @@ struct CaptureSheet: View {
         if isSort { addSort(); return }
         if isIdea { addIdea(); return }
         addTask()
+    }
+
+    /// The line and its photos into the Wallet, and out of this sheet once they are in. Nothing of them is said back or can be had from Undo.
+    private func keepInWallet(_ words: String) {
+        let images: [UIImage] = photo.map { [$0] + more } ?? []
+        if words.isEmpty && images.isEmpty {
+            // only "add to wallet": its own form, empty
+            title = ""
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { store.walletIn = .init(start: .new) }
+            return
+        }
+        saving = true
+        walletProblem = nil
+        Task { @MainActor in
+            let things = await WalletIn.things(images)
+            guard things.count == images.count else { saving = false; walletProblem = "A photo couldn’t be read. Nothing was kept."; return }
+            let r = await WalletIn.keep(said: words, things: things, original: fromElsewhere && !images.isEmpty)
+            saving = false
+            switch r {
+            case .failed(let why): walletProblem = why
+            case .kept(let what, let line):
+                if let f = filedOut { added.append(contentsOf: f.filed) }
+                filedOut = nil
+                sortUndo = nil
+                undone = false
+                title = ""
+                claudeAsk = nil
+                walletNo = nil
+                kindPick = nil
+                photo = nil
+                photoItems = []
+                more = []
+                fromElsewhere = false
+                stretch = nil
+                stretchFor = ""
+                added.append(line)
+                store.toast = .wallet(line, what, store)
+                focused = true
+            }
+        }
     }
 
     private func addTask() {

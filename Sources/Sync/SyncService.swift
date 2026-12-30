@@ -257,9 +257,11 @@ final class SyncService {
 
     /// iOS woke the app in the background: one cycle, so reminders see what changed on the laptop.
     /// (The client takes one cycle at a time, so this waits for the loop's own if one is running.)
-    func backgroundCycle(_ shared: NexusStore) async {
+    /// The answer: what it moved; nil when it didn't go through.
+    @discardableResult
+    func backgroundCycle(_ shared: NexusStore) async -> SyncReport? {
         if store == nil { attach(shared) } // launched straight into the background: no window attached it yet
-        guard enabled, let client else { return }
+        guard enabled, let client else { return nil }
         await Self.hand(takeHints(), to: client)
         if case .synced(let r)? = try? await client.cycle() {
             lastSynced = Date()
@@ -268,7 +270,15 @@ final class SyncService {
                 store?.reload()
                 NotificationCenter.default.post(name: NexusStore.readAgain, object: store, userInfo: ["touched": r.pulled])
             }
+            return r
         }
+        return nil
+    }
+
+    /// What the hub says of itself now (the Wallet asks it before the first one is made).
+    func hubHello() async throws -> HubHello {
+        guard let presenceTransport else { throw SyncError.offline("") }
+        return try await presenceTransport.hello()
     }
 
     private enum Next {

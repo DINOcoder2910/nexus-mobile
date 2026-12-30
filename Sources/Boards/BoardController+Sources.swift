@@ -112,6 +112,7 @@ extension BoardController {
     func pasteFromKeys() { if !readOnly, let u = Self.copiedLink() { addLink(u) } }
     private static func copiedLink() -> String? {
         if let t = SourceTest.copied { return SourceCard.linkOnly(t) }
+        if WalletClipboard.holds { return nil }
         let b = UIPasteboard.general
         return (b.string ?? b.url?.absoluteString).flatMap { SourceCard.linkOnly($0) }
     }
@@ -119,6 +120,7 @@ extension BoardController {
     /// Insert › Paste a link.
     func pasteLink() {
         guard !readOnly else { return }
+        if WalletClipboard.holds { toast(WalletClipboard.refusal, hold: 2.5); return }
         guard let u = Self.copiedLink() else { toast("Copy a web address first, then paste it here", hold: 2.5); return }
         addLink(u)
     }

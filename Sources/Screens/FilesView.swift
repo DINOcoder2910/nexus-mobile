@@ -486,6 +486,8 @@ struct FileEntry: Identifiable, Equatable {
         for u in urls {
             let name = u.lastPathComponent
             let r = rel.isEmpty ? name : rel + "/" + name
+            // the Wallet's sealed files, hidden ones shown or not: nothing to open here, and a delete would go to every device
+            if WalletFiles.has(r) { continue }
             if !showHidden && (name.hasPrefix(".") || SyncPaths.isIgnored(r)) { continue }
             let v = try? u.resourceValues(forKeys: Set(keys))
             let folder = v?.isDirectory ?? false

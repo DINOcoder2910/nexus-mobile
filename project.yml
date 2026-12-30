@@ -81,6 +81,18 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - com.adobe.pdf
+          # passes and pictures: Sources/Intents/ShareInSheet.swift asks where they go (a pass goes to the Wallet)
+          - CFBundleTypeName: Pass
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.apple.pkpass
+              - app.nexus.mobile.pkpasses
+          - CFBundleTypeName: Picture
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.image
           # books: copied into Books/ and opened (Sources/Books)
           - CFBundleTypeName: EPUB
             CFBundleTypeRole: Viewer
@@ -94,6 +106,14 @@ targets:
               - public.audio
               - com.apple.m4a-audio
               - public.mpeg-4-audio
+        # several passes in one file: named here in case iOS has no name of its own for the ending
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: app.nexus.mobile.pkpasses
+            UTTypeDescription: Passes
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [pkpasses]
+              public.mime-type: [application/vnd.apple.pkpasses]
         UIRequiresFullScreen: false
         # the iPad can have several Nexus windows (side by side, Stage Manager); each has its own task panel, add sheet and Undo
         UIApplicationSceneManifest:
@@ -106,9 +126,9 @@ targets:
         NexusBuild: $(NEXUS_BUILD)
         # when the cloud build made it (NEXUS_BUILT, UTC): What's new and the laptop's Roadmap › Ships list what came after it
         NexusBuilt: $(NEXUS_BUILT)
-        NSCameraUsageDescription: Nexus scans pages into a new board or a practice sheet into your study folder, films a class, snaps the board while recording, reads the code your laptop shows to pair with it, and translates the signs and menus you point it at in Travel.
+        NSCameraUsageDescription: Nexus scans pages into a new board or a practice sheet into your study folder, films a class, snaps the board while recording, reads the code your laptop shows to pair with it, takes a photo of a card or pass into your Wallet, and translates the signs and menus you point it at in Travel.
         # Clients: each code he makes and each access he changes from here is signed by a key only his face (or the passcode) opens
-        NSFaceIDUsageDescription: Nexus asks for your face before it makes a client's code or changes what someone gets.
+        NSFaceIDUsageDescription: Nexus asks for your face before it opens your Wallet, and before it makes a client's code or changes what someone gets.
         NSPhotoLibraryUsageDescription: Nexus puts a photo on a new board, sends photos and videos to your other devices through Drop, or to a friend in Messages.
         NSPhotoLibraryAddUsageDescription: Nexus saves a film or picture you share from Studio to your photos when you choose Save.
         NSMicrophoneUsageDescription: Nexus listens while you hold the tutor button, records meetings and classes when you ask it to, records voice notes in Messages, and hears what you want translated in Travel.

@@ -2582,6 +2582,478 @@ public func FfiConverterTypeStudySheetList_lower(_ value: StudySheetList) -> UIn
 
 
 
+
+
+/**
+ * The Wallet open, with all of its parts or some. Safe from any thread, one call at a time.
+ */
+public protocol WalletProtocol: AnyObject, Sendable {
+    
+    func add(kind: String, fields: String, photos: [WalletPhoto], now: Int64) throws  -> String
+    
+    func addPhoto(item: String, photo: WalletPhoto, now: Int64) throws 
+    
+    /**
+     * Change the locks, on the wallet as it is open now: everything sealed again under `recovery` at the next epoch (again: goes
+     * on). Then keep `recovery` in the old key's place, open that epoch, and call `finish_locks` there. Answers the new epoch's report.
+     */
+    func changeLocks(recovery: String, now: Int64) throws  -> String
+    
+    /**
+     * What a device changed under the old key and this epoch doesn't have: JSON array of rows, as the old epoch has them.
+     */
+    func changedUnderOld(folders: WalletFolders, oldRecovery: String, oldEpoch: UInt32, now: Int64, here: Int64) throws  -> String
+    
+    /**
+     * Changed fields; null empties one.
+     */
+    func edit(item: String, changes: String, now: Int64) throws 
+    
+    /**
+     * On the new epoch: drop the old one's files. `rest`: also what only the old one has, once he has seen it. `{"left"}`: files that stayed.
+     */
+    func finishLocks(folders: WalletFolders, oldRecovery: String, oldEpoch: UInt32, rest: Bool) throws  -> String
+    
+    /**
+     * One item; its secrets only by name.
+     */
+    func item(item: String, now: Int64, here: Int64) throws  -> String
+    
+    /**
+     * Take a started change back, before `finish_locks`.
+     */
+    func leaveLocks(recovery: String) throws 
+    
+    /**
+     * Everything open, without secrets: JSON array.
+     */
+    func list(now: Int64, here: Int64) throws  -> String
+    
+    /**
+     * Read the folders again, after a sync. The answer is what `report` gives.
+     */
+    func load() throws  -> String
+    
+    /**
+     * Drop the keys and everything open; every later call says it is locked.
+     */
+    func lock() 
+    
+    func photo(item: String, field: String) throws  -> Data
+    
+    /**
+     * `{"wallet", "epoch"}`, to keep with the key.
+     */
+    func place() throws  -> String
+    
+    func removeForGood(item: String, now: Int64) throws 
+    
+    /**
+     * What the last look at the folders found, in numbers.
+     */
+    func report() throws  -> String
+    
+    func search(query: String, now: Int64, here: Int64) throws  -> String
+    
+    /**
+     * One secret, in plain text.
+     */
+    func secret(item: String, field: String) throws  -> String
+    
+    /**
+     * Say what it is; the answer is its id from now on.
+     */
+    func setKind(item: String, kind: String, now: Int64) throws  -> String
+    
+}
+/**
+ * The Wallet open, with all of its parts or some. Safe from any thread, one call at a time.
+ */
+open class Wallet: WalletProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nexus_core_ffi_fn_clone_wallet(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nexus_core_ffi_fn_free_wallet(handle, $0) }
+    }
+
+    
+    /**
+     * The first wallet, only where there is none. Keep `recovery` before calling this.
+     */
+public static func make(folders: WalletFolders, recovery: String, device: String, now: Int64)throws  -> Wallet  {
+    return try  FfiConverterTypeWallet_lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_constructor_wallet_make(
+        FfiConverterTypeWalletFolders_lower(folders),
+        FfiConverterString.lower(recovery),
+        FfiConverterString.lower(device),
+        FfiConverterInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * All of it, with the recovery key.
+     */
+public static func `open`(folders: WalletFolders, wallet: String, epoch: UInt32, recovery: String, device: String)throws  -> Wallet  {
+    return try  FfiConverterTypeWallet_lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_constructor_wallet_open(
+        FfiConverterTypeWalletFolders_lower(folders),
+        FfiConverterString.lower(wallet),
+        FfiConverterUInt32.lower(epoch),
+        FfiConverterString.lower(recovery),
+        FfiConverterString.lower(device),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * One part, with its own key.
+     */
+public static func openPart(folders: WalletFolders, wallet: String, epoch: UInt32, part: String, partKey: Data, device: String)throws  -> Wallet  {
+    return try  FfiConverterTypeWallet_lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_constructor_wallet_open_part(
+        FfiConverterTypeWalletFolders_lower(folders),
+        FfiConverterString.lower(wallet),
+        FfiConverterUInt32.lower(epoch),
+        FfiConverterString.lower(part),
+        FfiConverterData.lower(partKey),
+        FfiConverterString.lower(device),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+open func add(kind: String, fields: String, photos: [WalletPhoto], now: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_add(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(kind),
+        FfiConverterString.lower(fields),
+        FfiConverterSequenceTypeWalletPhoto.lower(photos),
+        FfiConverterInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+open func addPhoto(item: String, photo: WalletPhoto, now: Int64)throws   {try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_add_photo(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(item),
+        FfiConverterTypeWalletPhoto_lower(photo),
+        FfiConverterInt64.lower(now),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Change the locks, on the wallet as it is open now: everything sealed again under `recovery` at the next epoch (again: goes
+     * on). Then keep `recovery` in the old key's place, open that epoch, and call `finish_locks` there. Answers the new epoch's report.
+     */
+open func changeLocks(recovery: String, now: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_change_locks(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(recovery),
+        FfiConverterInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What a device changed under the old key and this epoch doesn't have: JSON array of rows, as the old epoch has them.
+     */
+open func changedUnderOld(folders: WalletFolders, oldRecovery: String, oldEpoch: UInt32, now: Int64, here: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_changed_under_old(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeWalletFolders_lower(folders),
+        FfiConverterString.lower(oldRecovery),
+        FfiConverterUInt32.lower(oldEpoch),
+        FfiConverterInt64.lower(now),
+        FfiConverterInt64.lower(here),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Changed fields; null empties one.
+     */
+open func edit(item: String, changes: String, now: Int64)throws   {try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_edit(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(item),
+        FfiConverterString.lower(changes),
+        FfiConverterInt64.lower(now),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * On the new epoch: drop the old one's files. `rest`: also what only the old one has, once he has seen it. `{"left"}`: files that stayed.
+     */
+open func finishLocks(folders: WalletFolders, oldRecovery: String, oldEpoch: UInt32, rest: Bool)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_finish_locks(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeWalletFolders_lower(folders),
+        FfiConverterString.lower(oldRecovery),
+        FfiConverterUInt32.lower(oldEpoch),
+        FfiConverterBool.lower(rest),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * One item; its secrets only by name.
+     */
+open func item(item: String, now: Int64, here: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_item(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(item),
+        FfiConverterInt64.lower(now),
+        FfiConverterInt64.lower(here),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Take a started change back, before `finish_locks`.
+     */
+open func leaveLocks(recovery: String)throws   {try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_leave_locks(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(recovery),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Everything open, without secrets: JSON array.
+     */
+open func list(now: Int64, here: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_list(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(now),
+        FfiConverterInt64.lower(here),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Read the folders again, after a sync. The answer is what `report` gives.
+     */
+open func load()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_load(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Drop the keys and everything open; every later call says it is locked.
+     */
+open func lock()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_lock(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+open func photo(item: String, field: String)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_photo(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(item),
+        FfiConverterString.lower(field),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * `{"wallet", "epoch"}`, to keep with the key.
+     */
+open func place()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_place(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+open func removeForGood(item: String, now: Int64)throws   {try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_remove_for_good(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(item),
+        FfiConverterInt64.lower(now),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * What the last look at the folders found, in numbers.
+     */
+open func report()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_report(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+open func search(query: String, now: Int64, here: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_search(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(query),
+        FfiConverterInt64.lower(now),
+        FfiConverterInt64.lower(here),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * One secret, in plain text.
+     */
+open func secret(item: String, field: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_secret(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(item),
+        FfiConverterString.lower(field),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Say what it is; the answer is its id from now on.
+     */
+open func setKind(item: String, kind: String, now: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_wallet_set_kind(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(item),
+        FfiConverterString.lower(kind),
+        FfiConverterInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWallet: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = Wallet
+
+    public static func lift(_ handle: UInt64) throws -> Wallet {
+        return Wallet(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: Wallet) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Wallet {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: Wallet, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWallet_lift(_ handle: UInt64) throws -> Wallet {
+    return try FfiConverterTypeWallet.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWallet_lower(_ value: Wallet) -> UInt64 {
+    return FfiConverterTypeWallet.lower(value)
+}
+
+
+
+
 public struct CaptureName: Equatable, Hashable {
     public var id: String
     public var name: String
@@ -6630,6 +7102,189 @@ public func FfiConverterTypeStudyWord_lower(_ value: StudyWord) -> RustBuffer {
 }
 
 
+/**
+ * The two folders: `<data folder>/wallet`, and this device's own outside it.
+ */
+public struct WalletFolders: Equatable, Hashable {
+    public var synced: String
+    public var keep: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(synced: String, keep: String) {
+        self.synced = synced
+        self.keep = keep
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension WalletFolders: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWalletFolders: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WalletFolders {
+        return
+            try WalletFolders(
+                synced: FfiConverterString.read(from: &buf), 
+                keep: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WalletFolders, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.synced, into: &buf)
+        FfiConverterString.write(value.keep, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWalletFolders_lift(_ buf: RustBuffer) throws -> WalletFolders {
+    return try FfiConverterTypeWalletFolders.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWalletFolders_lower(_ value: WalletFolders) -> RustBuffer {
+    return FfiConverterTypeWalletFolders.lower(value)
+}
+
+
+/**
+ * A photo or file to add: `field` starts with "photo" or "file", `kind` is its type ("image/jpeg").
+ */
+public struct WalletPhoto: Equatable, Hashable {
+    public var field: String
+    public var kind: String
+    public var bytes: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(field: String, kind: String, bytes: Data) {
+        self.field = field
+        self.kind = kind
+        self.bytes = bytes
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension WalletPhoto: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWalletPhoto: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WalletPhoto {
+        return
+            try WalletPhoto(
+                field: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterString.read(from: &buf), 
+                bytes: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WalletPhoto, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.field, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterData.write(value.bytes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWalletPhoto_lift(_ buf: RustBuffer) throws -> WalletPhoto {
+    return try FfiConverterTypeWalletPhoto.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWalletPhoto_lower(_ value: WalletPhoto) -> RustBuffer {
+    return FfiConverterTypeWalletPhoto.lower(value)
+}
+
+
+/**
+ * What adding while locked needs, none of it secret: kept with the app and its share sheet, new after Change the locks.
+ */
+public struct WalletSlot: Equatable, Hashable {
+    public var wallet: String
+    public var epoch: UInt32
+    public var dropKey: Data
+    public var device: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(wallet: String, epoch: UInt32, dropKey: Data, device: String) {
+        self.wallet = wallet
+        self.epoch = epoch
+        self.dropKey = dropKey
+        self.device = device
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension WalletSlot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWalletSlot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WalletSlot {
+        return
+            try WalletSlot(
+                wallet: FfiConverterString.read(from: &buf), 
+                epoch: FfiConverterUInt32.read(from: &buf), 
+                dropKey: FfiConverterData.read(from: &buf), 
+                device: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WalletSlot, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.wallet, into: &buf)
+        FfiConverterUInt32.write(value.epoch, into: &buf)
+        FfiConverterData.write(value.dropKey, into: &buf)
+        FfiConverterString.write(value.device, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWalletSlot_lift(_ buf: RustBuffer) throws -> WalletSlot {
+    return try FfiConverterTypeWalletSlot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWalletSlot_lower(_ value: WalletSlot) -> RustBuffer {
+    return FfiConverterTypeWalletSlot.lower(value)
+}
+
+
 public 
 enum BackendError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -6969,6 +7624,81 @@ public func FfiConverterTypeStudyVerdict_lower(_ value: StudyVerdict) -> RustBuf
     return FfiConverterTypeStudyVerdict.lower(value)
 }
 
+
+
+public 
+enum WalletError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    case Wallet(reason: String
+    )
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension WalletError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWalletError: FfiConverterRustBuffer {
+    typealias SwiftType = WalletError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WalletError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .Wallet(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+
+         default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WalletError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        
+        case let .Wallet(reason):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(reason, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWalletError_lift(_ buf: RustBuffer) throws -> WalletError {
+    return try FfiConverterTypeWalletError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWalletError_lower(_ value: WalletError) -> RustBuffer {
+    return FfiConverterTypeWalletError.lower(value)
+}
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -8247,6 +8977,31 @@ fileprivate struct FfiConverterSequenceTypeStudyWord: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeStudyWord.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeWalletPhoto: FfiConverterRustBuffer {
+    typealias SwiftType = [WalletPhoto]
+
+    public static func write(_ value: [WalletPhoto], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeWalletPhoto.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WalletPhoto] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [WalletPhoto]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeWalletPhoto.read(from: &buf))
         }
         return seq
     }
@@ -9663,6 +10418,114 @@ public func studyUnits(text: String) -> StudyUnitsRead  {
     )
 })
 }
+/**
+ * An airline's barcode: `[{…}]`, each flight's fields for a pass; `[]` when it isn't one. `today` (YYYY-MM-DD) settles the year.
+ */
+public func walletBoardingPass(code: String, today: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_boarding_pass(
+        FfiConverterString.lower(code),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * Add while the Wallet is locked; the answer is for `wallet_take_back`.
+ */
+public func walletDrop(folders: WalletFolders, slot: WalletSlot, kind: String, fields: String, photos: [WalletPhoto], now: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_drop(
+        FfiConverterTypeWalletFolders_lower(folders),
+        FfiConverterTypeWalletSlot_lower(slot),
+        FfiConverterString.lower(kind),
+        FfiConverterString.lower(fields),
+        FfiConverterSequenceTypeWalletPhoto.lower(photos),
+        FfiConverterInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+/**
+ * The key that only adds: not a secret, kept with the app and its share sheet.
+ */
+public func walletDropKey(recovery: String, wallet: String)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_drop_key(
+        FfiConverterString.lower(recovery),
+        FfiConverterString.lower(wallet),uniffiCallStatus
+    )
+})
+}
+/**
+ * The kinds and their fields: `[{"kind", "part", "open": […], "secret": […]}]`.
+ */
+public func walletKinds() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_kinds(uniffiCallStatus
+    )
+})
+}
+/**
+ * The wallets in the folders: `[{"wallet", "epochs": [1]}]`.
+ */
+public func walletLook(folders: WalletFolders)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_look(
+        FfiConverterTypeWalletFolders_lower(folders),uniffiCallStatus
+    )
+})
+}
+/**
+ * A new recovery key, to show and have written down before `Wallet.make`.
+ */
+public func walletNewKey()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_new_key(uniffiCallStatus
+    )
+})
+}
+/**
+ * One part's own key ("locked", "logins", "travel"), for the Keychain item that opens with the app.
+ */
+public func walletPartKey(recovery: String, wallet: String, part: String)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_part_key(
+        FfiConverterString.lower(recovery),
+        FfiConverterString.lower(wallet),
+        FfiConverterString.lower(part),uniffiCallStatus
+    )
+})
+}
+/**
+ * A recovery key as typed, in its written form; or what is wrong with it.
+ */
+public func walletReadKey(typed: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_read_key(
+        FfiConverterString.lower(typed),uniffiCallStatus
+    )
+})
+}
+/**
+ * Undo of `wallet_drop`; false: the Wallet has taken it in already.
+ */
+public func walletTakeBack(folders: WalletFolders, slot: WalletSlot, drop: String)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeWalletError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_wallet_take_back(
+        FfiConverterTypeWalletFolders_lower(folders),
+        FfiConverterTypeWalletSlot_lower(slot),
+        FfiConverterString.lower(drop),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -10018,6 +10881,33 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_study_units() != 8504) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_boarding_pass() != 63802) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_drop() != 9902) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_drop_key() != 16078) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_kinds() != 18983) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_look() != 20003) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_new_key() != 43579) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_part_key() != 50292) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_read_key() != 39189) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_wallet_take_back() != 21140) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 23116) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -10123,6 +11013,60 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_method_studysheetlist_for_unit() != 28431) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_add() != 23867) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_add_photo() != 59102) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_change_locks() != 61022) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_changed_under_old() != 49425) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_edit() != 7468) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_finish_locks() != 22854) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_item() != 45160) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_leave_locks() != 51561) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_list() != 43766) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_load() != 20190) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_lock() != 17766) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_photo() != 54952) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_place() != 56248) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_remove_for_good() != 26969) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_report() != 15444) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_search() != 36753) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_secret() != 10347) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_wallet_set_kind() != 41902) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_constructor_backend_open() != 35324) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -10136,6 +11080,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_constructor_studysheetlist_new() != 30991) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_constructor_wallet_make() != 36084) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_constructor_wallet_open() != 33330) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_constructor_wallet_open_part() != 1526) {
         return InitializationResult.apiChecksumMismatch
     }
 

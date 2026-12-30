@@ -41,6 +41,7 @@ final class DeviceLinkService {
     /// What is on this device's clipboard, for the laptop (it lands on the laptop's clipboard with a notice).
     @discardableResult
     func sendClipboard() async -> String {
+        if WalletClipboard.holds { return said(WalletClipboard.refusal) }
         let pb = UIPasteboard.general
         var written: [String] = []
         var clip: [String: Any]?

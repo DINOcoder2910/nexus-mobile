@@ -29,11 +29,21 @@ struct SaveToNexusIntent: AppIntent {
         // sounds and films go to Recordings (read from their file, not into memory: an hour's voice memo is hundreds of MB)
         let isSound = { (f: IntentFile) in Shared.isSound(typeId: f.type?.identifier, name: f.filename) }
         let sounds = await ShareSounds.add(items.filter(isSound).map { f in ShareSounds.file(url: f.fileURL, name: f.filename, data: { f.data }) })
-        let rest = items.filter { !isSound($0) }
+        // passes go to the Wallet and nowhere else
+        let isPass = { (f: IntentFile) in WalletIn.isPass(name: f.filename, type: f.type?.identifier) }
+        let passes = items.filter(isPass).map { WalletThing(name: $0.filename, type: $0.type?.identifier, data: $0.data) }
+        var wallet: String?
+        if !passes.isEmpty {
+            switch await WalletIn.keep(said: "", things: passes) {
+            case .failed(let why): wallet = why
+            case .kept(_, let line): wallet = line
+            }
+        }
+        let rest = items.filter { !isSound($0) && !isPass($0) }
         let r = rest.isEmpty ? nil : ShareSave.save(rest.map { ($0.filename, $0.type?.identifier, $0.data) }, notebook: notebook, store: store)
-        if r?.anything == true || !sounds.added.isEmpty { await AppServices.sync.backgroundCycle(store) }
+        if r?.anything == true || !sounds.added.isEmpty || wallet != nil { await AppServices.sync.backgroundCycle(store) }
         // what each part did (the other things' "nothing kept" only when no sound was added either)
-        let said = [sounds.summary, (r?.anything == true || sounds.summary == nil) ? r?.summary : nil].compactMap { $0 }
+        let said = [sounds.summary, wallet, (r?.anything == true || (sounds.summary == nil && wallet == nil)) ? r?.summary : nil].compactMap { $0 }
         return .result(dialog: IntentDialog(stringLiteral: said.isEmpty ? "Nothing Nexus can keep was shared." : said.joined(separator: " ")))
     }
 }
@@ -89,7 +99,7 @@ enum ShareSounds {
 /// with the photo or link and his note; Claude sorts it), a notebook, or a place (a class's or project's files, or Drop).
 struct ShareToNexusIntent: AppIntent {
     static let title: LocalizedStringResource = "Share to Nexus"
-    static let description = IntentDescription("Opens Nexus on what you share: send it to Capture with a note for Claude, add it to a notebook, or put it in a course, a project or Drop.")
+    static let description = IntentDescription("Opens Nexus on what you share: send it to Capture with a note for Claude, lock it in your Wallet, add it to a notebook, or put it in a course, a project or Drop.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Items")
@@ -120,6 +130,14 @@ struct SaveTextToNexusIntent: AppIntent {
         AppServices.start()
         let store = AppServices.store
         store.reloadIfChanged()
+        if let words = WalletCatch.siri(text) {
+            switch await WalletIn.keep(said: words) {
+            case .failed(let why): return .result(dialog: IntentDialog(stringLiteral: why))
+            case .kept(_, let line):
+                await AppServices.sync.backgroundCycle(store)
+                return .result(dialog: IntentDialog(stringLiteral: line))
+            }
+        }
         let r = ShareSave.save([("text.txt", UTType.plainText.identifier, Data(text.utf8))], notebook: nil, store: store)
         if r.anything { await AppServices.sync.backgroundCycle(store) }
         return .result(dialog: IntentDialog(stringLiteral: r.summary))

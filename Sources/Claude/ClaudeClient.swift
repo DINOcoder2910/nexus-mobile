@@ -21,7 +21,9 @@ final class ClaudeClient: @unchecked Sendable {
     func stream(_ req: ClaudeRequest, onText: @escaping (String) -> Void) async throws -> ClaudeReply {
         let mode = await MainActor.run { ClaudeAccount.shared.mode }
         var r = req
-        switch Engines.engine(for: req.part, picks: EnginePicks.kept(), mode: mode) {
+        let engine = Engines.engine(for: req.part, picks: EnginePicks.kept(), mode: mode)
+        if req.quiet, let why = await Self.keeps(engine) { throw ClaudeError(why.his) }
+        switch engine {
         case .plan(let model):
             if let model { r.model = model }
             return try await plan(r, onText: onText)
@@ -31,6 +33,30 @@ final class ClaudeClient: @unchecked Sendable {
         case .g14(let model):
             return try await local(r, model: model, onText: onText)
         }
+    }
+
+    // MARK: a conversation that looked in the Wallet
+
+    /// Why what is said may not go there: whoever answers would keep a record of it, or can't be asked. nil: nothing is kept. In words for
+    /// him and for Claude. Asked before each turn's question, so another engine picked halfway is caught too.
+    static func keeps(_ engine: Engine) async -> (his: String, claude: String)? {
+        switch engine {
+        case .api: return nil
+        case .g14:
+            return ("This conversation looked in the Wallet, so it can’t go on with a model on the G14: Nexus can’t tell what that one keeps. Pick the plan or the API, or start a new conversation.", WalletClaude.otherModel)
+        case .plan:
+            guard let hello = try? await AppServices.sync.hubHello() else {
+                return ("Your hub can’t be reached just now, and this conversation looked in the Wallet: Nexus asks it first to keep no record. Try again when it can.", WalletClaude.noHub)
+            }
+            if hello.features.contains("quiet") { return nil }
+            return ("Your hub needs its update before this conversation goes on: it looked in the Wallet, and the hub’s old version keeps a record of what is said.", WalletClaude.oldHub)
+        }
+    }
+    /// The same, for a Wallet tool about to answer (the conversation is the "ask" part).
+    static func keepsAsk() async -> String? {
+        if ClaudeDemo.active { return nil }
+        let mode = await MainActor.run { ClaudeAccount.shared.mode }
+        return await keeps(Engines.engine(for: "ask", picks: EnginePicks.kept(), mode: mode))?.claude
     }
 
     // MARK: a model on the G14 (through the hub)
@@ -163,7 +189,7 @@ final class ClaudeClient: @unchecked Sendable {
         r.httpBody = Data(ClaudeWire.relayBody(req).text.utf8)
 
         let t0 = Date()
-        var reply = ClaudeReply(model: ClaudeModels.id(req.model), mode: .plan, sessionId: req.sessionId)
+        var reply = ClaudeReply(model: ClaudeModels.id(req.model), mode: .plan, sessionId: req.quiet ? nil : req.sessionId)
         do {
             let (bytes, resp) = try await session.bytes(for: r)
             let status = (resp as? HTTPURLResponse)?.statusCode ?? 0

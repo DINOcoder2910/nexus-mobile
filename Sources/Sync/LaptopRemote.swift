@@ -83,6 +83,7 @@ import NexusCore
             case .hi(let n):
                 name = n
                 state = .live
+                Task { @MainActor in WalletModel.shared.closeFor(.remote) }
                 ping()
                 timer?.invalidate()
                 timer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.ping() }

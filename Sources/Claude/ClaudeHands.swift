@@ -45,6 +45,7 @@ enum ClaudeHands {
     static func undo(_ u: ClaudeDo.Undo) async throws -> String? {
         if let steps = u.calendar { try AppServices.calendar.claudeUndo(steps); return nil }
         if u.closeTab != nil || u.showTab != nil || u.openAgain != nil { try undoTabs(u); return nil }
+        if let name = u.wallet { return try await WalletModel.shared.claudeUndo(name) }
         let store = AppServices.store
         if let why = store.snapshot.readOnlyReason { throw ClaudeDo.Problem(why) }
         let folder = store.folder

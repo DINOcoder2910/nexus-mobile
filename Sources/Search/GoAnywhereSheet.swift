@@ -633,6 +633,8 @@ struct GoAnywhereSheet: View {
         }
         if s.isDataFolder { place("stickies", "Sticky notes", "note.text", .stickyNotes, sub: "the notes on your laptop's desktop", also: "stickies post-it") }
         if s.isDataFolder { place("workshop", "Workshop", "cube", .workshop(""), sub: "the things you build: 3D model, parts and cost, print files, build steps") }
+        // (the place alone: nothing in the Wallet is ever listed here)
+        if s.isDataFolder { place("wallet", "Wallet", "wallet.pass", .wallet, sub: "passes, cards, IDs, passwords and keys", also: "boarding pass ticket passport card pin password key") }
         if s.isDataFolder { place("smarthome", "Smart home", "lightbulb.2", .smartHome, sub: "the lights, speakers, wake-up light and schedules", also: "lamp lamps bulb alexa echo homepod") }
         place("travel", "Travel", "airplane", .travel, sub: "currencies, a live translator, Japanese phrases", also: "currency converter translate translator camera japan trip yen exchange rate")
         if s.isDataFolder { place("printer", "3D printer", "printer", .printer, sub: "live, its camera, the print archive") }
@@ -1141,7 +1143,7 @@ struct GoAnywhereSheet: View {
             seen += 1
             if seen > 60_000 { break }
             let ext = u.pathExtension.lowercased()
-            if ext == "board" { e.skipDescendants(); continue }
+            if ext == "board" || e.level == 1 && WalletFiles.has(u.lastPathComponent) { e.skipDescendants(); continue }
             guard fileKinds.contains(ext) else { continue }
             let full = u.resolvingSymlinksInPath().standardizedFileURL.path
             if full.hasPrefix(base.path + "/") { out.append(String(full.dropFirst(base.path.count + 1))) }
@@ -1248,7 +1250,7 @@ struct GoAnywhereSheet: View {
         case .task(let id): afterClose { store.openTaskId = id }
         case .capture(let text): afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil, text: text) }
         case .newTask: afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
-        case .ask(let text): afterClose { ClaudeChatSession.open(looking: nil, draft: text) }
+        case .ask(let text): afterClose { ClaudeChatSession.open(looking: nil, draft: text, typed: true) }
         case .day(let iso):
             store.calendarDay = iso
             go(.calendar)
