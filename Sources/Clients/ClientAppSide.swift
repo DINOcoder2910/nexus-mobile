@@ -10,10 +10,12 @@ struct ClientAppSide: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
     @State private var lib = ClientsLibrary.shared
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact }
 
     var body: some View {
         if let c = lib.list?[client] {
-            VStack(alignment: .leading, spacing: space.partGap) {
+            VStack(alignment: .leading, spacing: phone ? 6 : space.partGap) {
                 updates(c)
                 runs(c)
                 if let w = ClientProject.of(c, in: store.snapshot) {
@@ -27,8 +29,7 @@ struct ClientAppSide: View {
     }
 
     private func updates(_ c: Client) -> some View {
-        ClientPart {
-            ClientPartHead(name: "Updates", id: "client-overview-updates") { show(.updates(client: c.id)) }
+        ClientFold(name: "Updates", id: "client-overview-updates", open: { show(.updates(client: c.id)) }) {
             if c.lastVersions.isEmpty { Text("Nothing sent yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
             ForEach(c.lastVersions) { v in
                 if v.id != c.lastVersions.first?.id { Kit.line.frame(height: 1) }
@@ -50,8 +51,7 @@ struct ClientAppSide: View {
     @ViewBuilder private func runs(_ c: Client) -> some View {
         let facts = c.runs(now: Date())
         if !facts.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                title("How it runs")
+            part("How it runs", "runs") {
                 DetailFacts(facts.map { DetailFact($0.name, $0.words) })
             }
             .accessibilityElement(children: .contain)
@@ -65,8 +65,7 @@ struct ClientAppSide: View {
         let tasks = Clients.next(p.id, from: store.planning.open)
         let asked = store.snapshot.tasks.values.filter { $0.isQuestion && !$0.done && !$0.someday && $0.workstream == p.id }.count
         if !tasks.isEmpty || asked > 0 {
-            VStack(alignment: .leading, spacing: 10) {
-                title("Next on the project")
+            part("Next on the project", "next", count: tasks.isEmpty ? nil : "\(tasks.count)") {
                 if !tasks.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(tasks) { t in
@@ -116,8 +115,12 @@ struct ClientAppSide: View {
         }
     }
 
-    private func title(_ t: String) -> some View {
-        Text(t).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+    private func part<C: View>(_ name: String, _ id: String, count: String? = nil, @ViewBuilder _ content: @escaping () -> C) -> some View {
+        VStack(alignment: .leading, spacing: phone ? 0 : 10) {
+            PagePart(name, page: "client", id: id, count: count, startsOpen: true, gap: 10) {
+                Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+            } content: { content() }
+        }
     }
 
     private func line(_ icon: String, _ title: String, _ words: String?, _ id: String, waits: Bool = false, _ open: @escaping () -> Void) -> some View {
