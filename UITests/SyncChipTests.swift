@@ -218,7 +218,8 @@ final class SyncChipTests: SyncChipChecks {
         let fix = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'item by item'")).firstMatch
         XCTAssertTrue(fix.waitForExistence(timeout: 15), "History doesn't list what sync fixed by itself")
         shot("sync-fixed-history")
-        app.buttons["Claude"].firstMatch.tap()
+        // (the bar has a Claude button too)
+        app.segmentedControls.buttons["Claude"].firstMatch.tap()
         XCTAssertTrue(fix.waitForNonExistence(timeout: 10), "sync's fixes are nobody's: none under Claude")
     }
 }
