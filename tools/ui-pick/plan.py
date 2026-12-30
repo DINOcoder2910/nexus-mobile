@@ -29,7 +29,7 @@ sys.path.insert(0, HERE)
 import pick  # noqa: E402
 
 TEST = re.compile(r'^\s*func\s+(test[A-Za-z0-9_]*)\s*\(', re.M)
-DEFAULT_SECONDS = 150
+DEFAULT_SECONDS = 68  # the average of 296 unmeasured tests, Dec 30 2026 (150 split the Macs unevenly)
 SHARD_SECONDS = 3600
 WEEKLY = re.compile(r'^//\s*weekly\b', re.M)
 
