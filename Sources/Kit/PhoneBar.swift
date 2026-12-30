@@ -27,6 +27,13 @@ extension View {
     }
 }
 
+/// A page whose name stands on it (a long one, or one he can write): the iPhone's bar doesn't say it a second time.
+struct NameOnPage: ViewModifier {
+    func body(content: Content) -> some View {
+        if Device.isPhone { content.titleOnPage() } else { content }
+    }
+}
+
 /// The iPhone bar's Find: the field comes under the bar with the keyboard up, and goes again when pressed a second time.
 struct PhoneFindButton: View {
     let name: String

@@ -60,6 +60,7 @@ struct RecordingsView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationTitle("Recordings")
+            .phoneName("Recordings", taken: 156)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { bar(rows) }
             .sheet(item: $how) { RecordingHowSheet(what: $0) }
@@ -603,6 +604,8 @@ struct RecordingPage: View {
         ScrollViewReader { proxy in page(proxy) }
         .navigationTitle(shownTitle)
         .navigationBarTitleDisplayMode(.inline)
+        // (it stands on the page, where he can write another; an iPhone's bar would cut it short and say it a second time)
+        .modifier(NameOnPage())
         .toolbar {
             ToolbarItem(placement: .primaryAction) { captureButton }
             if learnState?["people"]?.array != nil {
@@ -850,6 +853,13 @@ struct RecordingPage: View {
 
     // MARK: one list of what to file
 
+    private var filesUnder: some View {
+        Picker("Files under", selection: subjectBinding) {
+            Text("Inbox").tag("")
+            ForEach(subjects) { w in Text(w.name).tag(w.id) }
+        }
+    }
+
     /// Everything Accept files, in one list: what was decided, the tasks, what others promised, the dates, a class's notes, page and
     /// cards. A tick says whether it goes; its facts sit under its words, and the time plays from there.
     private func fileSection(_ p: Recordings.Proposal) -> some View {
@@ -857,14 +867,26 @@ struct RecordingPage: View {
             HStack(spacing: 6) {
                 Text("To file").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                 Text("under").foregroundStyle(Kit.muted)
-                Picker("Files under", selection: subjectBinding) {
-                    Text("Inbox").tag("")
-                    ForEach(subjects) { w in Text(w.name).tag(w.id) }
+                if Device.isPhone {
+                    // (a menu picker breaks a long name over lines, "Ap-plications": this one stays on one)
+                    Menu { filesUnder } label: {
+                        HStack(spacing: 5) {
+                            Text(subjects.first { $0.id == subjectBinding.wrappedValue }?.name ?? "Inbox").lineLimit(1).minimumScaleFactor(0.8)
+                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .layoutPriority(1)
+                    .accessibilityLabel("Files under, \(subjects.first { $0.id == subjectBinding.wrappedValue }?.name ?? "Inbox")")
+                    .accessibilityIdentifier("rec-subject")
+                } else {
+                    filesUnder
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .layoutPriority(1) // (or the space beside it takes half, and the place's name breaks)
+                        .accessibilityIdentifier("rec-subject")
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .layoutPriority(1) // (or the space beside it takes half, and the place's name breaks)
-                .accessibilityIdentifier("rec-subject")
                 Spacer(minLength: 0)
             }
             .listRowSeparator(.hidden)
