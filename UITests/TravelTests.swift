@@ -138,9 +138,11 @@ class TravelTests: XCTestCase {
         return all.isEmpty ? "no translation stands on the picture" : "Vision read: " + all.map { "\($0.value as? String ?? "?") -> \($0.label)" }.joined(separator: " | ")
     }
 
-    private func openMenu() {
+    private func openMenu(_ name: String) {
         tap("travel-tab-translate", "no Translate tab")
         tap("travel-camera", "no camera button")
+        XCTAssertTrue(el("travel-camera-sample").waitForExistence(timeout: 10), "the camera didn't come")
+        shot(name)
         tap("travel-camera-sample", "no sample menu")
         // (the real Vision reads it: its first time on a simulator is slow)
         if !block("Miso ramen").waitForExistence(timeout: 60) { XCTFail("the menu's English isn't over it; " + readByVision()) }
@@ -149,7 +151,7 @@ class TravelTests: XCTestCase {
     /// The English over a Japanese menu, the original behind the switch, and a tapped block.
     func testPhotoOverlay() {
         open(["-NexusTestDark"])
-        openMenu()
+        openMenu("camera")
         shot("photo-overlay")
         for w in ["Today's specials", "Fried chicken", "allergy"] { XCTAssertTrue(block(w).exists, "\(w) isn't on the menu; " + readByVision()) }
         XCTAssertFalse(block("Please tell our staff").exists, "the note's two lines weren't taken as one; " + readByVision())
@@ -172,7 +174,7 @@ class TravelTests: XCTestCase {
 
     func testPhotoOverlayLight() {
         open()
-        openMenu()
+        openMenu("camera-light")
         shot("photo-overlay-light")
     }
 
