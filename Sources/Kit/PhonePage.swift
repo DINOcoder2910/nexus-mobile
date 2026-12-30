@@ -353,7 +353,7 @@ private struct FeedsFoot: ViewModifier {
                 let end: CGFloat = g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height
                 return At(y: Double((y / 4).rounded() * 4), end: Double(end.rounded()))
             } action: { _, now in
-                guard over, !PhoneSideways.on(tall), !KeyboardWatch.shared.ownFoot else { return }
+                guard over, !TestSpeed.footStays, !PhoneSideways.on(tall), !KeyboardWatch.shared.ownFoot else { return }
                 PhoneFootState.shared.moved(to: now.y, end: now.end)
             }
         } else {
@@ -373,7 +373,7 @@ struct ShrinkingTabBar: ViewModifier {
     @Environment(\.verticalSizeClass) private var tall
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.tabBarMinimizeBehavior(PhoneSideways.on(tall) || KeyboardWatch.shared.ownFoot ? .never : .onScrollDown)
+            content.tabBarMinimizeBehavior(TestSpeed.footStays || PhoneSideways.on(tall) || KeyboardWatch.shared.ownFoot ? .never : .onScrollDown)
         } else {
             content
         }

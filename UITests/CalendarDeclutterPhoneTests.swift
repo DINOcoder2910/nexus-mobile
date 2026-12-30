@@ -25,7 +25,7 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
 
     private func open(dark: Bool) {
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestFresh", UUID().uuidString] + (dark ? ["-NexusTestDark"] : []) + ["-NexusTestStretches", "-NexusTestAllDay"]
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString] + (dark ? ["-NexusTestDark"] : []) + ["-NexusTestStretches", "-NexusTestAllDay", "-NexusTestFoot"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }

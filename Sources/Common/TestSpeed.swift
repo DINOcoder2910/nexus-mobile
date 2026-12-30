@@ -9,8 +9,12 @@ enum TestSpeed {
     static let still = !ProcessInfo.processInfo.arguments.contains("-NexusTestMotion")
     /// a board's toast stays longer in the simulator: on a busy Mac a test's first look came 3 s after the press, when it had gone
     static let toastHold = 4.0
+    /// The iPhone's tab bar shrinks on the way down and then has one tab only, while about a hundred tests scroll and press a tab: it
+    /// stays whole there, but for a test about the foot (`-NexusTestFoot`).
+    static let footStays = !ProcessInfo.processInfo.arguments.contains("-NexusTestFoot")
     #else
     static let toastHold = 1.0
+    static let footStays = false
     #endif
 
     @MainActor static func start() {
