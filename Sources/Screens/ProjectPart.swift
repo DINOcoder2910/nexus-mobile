@@ -14,6 +14,7 @@ struct ProjectPart: View {
     enum Part { case all, main, side }
     @Environment(NexusStore.self) private var store
     @Environment(\.pushPage) private var pushPage
+    @Environment(\.horizontalSizeClass) private var size
     let workstream: Workstream
     var part: Part = .all
     /// an IA's page (the laptop's ProjectGlance `plain`): its questions, and its log once it has one; no stage, pulse or Claude project
@@ -40,7 +41,7 @@ struct ProjectPart: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: Device.isPhone && size == .compact ? 10 : 24) {
             if part != .side && !plain { standingCard }
             if part != .side && queries.shows(workstream.id) { QueriesCard(project: workstream.id) }
             if part != .side && !plain && hasBuild {
@@ -50,12 +51,15 @@ struct ProjectPart: View {
                     .accessibilityIdentifier("project-workshop")
             }
             // the side column's top on a wide iPad; under where it stands on the iPhone and a narrow window
-            if part != .main && !plain { pulseCard }
+            if part != .main && !plain {
+                PagePart("How it's moving", page: "subject", id: "moving") { EmptyView() } content: { pulseCard }
+            }
             let qs = part == .main ? [] : questions
             if !qs.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    head("Questions for you", count: qs.count)
-                    ProjectQuestions(workstream: workstream, questions: qs)
+                    PagePart("Questions for you", page: "subject", id: "questions", count: "\(qs.count)", startsOpen: true) { head("Questions for you", count: qs.count) } content: {
+                        ProjectQuestions(workstream: workstream, questions: qs)
+                    }
                 }
             }
             if !messages.isEmpty && part != .main { ProjectMessages(messages: messages) }
@@ -187,7 +191,7 @@ struct ProjectPart: View {
 
     private var logCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            head("Log", count: log.isEmpty ? nil : log.count)
+            PagePart("Log", page: "subject", id: "log", count: log.isEmpty ? nil : "\(log.count)", gap: 8) { head("Log", count: log.isEmpty ? nil : log.count) } content: {
             if canLog && store.snapshot.readOnlyReason == nil {
                 Button { asked = nil; writing = true } label: { Label("Engineering notebook entry", systemImage: "book.closed") }
                     .font(.nx(.subheadline, .medium))
@@ -210,6 +214,7 @@ struct ProjectPart: View {
                 }
             }
             .kitSurface()
+            }
         }
     }
 
