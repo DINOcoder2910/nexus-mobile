@@ -41,32 +41,21 @@ public struct FootScroll: Equatable, Sendable {
     public mutating func reset() { low = false; turn = nil }
 }
 
-/// The Calendar's one line on the iPhone for what has no time that day: "Winter Holiday · 4 projects on". What is due is named first.
-public struct AllDayLine: Equatable, Sendable {
-    /// The thing named, and how many more all-day things there are after it ("+2").
-    public var name: String
-    public var more: Int
-    /// "1 due", "4 projects on"
-    public var rest: [String]
+/// The iPhone's Calendar over its hours: the all-day lines, then the lanes of what he works on, two rows in all until he opens them.
+public struct BarCut: Equatable, Sendable {
+    /// How many of the all-day lines and of the lanes show.
+    public let lines: Int
+    public let lanes: Int
+    /// There is more than fits shut, so there is something to open.
+    public let folds: Bool
 
-    /// Nil when there is nothing: then there is no line.
-    public init?(due: [String], events: [String], projects: [String]) {
-        let on: String = projects.count == 1 ? "1 project on" : "\(projects.count) projects on"
-        let named = due + events
-        if let first = named.first {
-            name = first
-            more = named.count - 1
-            rest = (due.isEmpty ? [] : ["\(due.count) due"]) + (projects.isEmpty ? [] : [on])
-        } else if projects.count == 1 {
-            name = projects[0]; more = 0; rest = ["working on"]
-        } else if !projects.isEmpty {
-            name = on; more = 0; rest = []
-        } else {
-            return nil
-        }
+    public init(lines: Int, lanes: Int, open: Bool, most: Int = 2) {
+        folds = lines + lanes > most
+        self.lines = folds && !open ? min(most, lines) : lines
+        self.lanes = folds && !open ? min(lanes, most - self.lines) : lanes
     }
 
-    public var words: String { ([more > 0 ? "\(name) +\(more)" : name] + rest).joined(separator: " · ") }
+    public var rows: Int { lines + lanes }
 }
 
 /// Which days of the iPhone's Planner are open (Dec 30 2026). A day opens by itself or stays shut (`byThemselves`) until he presses

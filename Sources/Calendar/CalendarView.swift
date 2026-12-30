@@ -18,17 +18,6 @@ enum CalMode: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Its sign in the iPhone's bar.
-    var icon: String {
-        switch self {
-        case .day: return "calendar.day.timeline.left"
-        case .three: return "rectangle.split.3x1"
-        case .week: return "calendar"
-        case .month: return "square.grid.3x3"
-        case .list: return "list.bullet"
-        }
-    }
-
     /// The days stand side by side on the hours.
     var timed: Bool { self == .day || self == .three || self == .week }
 
@@ -218,9 +207,11 @@ struct CalendarView: View {
 
     private func phonePage(_ shown: [String], events: [CalEvent], p: Planning, loads: [String: WeekPlan.Day]) -> some View {
         VStack(spacing: 0) {
+            PhoneSwitch(items: CalMode.available.map { .init(value: $0, title: $0.label, id: "cal-mode-\($0.rawValue)") },
+                        selection: Binding(get: { mode }, set: { modeRaw = $0.rawValue }), id: "calendar-view")
             if let week = stripWeek {
                 PhoneWeekStrip(week: week, today: date, picked: Set(mode == .three ? shown : [focus]), loads: loads,
-                               pick: { look(at: $0) }, turn: { look(at: Days.add(focus, 7 * $0)) })
+                               ruled: !mode.timed, pick: { look(at: $0) }, turn: { look(at: Days.add(focus, 7 * $0)) })
             }
             if mode == .month {
                 // (it has no scroll of its own: its last week ends over the +)
@@ -234,7 +225,7 @@ struct CalendarView: View {
             FootPlace(low: false) { PhonePlus(label: "New event", id: "cal-new-event") { sheet = .new(newEventStart()) } }
                 .padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84))
         }
-        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: anchor == nil ? 112 : 180,
+        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: anchor == nil ? 156 : 224,
                    step: { n in withAnimation(.snappy) { step(n) } }, press: { leftOver = true })
         // the + beside the shrunken tab bar is drawn over the tabs (App.swift)
         .onChange(of: PhoneFootState.shared.newEvents) { _, _ in sheet = .new(newEventStart()) }
@@ -253,20 +244,15 @@ struct CalendarView: View {
             if anchor != nil {
                 Button("Today") { withAnimation(.snappy) { anchor = nil } }.font(.nx(.subheadline, .medium))
             }
-            Menu {
-                Picker("View", selection: $modeRaw) {
-                    ForEach(CalMode.available) { m in Label(m.label, systemImage: m.icon).tag(m.rawValue) }
-                }
-                Button { PlanSwitch.planner() } label: { Label("Planner", systemImage: "rectangle.split.2x1") }
-                    .accessibilityIdentifier("calendar-planner")
-                Divider()
-                shows
-            } label: { Image(systemName: mode.icon) }
-                .accessibilityLabel(mode.label)
-                .accessibilityIdentifier("calendar-view")
+            Button { PlanSwitch.planner() } label: { Image(systemName: "rectangle.split.3x1") }
+                .accessibilityLabel("Planner")
+                .accessibilityIdentifier("calendar-planner")
             Button { placing.toggle() } label: { Image(systemName: placing ? "tray.full.fill" : "tray.full") }
                 .accessibilityLabel("Place tasks")
                 .disabled(!store.snapshot.isDataFolder)
+            Menu { shows } label: { Image(systemName: "ellipsis") }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("cal-more")
         }
     }
 

@@ -26,11 +26,8 @@ final class PlannerDeclutterPhoneTests: XCTestCase {
         let tab = app.tabBars.buttons["Calendar"]
         XCTAssertTrue(tab.waitForExistence(timeout: 15), "no Calendar tab")
         tab.tap()
-        let menu = el("calendar-view"), way = el("calendar-planner")
-        XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
-        menu.tap()
-        if !way.waitForExistence(timeout: 4) { menu.tap() }
-        XCTAssertTrue(way.waitForExistence(timeout: 5), "the Calendar's view menu has no Planner")
+        let way = el("calendar-planner")
+        XCTAssertTrue(way.waitForExistence(timeout: 15), "the Calendar's bar has no Planner")
         way.tap()
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
         sleep(1)
@@ -64,6 +61,8 @@ final class PlannerDeclutterPhoneTests: XCTestCase {
         let today = days.element(boundBy: 0)
         XCTAssertEqual(today.value as? String, "Open", "today starts shut")
         XCTAssertLessThan(today.frame.minY, screen * 0.4, "the list starts too low")
+        XCTAssertTrue(el("plan-span-7").isSelected, "the switch doesn't say Week")
+        XCTAssertTrue(["plan-span-2", "plan-span-3", "plan-span-35", "plan-span-0"].allSatisfy { el($0).isHittable }, "not every view stands in the switch")
         shot("week")
 
         // what is quiet opens where it stands
@@ -113,6 +112,14 @@ final class PlannerDeclutterPhoneTests: XCTestCase {
         sleep(1)
         shot("jump")
         app.buttons["Done"].firstMatch.tap()
+
+        for (span, picture) in [("3 days", "3days"), ("Month", "month"), ("All", "all")] {
+            app.planSpan(span)
+            shot(picture)
+        }
+        app.planSpan("Week")
+        el("planner-calendar").tap()
+        XCTAssertTrue(el("calendar-view").waitForExistence(timeout: 10), "the bar's Calendar didn't open it")
     }
 
     /// A task dropped on a shut day is planned there, and the days stay as they were.

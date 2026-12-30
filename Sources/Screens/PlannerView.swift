@@ -100,7 +100,7 @@ struct PlannerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if stacked && !phone { ToolbarItem(placement: .topBarTrailing) { toolsMenu } }
-            // (the iPhone has it in its view menu)
+            // (the iPhone has a button for the Calendar, and its Agenda is in the switch there)
             if !phone { PlanSwitchBar(on: .lanes) }
         }
         .sheet(isPresented: $finding) { FindTimeSheet { day in start = day } }
@@ -208,6 +208,8 @@ struct PlannerView: View {
         return GeometryReader { geo in
             ScrollViewReader { page in
                 VStack(spacing: 0) {
+                    PhoneSwitch(items: Self.spans.map { .init(value: $0.0, title: $0.1, id: "plan-span-\($0.0)") },
+                                selection: Binding(get: { all ? 0 : days }, set: { n in span = n; picked = nil; looked = nil }), id: "plan-span")
                     // (All needs its days to drop on even with the iPhone on its side)
                     if days <= 7 && (all || tall != .compact) { phoneStrip(shown, first) { look(at: $0, dates, page) } }
                     ScrollView {
@@ -258,19 +260,9 @@ struct PlannerView: View {
     @ToolbarContentBuilder
     private func phoneTools(_ w: WeekPlan.Week, _ page: ScrollViewProxy) -> some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Menu {
-                Picker("Days", selection: Binding(get: { all ? 0 : days }, set: { n in span = n; picked = nil; looked = nil })) {
-                    ForEach(Self.spans, id: \.0) { s in Label(s.1, systemImage: Self.icon(s.0)).tag(s.0) }
-                }
-                Divider()
-                Button { PlanSwitch.calendar(list: false, mode: $calMode) } label: { Label("Calendar", systemImage: "calendar.day.timeline.left") }
-                    .accessibilityIdentifier("planner-calendar")
-                Button { PlanSwitch.calendar(list: true, mode: $calMode) } label: { Label("Agenda", systemImage: "list.bullet") }
-                    .accessibilityIdentifier("planner-agenda")
-            } label: { Image(systemName: Self.icon(all ? 0 : days)) }
-                .accessibilityLabel("View")
-                .accessibilityValue(Self.spans.first { $0.0 == (all ? 0 : days) }?.1 ?? "Week")
-                .accessibilityIdentifier("plan-view")
+            Button { PlanSwitch.calendar(list: false, mode: $calMode) } label: { Image(systemName: "calendar") }
+                .accessibilityLabel("Calendar")
+                .accessibilityIdentifier("planner-calendar")
             if !all {
                 // (the bank is at the page's end: the press opens it and goes there, its heading shuts it)
                 Button { bankRoomy = true; reach("plan-bank", page) } label: { Image(systemName: "tray") }
@@ -279,16 +271,6 @@ struct PlannerView: View {
                     .accessibilityIdentifier("bank-toggle")
             }
             toolsMenu
-        }
-    }
-
-    private static func icon(_ span: Int) -> String {
-        switch span {
-        case 2: return "rectangle.split.2x1"
-        case 3: return "rectangle.split.3x1"
-        case 35: return "square.grid.3x3"
-        case 0: return "checklist"
-        default: return "calendar"
         }
     }
 

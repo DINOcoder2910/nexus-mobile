@@ -30,13 +30,18 @@ final class PhonePageTests: XCTestCase {
         XCTAssertTrue(f.low)
     }
 
-    func testTheLinesWords() {
-        XCTAssertNil(AllDayLine(due: [], events: [], projects: []))
-        XCTAssertEqual(AllDayLine(due: [], events: ["Winter Holiday"], projects: ["a", "b", "c", "d"])?.words, "Winter Holiday · 4 projects on")
-        XCTAssertEqual(AllDayLine(due: ["Physics lab"], events: ["Winter Holiday", "Trip"], projects: [])?.words, "Physics lab +2 · 1 due")
-        XCTAssertEqual(AllDayLine(due: ["Physics lab"], events: [], projects: ["a"])?.words, "Physics lab · 1 due · 1 project on")
-        XCTAssertEqual(AllDayLine(due: [], events: [], projects: ["Paper sorter"])?.words, "Paper sorter · working on")
-        XCTAssertEqual(AllDayLine(due: [], events: [], projects: ["a", "b"])?.words, "2 projects on")
+    func testTheBarsShowTwoRowsUntilOpened() {
+        func cut(_ lines: Int, _ lanes: Int, _ open: Bool = false) -> [Int] {
+            let c = BarCut(lines: lines, lanes: lanes, open: open)
+            return [c.lines, c.lanes, c.folds ? 1 : 0]
+        }
+        XCTAssertEqual(cut(0, 0), [0, 0, 0])
+        XCTAssertEqual(cut(1, 1), [1, 1, 0], "two fit: nothing to open")
+        XCTAssertEqual(cut(1, 4), [1, 1, 1])
+        XCTAssertEqual(cut(0, 3), [0, 2, 1])
+        XCTAssertEqual(cut(3, 2), [2, 0, 1], "what has a day comes before what goes on")
+        XCTAssertEqual(cut(1, 4, true), [1, 4, 1])
+        XCTAssertEqual(cut(1, 1, true), [1, 1, 0], "left open on a day with more, there is still nothing to fold")
     }
 
     func testTheDaysToCount() {

@@ -299,6 +299,48 @@ struct UpTo<Content: View>: View {
     }
 }
 
+// MARK: the views
+
+/// A page's views as one slim row under the bar (Day, 3 days, Week…): even widths, 34 points to see and 44 to press. A name too long
+/// for its part gets smaller, it never breaks. `id` is the row's own, with the picked view's name as its label.
+struct PhoneSwitch<T: Hashable>: View {
+    struct Item {
+        let value: T
+        let title: String
+        let id: String
+    }
+    let items: [Item]
+    @Binding var selection: T
+    let id: String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.value) { item in
+                let on: Bool = item.value == selection
+                Button { withAnimation(.snappy(duration: 0.25)) { selection = item.value } } label: {
+                    Text(item.title).font(.nx(.subheadline, on ? .semibold : .medium)).foregroundStyle(on ? Kit.ink : Kit.muted)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
+                        .background(on ? Kit.ink.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .padding(.horizontal, 3)
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier(item.id)
+            }
+        }
+        .background { RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).fill(Kit.hover).padding(.vertical, 5) }
+        .padding(.horizontal, 14)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(items.first { $0.value == selection }?.title ?? "")
+        .accessibilityIdentifier(id)
+    }
+}
+
 // MARK: the week
 
 /// What a day of the strip does with a task dropped on it (the Planner's).
@@ -317,6 +359,8 @@ struct PhoneWeekStrip: View {
     var loads: [String: WeekPlan.Day] = [:]
     /// A task can be dropped on a day.
     var drops: WeekStripDrop?
+    /// The line under it (off where the page draws its own under what follows).
+    var ruled = true
     let pick: (String) -> Void
     let turn: (Int) -> Void
 
@@ -335,7 +379,7 @@ struct PhoneWeekStrip: View {
                     .modifier(StepActions(step: turn))
             }
         }
-        .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 8)
+        .padding(.horizontal, 8).padding(.bottom, 6)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .contentShape(Rectangle())
         // (beside the press on a day: a drag this long is no press)
@@ -343,21 +387,21 @@ struct PhoneWeekStrip: View {
             let dx = v.translation.width
             if abs(dx) > 50 && abs(dx) > abs(v.translation.height) * 1.5 { withAnimation(.snappy) { turn(dx < 0 ? 1 : -1) } }
         })
-        .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1).accessibilityHidden(true) }
+        .overlay(alignment: .bottom) { if ruled { Rectangle().fill(Kit.line).frame(height: 1).accessibilityHidden(true) } }
     }
 
     private func day(_ d: String, _ scale: Int) -> some View {
         let on = picked.contains(d), isToday = d == today
-        return VStack(spacing: 3) {
+        return VStack(spacing: 2) {
             Text(String(TodayView.weekday(d, short: true).prefix(1))).font(.nx(size: 12, .medium))
                 .foregroundStyle(isToday ? Theme.accent : Kit.muted)
             Text(String(Int(d.suffix(2)) ?? 0)).font(.nx(size: 17, .bold, display: true))
                 .foregroundStyle(on ? Kit.onAccent : isToday ? Theme.accent : Kit.ink)
-                .frame(width: 34, height: 34)
+                .frame(width: 30, height: 30)
                 .background(on ? Theme.accent : Color.clear, in: Circle())
             bar(d, scale).frame(width: 24, height: 3)
         }
-        .frame(maxWidth: .infinity, minHeight: 58)
+        .frame(maxWidth: .infinity, minHeight: 50)
         .contentShape(Rectangle())
     }
 

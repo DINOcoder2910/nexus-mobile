@@ -206,7 +206,7 @@ class StretchTests: XCTestCase {
     func calendar(_ mode: String) {
         go("Calendar")
         view("Week")
-        app.openAllDayLine()
+        app.openAllDayBars()
         see(name("Math IA", 0, 4), "the Calendar's Week has no bar")
         shot("working-on-calendar-week-\(mode)")
         view("Month")

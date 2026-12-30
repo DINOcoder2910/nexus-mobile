@@ -1,8 +1,8 @@
-// covers: Sources/Kit/PhonePage.swift, Sources/Calendar/{CalendarPhone,CalendarView,CalendarGrids,OpenTime}.swift, NC/PhonePage.swift
+// covers: Sources/Kit/PhonePage.swift, Sources/Calendar/{CalendarPhone,CalendarView,CalendarGrids,OpenTime,Stretches}.swift, NC/PhonePage.swift
 import XCTest
 
-/// The iPhone's Calendar of Dec 30 2026: the date in the bar, the week as a strip, everything without a time behind one line that stays
-/// as he left it, the hours down to the screen's end under a tab bar that steps aside with the +. On `-NexusTestStretches` with a
+/// The iPhone's Calendar of Dec 30 2026: the date in the bar, its views in a row under it, the week as a strip, two bars for what
+/// has no time with the rest behind a chevron that stays as he left it, the open time lit, the hours down to the screen's end under a tab bar that steps aside with the +. On `-NexusTestStretches` with a
 /// holiday (`-NexusTestAllDay`). Screenshots "phone-declutter-…".
 final class CalendarDeclutterPhoneTests: XCTestCase {
     private var app = XCUIApplication()
@@ -38,14 +38,11 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
     }
 
     private func view(_ name: String) {
-        let menu = el("calendar-view")
-        XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
-        let pick = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'calendar-view'", name)).firstMatch
-        menu.tap()
-        if !pick.waitForExistence(timeout: 4) { menu.tap() }
-        XCTAssertTrue(pick.waitForExistence(timeout: 5), "no \(name) in the view menu")
+        let pick = el("calendar-view").buttons[name].firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 15), "no \(name) in the row of views")
         pick.tap()
         sleep(2)
+        XCTAssertTrue(pick.isSelected, "\(name) isn't picked")
     }
 
     private var hours: XCUIElement? {
@@ -59,33 +56,42 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
 
     func testLight() {
         open(dark: false)
-        XCTAssertTrue(el("line-allday").waitForExistence(timeout: 12), "no line for the holiday and what he works on")
+        XCTAssertTrue(el("cal-allday").waitForExistence(timeout: 12), "no bar for the holiday")
         shot("shut-light")
     }
 
     func testTheDay() throws {
         open(dark: true)
-        let line = el("line-allday")
-        XCTAssertTrue(line.waitForExistence(timeout: 12), "no line for the holiday and what he works on")
-        XCTAssertEqual(line.value as? String, "Closed", "the line starts open")
-        XCTAssertTrue(line.label.contains("Winter Holiday"), "the line doesn't name the holiday: \(line.label)")
+        let holiday = el("cal-allday")
+        XCTAssertTrue(holiday.waitForExistence(timeout: 12), "no bar for the holiday")
+        XCTAssertTrue(holiday.label.contains("Winter Holiday") && holiday.label.contains("until"), "the bar doesn't say what it is and until when: \(holiday.label)")
+        let line = el("cal-bars")
+        XCTAssertTrue(line.waitForExistence(timeout: 12), "five bars, and no chevron to open them")
+        XCTAssertEqual(line.value as? String, "Closed", "the bars start open")
+        XCTAssertTrue(el("cal-allday-more").label.hasSuffix("more all day"), "the second bar doesn't say how many wait")
+        let few = app.descendants(matching: .any).matching(identifier: "stretch").count
+        XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "cal-open").count, 0, "no open time is lit")
         let grid = try XCTUnwrap(hours, "no hours")
         let screen = app.windows.firstMatch.frame.height
-        XCTAssertLessThan(grid.frame.minY, screen * 0.4, "the hours start too low")
+        XCTAssertLessThan(grid.frame.minY, screen * 0.37, "the hours start too low")
         checkPlus()
         shot("shut")
 
         line.tap()
-        XCTAssertTrue(el("cal-allday").waitForExistence(timeout: 5), "the holiday isn't under the line")
-        XCTAssertTrue(el("stretch-row").exists && el("stretch-add").isHittable, "what he works on isn't under the line")
+        XCTAssertTrue(el("cal-allday-more").waitForNonExistence(timeout: 5), "bars still wait though all are open")
+        XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "stretch").count, few, "opening showed no more of what he works on")
         shot("opened")
         app.tabBars.buttons["Today"].tap()
         sleep(1)
         app.tabBars.buttons["Calendar"].tap()
-        XCTAssertTrue(el("line-allday").waitForExistence(timeout: 10))
-        XCTAssertEqual(el("line-allday").value as? String, "Open", "the line didn't stay as it was left")
-        el("line-allday").tap()
-        XCTAssertTrue(el("stretch-row").waitForNonExistence(timeout: 5), "the line didn't shut")
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        XCTAssertEqual(line.value as? String, "Open", "the bars didn't stay as they were left")
+        line.tap()
+        XCTAssertTrue(el("cal-allday-more").waitForExistence(timeout: 5), "the bars didn't shut")
+        el("cal-allday-more").tap()
+        sleep(1)
+        XCTAssertEqual(line.value as? String, "Open", "the +3 didn't open the bars")
+        line.tap()
 
         let bar = app.tabBars.firstMatch.frame.minY
         let late = el("cal-fold-late")
@@ -131,7 +137,7 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
         XCTAssertTrue(el("working-on-row").waitForExistence(timeout: 5), "Working on didn't open")
         shot("agenda-working")
         view("3 days")
-        app.openAllDayLine()
+        app.openAllDayBars()
         shot("3days-opened")
     }
 }

@@ -20,7 +20,7 @@ struct PlanSwitch: View {
         .accessibilityIdentifier("plan-switch")
     }
 
-    /// The Planner's lanes (the iPhone's Calendar has them in its view menu).
+    /// The Planner's lanes (a button in the iPhone's Calendar).
     static func planner() { WindowRouter.shared.link = URL(string: "nexus://planner") }
 
     private func go(_ to: Way) {
@@ -28,7 +28,7 @@ struct PlanSwitch: View {
         if to == .lanes { Self.planner() } else { Self.calendar(list: to == .agenda, mode: $calMode) }
     }
 
-    /// The Calendar on its hours, or on its list (the iPhone's Planner has both in its view menu).
+    /// The Calendar on its hours, or on its list (a button in the iPhone's Planner).
     static func calendar(list: Bool, mode: Binding<String>) {
         if list {
             mode.wrappedValue = CalMode.list.rawValue

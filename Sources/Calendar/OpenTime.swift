@@ -98,7 +98,7 @@ struct OpenStretch: View {
     /// "2h" alone, where the day is narrow.
     let short: Bool
     let height: CGFloat
-    /// The iPhone's: the words alone, no lit box, and never under the +.
+    /// The iPhone's: a short one says its length too, and the words are never under the +.
     var phone = false
     let newEvent: (Int) -> Void
     @State private var asking = false
@@ -108,15 +108,17 @@ struct OpenStretch: View {
         let slide: CGFloat = max(0, height - 26)
         let tall: CGFloat = min(44, height)
         // (clear, not faded out: what has no opacity takes no press)
-        let said: Color = open.minutes >= 120 ? Theme.accent : Color.clear
-        RoundedRectangle(cornerRadius: 7).fill(phone ? AnyShapeStyle(Color.clear) : AnyShapeStyle(CalPaint.open))
+        let said: Color = phone || open.minutes >= 120 ? Theme.accent : Color.clear
+        // (half an hour is about as high as its words: they stand in its middle)
+        let air: CGFloat = phone ? max(0, min(4, (height - 16) / 2)) : 4
+        RoundedRectangle(cornerRadius: 7).fill(CalPaint.open)
             .allowsHitTesting(false)
             .overlay(alignment: .topTrailing) {
                 Button { asking = true } label: {
                     Text(TimeWords.dur(open.minutes) + (short ? "" : " open"))
                         .font(.nx(size: short ? 11 : 12, .medium)).foregroundStyle(said)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, short ? 3 : 7).padding(.top, 4)
+                        .padding(.horizontal, short ? 3 : 7).padding(.top, air)
                         .frame(minWidth: 44, minHeight: tall, maxHeight: tall, alignment: .topTrailing)
                         .contentShape(Rectangle())
                 }

@@ -239,11 +239,16 @@ struct StretchLook: Equatable {
     var radius: CGFloat
     /// Its ends can be dragged.
     var grips = true
+    /// Round at both ends though it goes on past the days shown (one day alone).
+    var whole = false
 
     /// Over a week's columns.
     static let strip = StretchLook(bar: 28, gap: 4, font: 12.5, inset: 4, radius: 8)
     /// The iPhone's seven narrow columns.
     static let slim = StretchLook(bar: 24, gap: 4, font: 11, inset: 1.5, radius: 6)
+    /// The iPhone's Day, and its 3 days.
+    static let day = StretchLook(bar: 27, gap: 3, font: 13, inset: 3, radius: 7, whole: true)
+    static let days = StretchLook(bar: 27, gap: 3, font: 13, inset: 3, radius: 7)
     /// In a month's week.
     static let month = StretchLook(bar: 20, gap: 3, font: 11.5, inset: 4, radius: 6)
     /// In the iPhone's month.
@@ -262,10 +267,12 @@ private struct StretchFace: View {
     let over: Bool
     let look: StretchLook
     let width: CGFloat
+    /// Room its words leave at the end, for the "+3" that stands there.
+    var tail: CGFloat = 0
 
     private var shape: UnevenRoundedRectangle {
-        let a: CGFloat = cutFrom ? 0 : look.radius
-        let b: CGFloat = cutTo ? 0 : look.radius
+        let a: CGFloat = cutFrom && !look.whole ? 0 : look.radius
+        let b: CGFloat = cutTo && !look.whole ? 0 : look.radius
         return UnevenRoundedRectangle(topLeadingRadius: a, bottomLeadingRadius: a, bottomTrailingRadius: b, topTrailingRadius: b, style: .continuous)
     }
 
@@ -281,7 +288,7 @@ private struct StretchFace: View {
         words
             .font(.nx(size: look.font))
             .foregroundStyle(Kit.ink)
-            .padding(.leading, side).padding(.trailing, side)
+            .padding(.leading, side).padding(.trailing, side + tail)
             .frame(width: width, height: look.bar, alignment: .leading)
             .background { shape.fill(color.opacity(row.done ? 0.10 : 0.24)) }
             .background { shape.fill(Kit.page) }
@@ -305,7 +312,7 @@ private struct StretchFace: View {
                     Text(note ?? "").fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.6)
                 } else {
                     Text(row.title).fontWeight(.semibold).lineLimit(1)
-                    if let note, width >= 130 { Text(note).lineLimit(1).fixedSize().foregroundStyle(Kit.muted) }
+                    if let note, width - tail >= 130 { Text(note).lineLimit(1).fixedSize().foregroundStyle(Kit.muted) }
                 }
             }
         } else {
@@ -328,6 +335,9 @@ private struct StretchBars: View {
     let width: CGFloat
     var gap: CGFloat = 0
     var top: CGFloat = 0
+    /// Only this many lanes; a bar held is drawn whichever lane it comes to.
+    var most: Int?
+    var tail: CGFloat = 0
 
     private var from: String { days.first ?? "" }
     private var to: String { days.last ?? "" }
@@ -336,27 +346,30 @@ private struct StretchBars: View {
         let drawn: [Stretches.Laned] = Stretches.lanes(board.rows(show), from: from, to: to)
         let still: [Stretches.Laned] = Stretches.lanes(board.still(show), from: from, to: to)
         ZStack(alignment: .topLeading) {
-            ForEach(drawn) { b in face(b) }
-            ForEach(still) { b in touch(b, still) }
+            ForEach(drawn.filter { shows($0) || board.hold?.row?.id == $0.id }) { b in face(b) }
+            ForEach(still.filter { shows($0) }) { b in touch(b, still) }
         }
     }
+
+    private func shows(_ b: Stretches.Laned) -> Bool { b.lane < most ?? .max }
 
     /// Where a bar is in the row.
     private func box(_ b: Stretches.Laned) -> CGRect {
         let each: CGFloat = (width + gap) / CGFloat(max(1, days.count))
         let cols: ClosedRange<Int> = Stretches.columns(b.row, from: from, count: days.count)
-        let insetFrom: CGFloat = b.row.from < from ? 0 : look.inset
-        let insetTo: CGFloat = b.row.to > to ? 0 : look.inset
+        let insetFrom: CGFloat = b.row.from < from && !look.whole ? 0 : look.inset
+        let insetTo: CGFloat = b.row.to > to && !look.whole ? 0 : look.inset
         let left: CGFloat = CGFloat(cols.lowerBound) * each + insetFrom
         let right: CGFloat = CGFloat(cols.upperBound + 1) * each - gap - insetTo
-        let y: CGFloat = top + CGFloat(b.lane) * (look.bar + look.gap)
+        let y: CGFloat = top + CGFloat(min(b.lane, (most ?? .max) - 1)) * (look.bar + look.gap)
         return CGRect(x: left, y: y, width: max(8, right - left), height: look.bar)
     }
 
     private func face(_ b: Stretches.Laned) -> some View {
         let r: CGRect = box(b)
         let held: Bool = board.hold?.row?.id == b.id
-        return StretchFace(row: b.row, cutFrom: b.row.from < from, cutTo: b.row.to > to, held: held, over: b.row.to < today, look: look, width: r.width)
+        let ends: Bool = tail > 0 && b.lane == (most ?? 0) - 1 && b.row.to >= to
+        return StretchFace(row: b.row, cutFrom: b.row.from < from, cutTo: b.row.to > to, held: held, over: b.row.to < today, look: look, width: r.width, tail: ends ? tail : 0)
             .offset(x: r.minX, y: r.minY)
             .zIndex(held ? 1 : 0)
             .allowsHitTesting(false)
@@ -373,7 +386,7 @@ private struct StretchBars: View {
         let canTo: Bool = look.grips && b.row.to <= to
         let outFrom: CGFloat = canFrom && !before ? 14 : 0
         let outTo: CGFloat = canTo && !after ? 14 : 0
-        let up: CGFloat = b.lane == 0 ? 4 : look.gap / 2
+        let up: CGFloat = b.lane == 0 && top > 0 ? 4 : look.gap / 2
         let down: CGFloat = look.gap / 2 + 2
         return StretchTouch(board: board, row: b.row, gripFrom: canFrom ? inside + outFrom : 0, gripTo: canTo ? inside + outTo : 0)
             .frame(width: r.width + outFrom + outTo, height: r.height + up + down)
@@ -393,19 +406,23 @@ struct StretchStrip: View {
     var ruled = true
     /// In a lane of the Planner: the cards come right under the bars.
     var laned = false
+    /// The iPhone's rows over the hours: the bars alone with no room round them, this many lanes, `tail` left free at the last one's end.
+    var most: Int?
+    var tail: CGFloat = 0
 
     var body: some View {
         let from: String = days.first ?? "", to: String = days.last ?? ""
         let depth: Int = Stretches.depth(Stretches.lanes(board.rows(show), from: from, to: to))
         // a little room is left under the bars, to plan a new one
         let under: CGFloat = laned ? 2 : depth > 0 ? 16 : 6
-        let height: CGFloat = 4 + look.room(max(1, depth)) + under
+        let top: CGFloat = most == nil ? 4 : 0
+        let height: CGFloat = most.map { look.room($0) } ?? (top + look.room(max(1, depth)) + under)
         GeometryReader { g in
             ZStack(alignment: .topLeading) {
                 HStack(spacing: 0) { ForEach(days, id: \.self) { d in column(d) } }
                 StretchTouch(board: board, days: days, spoken: "Plan what you will work on", tapDay: { day in board.start(from: day) })
                 if depth == 0 { hint.frame(width: g.size.width, height: height, alignment: .leading) }
-                StretchBars(board: board, days: days, today: today, show: show, look: look, width: g.size.width, top: 4)
+                StretchBars(board: board, days: days, today: today, show: show, look: look, width: g.size.width, top: top, most: most, tail: tail)
             }
         }
         .frame(height: height)

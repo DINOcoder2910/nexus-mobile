@@ -7,9 +7,9 @@ extension XCUIApplication {
         while tabBars.firstMatch.exists && !tabBars.buttons["Go"].isHittable && tries < 3 { swipeDown(velocity: .slow); tries += 1 }
     }
 
-    /// The Calendar's all-day things and projects on the iPhone stand behind one line: opened if it is there and shut.
-    func openAllDayLine() {
-        let line = descendants(matching: .any).matching(identifier: "line-allday").firstMatch
+    /// The iPhone's Calendar shows two bars over its hours (all-day things, what he works on): the rest opened, if there is more.
+    func openAllDayBars() {
+        let line = descendants(matching: .any).matching(identifier: "cal-bars").firstMatch
         if line.waitForExistence(timeout: 3), line.value as? String == "Closed" { line.tap(); sleep(1) }
     }
 }
