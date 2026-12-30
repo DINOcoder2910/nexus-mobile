@@ -129,16 +129,19 @@ struct PhoneFold<Trail: View, Content: View>: View {
     let id: String
     var count: String?
     var tint: Color?
+    /// The heading's own colour, where it says something (Late, Today).
+    var ink: Color
     @ViewBuilder let trail: Trail
     @ViewBuilder let content: () -> Content
     @AppStorage private var open: Bool
 
-    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, startsOpen: Bool = true,
+    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, ink: Color = Kit.ink, startsOpen: Bool = true,
          @ViewBuilder trail: () -> Trail, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.id = id
         self.count = count
         self.tint = tint
+        self.ink = ink
         self.trail = trail()
         self.content = content
         _open = AppStorage(wrappedValue: startsOpen, PhonePage.foldKey(page, id))
@@ -149,7 +152,7 @@ struct PhoneFold<Trail: View, Content: View>: View {
             Button { withAnimation(.snappy(duration: 0.25)) { open.toggle() } } label: {
                 HStack(spacing: 8) {
                     if let tint { RoundedRectangle(cornerRadius: 3).fill(tint).frame(width: 10, height: 10) }
-                    Text(title).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
+                    Text(title).font(.nx(.headline, .semibold)).foregroundStyle(ink).lineLimit(1)
                     if let count { Text(count).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1).layoutPriority(-1) }
                     Spacer(minLength: 8)
                     FoldChevron(open: open)
@@ -168,9 +171,9 @@ struct PhoneFold<Trail: View, Content: View>: View {
 }
 
 extension PhoneFold where Trail == EmptyView {
-    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, startsOpen: Bool = true,
+    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, ink: Color = Kit.ink, startsOpen: Bool = true,
          @ViewBuilder content: @escaping () -> Content) {
-        self.init(title, page: page, id: id, count: count, tint: tint, startsOpen: startsOpen, trail: { EmptyView() }, content: content)
+        self.init(title, page: page, id: id, count: count, tint: tint, ink: ink, startsOpen: startsOpen, trail: { EmptyView() }, content: content)
     }
 }
 

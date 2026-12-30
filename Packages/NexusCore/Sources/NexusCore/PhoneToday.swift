@@ -33,7 +33,18 @@ public enum PhoneToday {
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
-    /// Whether a group of Tasks starts open: what is late, today's and this week's do, what is far off or has no date doesn't. Grouped
-    /// by anything else, or in another tab, all do.
-    public static func startsOpen(group key: String) -> Bool { !["later", "nodate"].contains(key) }
+    /// How many tasks look like another: "2 look like the same task", "3 pairs look the same"; nil for none.
+    public static func alike(pairs: Int) -> String? { pairs == 0 ? nil : pairs == 1 ? "2 look like the same task" : "\(pairs) pairs look the same" }
+
+    /// The one line over Tasks: its days, and the look-alikes behind them in short ("1 late, 2 today · 2 look the same").
+    public static func line(days: String?, pairs: Int) -> String? {
+        guard let days else { return alike(pairs: pairs) }
+        return pairs == 0 ? days : "\(days) · \(pairs == 1 ? "2" : "\(pairs) pairs") look the same"
+    }
+
+    /// Whether a group of Tasks (its key, `TaskView.sections`) starts open: what is late, today's and the week's do; what is far off or has
+    /// no day doesn't, but in a tab of its own, in what Find or a filter leaves, or as the only one there.
+    public static func startsOpen(group key: String, all: Bool, alone: Bool) -> Bool {
+        !all || alone || !["when-later", "when-none"].contains(key)
+    }
 }

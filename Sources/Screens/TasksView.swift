@@ -10,6 +10,9 @@ import NexusCore
 /// one panel, View, with what is in use as chips over the list. The lenses are NexusCore TaskLenses, the laptop's. The view, the
 /// grouping and what is hidden are remembered on this device.
 ///
+/// The iPhone has a page of its own over the same list (Dec 30 2026, `phoneTop` and `phoneGroups`): the name, Find, View and ⋯ in the
+/// bar's own row, the tabs and one quiet line that go with the page, and groups that fold.
+///
 /// `init(subject:)` is a class's Tasks (ClassTasks): the same list of that one subject, under the class's own bar. No title, tabs or line
 /// of days: Find, the lens as a menu, and View in one line. It keeps a lens, a look and an order of its own (the laptop's SUBJ_KEY, one
 /// for every class), and what he hid on the big screen hides nothing here.
@@ -57,6 +60,10 @@ struct TasksView: View {
 
     /// in More even with tasks in them: looked at now and then (the laptop's NOW_AND_THEN)
     private static let nowAndThen: [Planning.Lens] = [.quiet, .sometime, .someday]
+    /// pairs of look-alikes he said aren't the same, for the iPhone's line
+    @State private var notSame: Set<String> = []
+    /// the iPhone's own page (a class's list keeps the class's bar)
+    private var phone: Bool { Device.isPhone && across == .compact && subject == nil }
     private var slim: Bool { Device.isPhone || across == .compact }
     private var wide: Bool { !slim && (listWidth ?? 1000) >= TaskRow.Calm.columns }
 
@@ -163,7 +170,7 @@ struct TasksView: View {
         let rows = shortFirst ? TaskLenses.shortestFirst(kept, estimate: { p.estimate($0) }) : kept
         let now = Listed(raw: raw, pool: pool, line: line, rows: rows, on: on, words: words)
         VStack(spacing: 0) {
-            if subject == nil { bar(p, now) } else { subjectBar(p, now) }
+            if phone { phoneFind } else if subject == nil { bar(p, now) } else { subjectBar(p, now) }
             // (on the iPhone it scrolls with the list, which needs the height)
             if !Device.isPhone && !line.isEmpty { dayLine(p, now) }
             Panes(picked: picked) {
@@ -175,6 +182,9 @@ struct TasksView: View {
                     .accessibilityIdentifier("task-side")
             }
         }
+        .modifier(PhoneHeadWhere(on: phone, title: title, wordsId: "tasks-title"))
+        .toolbar { if phone { phoneBar } }
+        .sheet(isPresented: Binding(get: { phone && filtering }, set: { filtering = $0 })) { viewPanel(now.pool, now.raw) }
         .background(Kit.page)
         .modifier(TakesTaskColumn(me: me))
         // who answered a waiting task (WaitReplies): its card says "… replied"
@@ -218,13 +228,15 @@ struct TasksView: View {
         let on = l.on, rows = l.rows
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if Device.isPhone && !l.line.isEmpty { dayLine(p, l) }
+                if phone { phoneTop(p, l) } else if Device.isPhone && !l.line.isEmpty { dayLine(p, l) }
                 about(l)
                 used(on, l.pool, l.raw, rows.count).padding(.horizontal, space.colPad)
-                if subject == nil && lens == .all && subjects.isEmpty && on == nil { LookAlikesCard(planning: p).padding(.horizontal, space.colPad).padding(.top, 10) }
-                adder
+                if !phone && subject == nil && lens == .all && subjects.isEmpty && on == nil { LookAlikesCard(planning: p).padding(.horizontal, space.colPad).padding(.top, 10) }
+                if !phone { adder }
                 if rows.isEmpty {
                     empty(l)
+                } else if phone {
+                    phoneGroups(p, l)
                 } else {
                     let all = groups(rows, p, on)
                     ForEach(all, id: \.key) { g in
@@ -238,9 +250,10 @@ struct TasksView: View {
                         }
                     }
                 }
+                if phone { adder.padding(.top, 6) }
                 subjectEnd(p)
             }
-            .padding(.bottom, 90)
+            .padding(.bottom, max(90, PhonePlus.room))
             .frame(maxWidth: .infinity)
         }
         .background(Kit.page)
@@ -301,7 +314,7 @@ struct TasksView: View {
 
     private func tableHead(_ p: Planning, _ l: Listed) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if Device.isPhone && !l.line.isEmpty { dayLine(p, l) }
+            if phone { phoneTop(p, l) } else if Device.isPhone && !l.line.isEmpty { dayLine(p, l) }
             used(l.on, l.pool, l.raw, l.rows.count)
             if l.rows.isEmpty { empty(l) }
         }
@@ -372,6 +385,98 @@ struct TasksView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks-bar")
+    }
+
+    // MARK: the iPhone's page
+
+    @ToolbarContentBuilder
+    private var phoneBar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(action: openFind) { Label("Find a task", systemImage: "magnifyingglass") }
+                .accessibilityIdentifier("tasks-find-open")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            let n = usedCount
+            Button { filtering = true } label: { Label(n > 0 ? "View, \(n) filter\(n == 1 ? "" : "s") in use" : "View", systemImage: "slider.horizontal.3") }
+                .tint(n > 0 ? Theme.accent : Kit.ink)
+                .accessibilityIdentifier("tasks-filter")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu { moreChoices } label: { Label("More", systemImage: "ellipsis") }
+                .accessibilityIdentifier("tasks-more")
+        }
+    }
+
+    /// Find's field stays over the list while it is open
+    @ViewBuilder
+    private var phoneFind: some View {
+        if finding || !find.isEmpty {
+            findField.padding(.horizontal, space.colPad).padding(.vertical, 6)
+        }
+    }
+
+    /// The tabs and the one quiet line, which go with the page: its days ("1 late, 2 today, 2 this week"), opening to the strip of
+    /// days, and what looks like the same task, opening to the card that merges them.
+    @ViewBuilder
+    private func phoneTop(_ p: Planning, _ l: Listed) -> some View {
+        if !finding && find.isEmpty { lensTabs(p).padding(.horizontal, space.colPad) }
+        let at: [TaskSpot] = l.line.map { TaskSpot.of($0, today: p.today) }
+        let days: String? = PhoneToday.days(late: at.filter { $0 == .late }.count, today: at.filter { $0 == .today }.count,
+                                            week: at.filter { TaskSpot.ahead.holds($0) }.count)
+        let asks: Bool = lens == .all && subjects.isEmpty && l.on == nil && l.words.isEmpty
+        let pairs: Int = asks ? LookAlikesCard.pairs(p).filter { !notSame.contains($0.id) }.count : 0
+        Group {
+            if let words = PhoneToday.line(days: days ?? (l.line.isEmpty ? nil : "Later and no day"), pairs: pairs) {
+                PhoneLine(page: "tasks", id: "days") {
+                    Text(words).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.85)
+                } content: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !l.line.isEmpty { dayLine(p, l) }
+                        if pairs > 0 { LookAlikesCard(planning: p, answered: { notSame = $0 }).padding(.horizontal, 12) }
+                    }
+                    .padding(.bottom, 10)
+                }
+            }
+        }
+        .task(id: store.snapshot.loadedAt) { notSame = LookAlikesCard.readSkipped(store.folder) }
+    }
+
+    /// The groups, each folding by its heading. What Find or a filter leaves is open, and remembered apart.
+    private func phoneGroups(_ p: Planning, _ l: Listed) -> some View {
+        let all = groups(l.rows, p, l.on)
+        let narrowed: Bool = l.on != nil || !l.words.isEmpty || !subjects.isEmpty || !tags.isEmpty
+        let whole: Bool = lens == .all && !narrowed
+        return VStack(alignment: .leading, spacing: space.partGap / 2) {
+            ForEach(all, id: \.key) { g in
+                VStack(alignment: .leading, spacing: 0) {
+                    if g.name.isEmpty { phoneItems(g) } else {
+                        PhoneFold(g.name, page: narrowed ? "tasks.found" : "tasks.\(lens.laptopId)", id: g.key, count: "\(g.rows.count)",
+                                  tint: g.tone == nil ? store.color(workstream: g.workstream) : nil,
+                                  ink: g.tone == Theme.late ? Theme.late : g.tone == Theme.accent ? Theme.accent : Kit.ink,
+                                  startsOpen: PhoneToday.startsOpen(group: g.key, all: whole, alone: all.count == 1)) { phoneItems(g) }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, space.colPad)
+        .padding(.top, 4)
+    }
+
+    private func phoneItems(_ g: TaskGroup) -> some View {
+        var c = calm("", byDay: ["when-late", "when-today", "when-tomorrow"].contains(g.key), inset: 0)
+        c.ends = true
+        return VStack(spacing: view == "cards" ? 10 : 0) {
+            ForEach(g.rows) { t in
+                if view == "cards" {
+                    TaskCard(task: t, lens: lens, open: $open, adding: $adding, calm: c)
+                } else {
+                    TaskListRow(task: t, lens: lens, open: $open, adding: $adding, calm: c)
+                }
+            }
+        }
+        .padding(.bottom, view == "cards" ? 8 : 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("task-items")
     }
 
     // MARK: a class's own list
@@ -509,23 +614,26 @@ struct TasksView: View {
 
     /// ⋯: what is pressed now and then
     private var moreMenu: some View {
-        Menu {
-            Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles") }.accessibilityIdentifier("tasks-tidy")
-            Menu {
-                ForEach(Planning.Lens.allCases) { l in
-                    let on = !hideLenses.contains(l.laptopId)
-                    Button {
-                        if on { hide(lens: l) } else { withAnimation(Kit.snap) { hideLensesRaw = hideLenses.filter { $0 != l.laptopId }.joined(separator: "|") } }
-                    } label: { if on { Label(l.rawValue, systemImage: "checkmark") } else { Text(l.rawValue) } }
-                    .disabled(l == .all)
-                    .accessibilityIdentifier("lens-shown-\(l.laptopId)")
-                }
-                if !hideLenses.isEmpty { Button("Show every tab") { withAnimation(Kit.snap) { hideLensesRaw = "" } }.accessibilityIdentifier("lens-show-all") }
-            } label: { Label(hideLenses.isEmpty ? "Tabs to show" : "Tabs to show (\(hideLenses.count) hidden)", systemImage: "eye") }
-                .accessibilityIdentifier("tasks-tabs-shown")
-        } label: { sign("ellipsis") }
+        Menu { moreChoices } label: { sign("ellipsis") }
             .accessibilityLabel("More")
             .accessibilityIdentifier("tasks-more")
+    }
+
+    @ViewBuilder
+    private var moreChoices: some View {
+        Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles") }.accessibilityIdentifier("tasks-tidy")
+        Menu {
+            ForEach(Planning.Lens.allCases) { l in
+                let on = !hideLenses.contains(l.laptopId)
+                Button {
+                    if on { hide(lens: l) } else { withAnimation(Kit.snap) { hideLensesRaw = hideLenses.filter { $0 != l.laptopId }.joined(separator: "|") } }
+                } label: { if on { Label(l.rawValue, systemImage: "checkmark") } else { Text(l.rawValue) } }
+                .disabled(l == .all)
+                .accessibilityIdentifier("lens-shown-\(l.laptopId)")
+            }
+            if !hideLenses.isEmpty { Button("Show every tab") { withAnimation(Kit.snap) { hideLensesRaw = "" } }.accessibilityIdentifier("lens-show-all") }
+        } label: { Label(hideLenses.isEmpty ? "Tabs to show" : "Tabs to show (\(hideLenses.count) hidden)", systemImage: "eye") }
+            .accessibilityIdentifier("tasks-tabs-shown")
     }
 
     // MARK: how it looks
@@ -624,7 +732,7 @@ struct TasksView: View {
         .fixedSize()
         .accessibilityLabel(n > 0 ? "View, \(n) filter\(n == 1 ? "" : "s") in use" : "View")
         .accessibilityIdentifier("tasks-filter")
-        .popover(isPresented: $filtering, arrowEdge: .top) { viewPanel(l.pool, l.raw) }
+        .popover(isPresented: Binding(get: { !phone && filtering }, set: { filtering = $0 }), arrowEdge: .top) { viewPanel(l.pool, l.raw) }
     }
 
     // MARK: the filters
