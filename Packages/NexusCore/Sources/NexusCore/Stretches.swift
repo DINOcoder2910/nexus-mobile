@@ -139,6 +139,23 @@ public enum Stretches {
     /// How many lines the bars take.
     public static func depth(_ bars: [Laned]) -> Int { (bars.map(\.lane).max() ?? -1) + 1 }
 
+    /// How many lines of bars stand in this much room, and how many bars are left for a "+3".
+    public static func fitting(_ bars: [Laned], room: Double, bar: Double, gap: Double) -> (lanes: Int, more: Int) {
+        let lanes = min(depth(bars), max(0, Int((room + gap) / (bar + gap))))
+        return (lanes, bars.filter { $0.lane >= lanes }.count)
+    }
+
+    /// The heights of a month's weeks: even, but a week that needs more takes it from the ones that have it to spare (none under `least`).
+    public static func weekHeights(needs: [Double], total: Double, least: Double) -> [Double] {
+        guard !needs.isEmpty, total > 0 else { return needs.map { _ in 0 } }
+        let even = total / Double(needs.count)
+        let wants = needs.map { max(0, $0 - even) }, spares = needs.map { max(0, even - max(least, $0)) }
+        let want = wants.reduce(0, +), spare = spares.reduce(0, +)
+        guard want > 0, spare > 0 else { return needs.map { _ in even } }
+        let moved = min(want, spare)
+        return needs.indices.map { even + wants[$0] * moved / want - spares[$0] * moved / spare }
+    }
+
     /// The columns a bar covers among the days shown (0 is the first day), cut at both ends.
     public static func columns(_ row: Stretch, from: String, count: Int) -> ClosedRange<Int> {
         let last = max(0, count - 1)

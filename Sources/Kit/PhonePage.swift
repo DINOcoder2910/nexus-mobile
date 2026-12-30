@@ -174,7 +174,7 @@ struct PhoneFold<Trail: View, Content: View>: View {
                     Text(title).font(.nx(.headline, .semibold)).foregroundStyle(ink).lineLimit(1)
                     if let count { Text(count).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1).layoutPriority(-1) }
                     Spacer(minLength: 8)
-                    FoldChevron(open: open)
+                    if Trail.self == EmptyView.self { FoldChevron(open: open) }
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -184,7 +184,16 @@ struct PhoneFold<Trail: View, Content: View>: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityValue(open ? "Open" : "Closed")
             .accessibilityIdentifier(named ?? "fold-\(id)")
-            trail
+            // the arrow is the last thing at the right edge: past the heading's own buttons it takes a press of its own (VoiceOver has the name)
+            if Trail.self != EmptyView.self {
+                trail
+                Button { withAnimation(.snappy(duration: 0.25)) { toggle() } } label: {
+                    FoldChevron(open: open).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, -20)
+                .accessibilityHidden(true)
+            }
         }
         if open { content() }
     }
@@ -197,7 +206,7 @@ extension PhoneFold where Trail == EmptyView {
     }
 }
 
-private struct FoldChevron: View {
+struct FoldChevron: View {
     let open: Bool
     var body: some View {
         Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.muted)

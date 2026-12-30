@@ -493,9 +493,11 @@ struct StretchRoom: View {
     let week: [String]
     var show = PlannerShow()
     let look: StretchLook
+    /// Only this many lines (the iPhone's month, whose weeks have a set height).
+    var most: Int?
 
     var body: some View {
-        let depth: Int = Self.depth(board, week, show)
+        let depth: Int = min(Self.depth(board, week, show), most ?? .max)
         if depth > 0 {
             Color.clear.frame(height: look.room(depth) - look.gap)
                 .frame(maxWidth: .infinity)
@@ -537,6 +539,9 @@ struct StretchWeek: ViewModifier {
     var show = PlannerShow()
     let look: StretchLook
     var gap: CGFloat = 0
+    /// Only this many lines of bars, and how many bars that leaves out, said at the end of the last one.
+    var most: Int?
+    var more = 0
     var tapDay: ((String) -> Void)?
 
     func body(content: Content) -> some View {
@@ -551,7 +556,18 @@ struct StretchWeek: ViewModifier {
         ZStack(alignment: .topLeading) {
             StretchTouch(board: board, days: week, gap: gap, listens: tapDay != nil, claims: false, tapDay: tapDay)
                 .allowsHitTesting(tapDay != nil)
-            StretchBars(board: board, days: week, today: today, show: show, look: look, width: width, gap: gap, top: top)
+            // (with no line in all there is nowhere for a bar: the "+3" stands alone)
+            if most != 0 {
+                StretchBars(board: board, days: week, today: today, show: show, look: look, width: width, gap: gap, top: top, most: most, tail: more > 0 ? 20 : 0)
+            }
+            if more > 0, let most, most > 0 {
+                Text("+\(more)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Kit.ink)
+                    .frame(width: 20, height: look.bar)
+                    .offset(x: width - 20, y: top + CGFloat(most - 1) * (look.bar + look.gap))
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("\(more) more you are working on")
+                    .accessibilityIdentifier("cal-month-more")
+            }
         }
     }
 }

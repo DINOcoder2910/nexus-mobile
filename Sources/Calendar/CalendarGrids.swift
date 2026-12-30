@@ -786,19 +786,21 @@ struct MonthGridView: View {
             .padding(.vertical, 6)
             PlanLine()
             GeometryReader { g in
-                let rowH = g.size.height / 6
+                let heights = weekHeights(g.size.height)
                 let colW = g.size.width / 7
                 VStack(spacing: 0) {
                     ForEach(0..<6, id: \.self) { r in
+                        let rowH: CGFloat = heights[r]
+                        let fit = bars(week(r), rowH)
                         HStack(spacing: 0) {
                             ForEach(0..<7, id: \.self) { c in
                                 let i = r * 7 + c
                                 if i < days.count {
-                                    cell(days[i], height: rowH, week: week(r)).frame(width: colW, height: rowH, alignment: .top)
+                                    cell(days[i], height: rowH, week: week(r), lanes: fit?.lanes).frame(width: colW, height: rowH, alignment: .top)
                                 }
                             }
                         }
-                        .modifier(StretchWeek(board: stretches, week: week(r), today: today, look: look, tapDay: openDay))
+                        .modifier(StretchWeek(board: stretches, week: week(r), today: today, look: look, most: fit?.lanes, more: fit?.more ?? 0, tapDay: openDay))
                     }
                 }
             }
@@ -806,6 +808,23 @@ struct MonthGridView: View {
     }
 
     private var look: StretchLook { compact ? .thin : .month }
+
+    /// What an iPhone's day has besides the bars: its number and ribbon over them, its dots under them.
+    private static let bare: CGFloat = 46
+
+    /// The iPhone's weeks have a set height: only the bars that fit are drawn, the rest is a number. nil: all of them (the iPad).
+    private func bars(_ week: [String], _ height: CGFloat) -> (lanes: Int, more: Int)? {
+        guard compact, Device.isPhone, let stretches else { return nil }
+        let all = Stretches.lanes(stretches.rows(PlannerShow()), from: week.first ?? "", to: week.last ?? "")
+        return Stretches.fitting(all, room: Double(height - Self.bare), bar: Double(look.bar), gap: Double(look.gap))
+    }
+
+    /// Six even weeks; on the iPhone the ones with few bars give some of theirs to the ones with many.
+    private func weekHeights(_ total: CGFloat) -> [CGFloat] {
+        guard compact, Device.isPhone, let stretches else { return Array(repeating: total / 6, count: 6) }
+        let needs: [Double] = (0..<6).map { Double(Self.bare + look.room(StretchRoom.depth(stretches, week($0)))) }
+        return Stretches.weekHeights(needs: needs, total: Double(total), least: Double(Self.bare + look.room(1))).map { CGFloat($0) }
+    }
 
     private func week(_ r: Int) -> [String] {
         let first = r * 7
@@ -820,7 +839,7 @@ struct MonthGridView: View {
         return depth == 0 ? 0 : look.room(depth) - look.gap + 2
     }
 
-    private func cell(_ day: String, height: CGFloat, week: [String]) -> some View {
+    private func cell(_ day: String, height: CGFloat, week: [String], lanes: Int?) -> some View {
         let list = things(day)
         let inMonth = day.prefix(7) == month.prefix(7)
         let isToday = day == today
@@ -847,7 +866,7 @@ struct MonthGridView: View {
                 }
             }
             ribbon(day, list, full)
-            if let stretches { StretchRoom(board: stretches, week: week, look: look) }
+            if let stretches { StretchRoom(board: stretches, week: week, look: look, most: lanes) }
             if compact {
                 HStack(spacing: 2) {
                     ForEach(list.prefix(4)) { th in mark(th, 5) }
