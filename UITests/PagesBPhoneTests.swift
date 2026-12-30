@@ -148,7 +148,7 @@ final class PagesBPhoneTests: XCTestCase {
         for (words, id, name) in [("second screen", "go-p-second", "Second screen"), ("travel", "go-p-travel", "Travel"), ("wallet", "go-p-wallet", "Wallet")] {
             app.openPlace(words, id)
             XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 15), "\(name) didn't open")
-            XCTAssertTrue(app.el("phone-head-words").exists, "\(name) isn't in the bar")
+            app.nameIsWhole("phone-head-words")
             sleep(1)
             shot(words.replacingOccurrences(of: " ", with: "-"))
         }

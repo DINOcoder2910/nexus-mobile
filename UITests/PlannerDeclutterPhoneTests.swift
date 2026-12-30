@@ -55,6 +55,7 @@ final class PlannerDeclutterPhoneTests: XCTestCase {
         open(dark: true)
         let screen = app.windows.firstMatch.frame.height
         XCTAssertEqual(el("week-range").label, "This week")
+        app.nameIsWhole("week-range", "plan-jump")
         XCTAssertFalse(el("week-today").exists, "Today is offered on today's own week")
         let days = app.planDays
         XCTAssertEqual(days.count, 7, "the week isn't seven days")
@@ -68,6 +69,20 @@ final class PlannerDeclutterPhoneTests: XCTestCase {
         // what is quiet opens where it stands
         let events = el("day-events")
         if events.exists { events.tap(); sleep(1); XCTAssertTrue(el("plan-event").exists, "the events' line opened nothing"); shot("events"); events.tap(); sleep(1) }
+
+        // what comes back doesn't stick out to the left (a row of the old Planner did, 8 points)
+        let back = el("day-repeats")
+        if back.exists {
+            XCTAssertGreaterThanOrEqual(back.frame.minX, 0, "the line of repeats is over the left edge")
+            back.tap()
+            sleep(1)
+            let row = el("plan-repeat")
+            XCTAssertTrue(row.exists, "the repeats' line opened nothing")
+            XCTAssertGreaterThanOrEqual(row.frame.minX, 0, "a repeat is over the left edge")
+            XCTAssertGreaterThanOrEqual(el("plan-repeat-tick").frame.minX, 0, "a repeat's ring is over the left edge")
+            back.tap()
+            sleep(1)
+        }
 
         // a day shut by him stays shut, and the strip opens one
         today.tap()

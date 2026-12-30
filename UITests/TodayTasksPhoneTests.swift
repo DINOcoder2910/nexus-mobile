@@ -40,6 +40,7 @@ final class TodayTasksPhoneTests: XCTestCase {
         let start = app.el("next-start"), todo = app.buttons["fold-todo"].firstMatch
         high(start, "the row that is next")
         for id in ["today-claude", "today-day", "today-more"] { XCTAssertTrue(app.el(id).isHittable, "the bar has no \(id)") }
+        app.nameIsWhole("today-date", "phone-head")
         shot("today")
 
         let keys = app.buttons["line-keys"].firstMatch
@@ -75,6 +76,7 @@ final class TodayTasksPhoneTests: XCTestCase {
     func testTasks() {
         open("tasks", dark: true, until: "tasks-title")
         high(app.el("task-row"), "the first task")
+        app.nameIsWhole("tasks-title", "phone-head")
         shot("tasks")
 
         let line = app.buttons["line-days"].firstMatch

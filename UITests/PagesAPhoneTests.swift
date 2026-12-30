@@ -23,6 +23,7 @@ final class PagesAPhoneTests: XCTestCase {
         let words = app.staticTexts[id].firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 10), "the bar has no name", file: file, line: line)
         XCTAssertEqual(words.label, name, file: file, line: line)
+        app.nameIsWhole(id, file: file, line: line)
         XCTAssertLessThan(words.frame.maxY, app.frame.height * 0.16, "the name isn't in the bar's row", file: file, line: line)
     }
 

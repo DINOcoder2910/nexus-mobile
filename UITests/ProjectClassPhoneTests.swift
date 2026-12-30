@@ -24,6 +24,7 @@ final class ProjectClassPhoneTests: XCTestCase {
     func testAProject() {
         open("nexus://project/nexus", "line-stage")
         XCTAssertTrue(app.navigationBars.staticTexts["Nexus"].firstMatch.exists, "the bar doesn't have the name")
+        app.nameIsWhole("phone-head-words")
         let stage = app.el("line-stage")
         XCTAssertEqual(stage.value as? String, "Closed", "the stage line starts open")
         XCTAssertTrue(stage.label.hasPrefix("Building"), "the line doesn't say the stage: \(stage.label)")
@@ -72,6 +73,7 @@ final class ProjectClassPhoneTests: XCTestCase {
     func testAClass() {
         open("subject?class=chemistry-hl", "line-units")
         XCTAssertTrue(app.navigationBars.staticTexts["Chemistry HL"].firstMatch.exists, "the bar doesn't have the name")
+        app.nameIsWhole("phone-head-words")
         let next = app.el("fold-next")
         XCTAssertLessThan(next.frame.minY, high * 0.4, "Next up starts too low")
         XCTAssertEqual(next.value as? String, "Open", "Next up starts shut")
