@@ -149,11 +149,20 @@ public enum Stretches {
     public static func weekHeights(needs: [Double], total: Double, least: Double) -> [Double] {
         guard !needs.isEmpty, total > 0 else { return needs.map { _ in 0 } }
         let even = total / Double(needs.count)
-        let wants = needs.map { max(0, $0 - even) }, spares = needs.map { max(0, even - max(least, $0)) }
-        let want = wants.reduce(0, +), spare = spares.reduce(0, +)
+        var want: Double = 0, spare: Double = 0
+        for need in needs {
+            want += max(0, need - even)
+            spare += max(0, even - max(least, need))
+        }
         guard want > 0, spare > 0 else { return needs.map { _ in even } }
-        let moved = min(want, spare)
-        return needs.indices.map { even + wants[$0] * moved / want - spares[$0] * moved / spare }
+        let moved: Double = min(want, spare)
+        var out: [Double] = []
+        for need in needs {
+            let more: Double = max(0, need - even) * moved / want
+            let less: Double = max(0, even - max(least, need)) * moved / spare
+            out.append(even + more - less)
+        }
+        return out
     }
 
     /// The columns a bar covers among the days shown (0 is the first day), cut at both ends.

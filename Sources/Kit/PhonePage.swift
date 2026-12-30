@@ -184,14 +184,15 @@ struct PhoneFold<Trail: View, Content: View>: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityValue(open ? "Open" : "Closed")
             .accessibilityIdentifier(named ?? "fold-\(id)")
-            // the arrow is the last thing at the right edge: past the heading's own buttons it takes a press of its own (VoiceOver has the name)
+            // the arrow is the last thing at the right edge: past the heading's own buttons it takes a press of its own, beside
+            // theirs and never over them (VoiceOver has the name)
             if Trail.self != EmptyView.self {
                 trail
                 Button { withAnimation(.snappy(duration: 0.25)) { toggle() } } label: {
-                    FoldChevron(open: open).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
+                    FoldChevron(open: open).frame(width: 36, height: 44, alignment: .trailing).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.leading, -20)
+                .padding(.leading, -8)
                 .accessibilityHidden(true)
             }
         }
