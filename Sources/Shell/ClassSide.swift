@@ -12,10 +12,11 @@ struct ClassSide<Extras: View>: View {
 
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var size
     @State private var decided = false
 
     var body: some View {
-        ClassStack(spacing: space.partGap + 6) {
+        ClassStack(spacing: Device.isPhone && size == .compact ? 0 : space.partGap + 6) {
             ClassComingUp(workstream: workstream, go: go)
             TeachersFeed(workstream: workstream, calm: true)
             ClassToReview(workstream: workstream, go: go)
@@ -61,6 +62,7 @@ private struct ClassComingUp: View {
     let go: (Screen) -> Void
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var calendar
+    @Environment(\.horizontalSizeClass) private var size
     @State private var coming: ClassAhead?
     @State private var back = false
     @State private var all = false
@@ -75,7 +77,7 @@ private struct ClassComingUp: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let c = coming, !c.isEmpty {
-                head(c)
+                PagePart("Coming up", page: "class", id: "coming", count: c.ahead.isEmpty ? "nothing in two weeks" : "\(c.ahead.count)", startsOpen: true) { head(c) } content: {
                 if back {
                     rows(c.gone)
                     if !c.ahead.isEmpty { todayLine }
@@ -86,6 +88,8 @@ private struct ClassComingUp: View {
                 }
                 if c.ahead.count > few {
                     ProjectQuietButton(title: all ? "Fewer" : "\(c.ahead.count - few) more", id: "coming-more") { all.toggle() }
+                }
+                if Device.isPhone && size == .compact && !c.gone.isEmpty { lastWeek }
                 }
             }
         }
@@ -105,11 +109,13 @@ private struct ClassComingUp: View {
     private func head(_ c: ClassAhead) -> some View {
         HStack(spacing: 8) {
             ProjectHead(title: "Coming up")
-            if !c.gone.isEmpty {
-                ProjectQuietButton(title: back ? "Hide last week" : "Last week", id: "coming-back") { back.toggle() }
-            }
+            if !c.gone.isEmpty { lastWeek }
         }
         .frame(minHeight: 44)
+    }
+
+    private var lastWeek: some View {
+        ProjectQuietButton(title: back ? "Hide last week" : "Last week", id: "coming-back") { back.toggle() }
     }
 
     private var todayLine: some View {
@@ -205,6 +211,7 @@ private struct ClassToReview: View {
     let workstream: Workstream
     let go: (Screen) -> Void
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
     @State private var waiting: [Line] = []
 
     private struct Line: Identifiable, Sendable {
@@ -216,17 +223,22 @@ private struct ClassToReview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if !waiting.isEmpty {
-                HStack(spacing: 8) {
-                    ProjectHead(title: "To review")
-                    if waiting.count > 3 { ProjectQuietButton(title: "All \(waiting.count)", icon: "chevron.right", id: "class-review-all") { go(.recordings) } }
-                }
-                .frame(minHeight: 44)
+                let every = ProjectQuietButton(title: "All \(waiting.count)", icon: "chevron.right", id: "class-review-all") { go(.recordings) }
+                PagePart("To review", page: "class", id: "review", count: "\(waiting.count)") {
+                    HStack(spacing: 8) {
+                        ProjectHead(title: "To review")
+                        if waiting.count > 3 { every }
+                    }
+                    .frame(minHeight: 44)
+                } content: {
                 ForEach(waiting.prefix(3)) { r in
                     NavigationLink { RecordingPage(path: r.id) } label: {
                         ClassSideLine(icon: "mic", title: r.title, end: r.day.map { ClassAhead.day($0, today: store.today) })
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("class-review-row")
+                }
+                if Device.isPhone && size == .compact && waiting.count > 3 { every }
                 }
             }
         }
@@ -264,7 +276,9 @@ private struct ClassGlance: View {
         let next = key
         VStack(alignment: .leading, spacing: 2) {
             if wrong != nil || next != nil || paper != nil {
-                ProjectHead(title: "At a glance").frame(minHeight: 44)
+                PagePart("At a glance", page: "class", id: "glance", count: next?.due.map { Self.inDays(Days.between(store.today, $0)) }) {
+                    ProjectHead(title: "At a glance").frame(minHeight: 44)
+                } content: {
                 if let next, let due = next.due {
                     Button { store.openTaskId = next.id } label: { ClassSideLine(icon: "star", title: next.title, end: Self.inDays(Days.between(store.today, due))) }
                         .buttonStyle(.plain)
@@ -279,6 +293,7 @@ private struct ClassGlance: View {
                     NavigationLink { MistakesView(workstreamId: workstream.id) } label: { ClassSideLine(icon: "arrow.uturn.backward.circle", title: MistakeStack.fact(wrong)) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("facts-mistakes")
+                }
                 }
             }
         }

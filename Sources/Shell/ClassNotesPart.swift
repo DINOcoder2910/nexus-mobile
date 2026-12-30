@@ -70,6 +70,7 @@ struct ClassNotesPart: View {
     let actions: ClassNoteActions
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var size
     @State private var notes: [ClassNotes.Note] = []
     @State private var all = false
     @ScaledMetric(relativeTo: .subheadline) private var placeWidth: CGFloat = 96
@@ -78,16 +79,20 @@ struct ClassNotesPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !notes.isEmpty {
-                HStack(spacing: 8) {
-                    ProjectHead(title: "Notes", said: "\(notes.count)")
-                    if store.snapshot.readOnlyReason == nil {
-                        ProjectQuietButton(title: "New note", icon: "plus", id: "subject-new-note") { actions.ask() }
+                let editable = store.snapshot.readOnlyReason == nil
+                let add = ProjectQuietButton(title: "New note", icon: "plus", id: "subject-new-note") { actions.ask() }
+                PagePart("Notes", page: "class", id: "notes", count: "\(notes.count)", gap: 0) {
+                    HStack(spacing: 8) {
+                        ProjectHead(title: "Notes", said: "\(notes.count)")
+                        if editable { add }
                     }
-                }
-                .frame(minHeight: 44)
+                    .frame(minHeight: 44)
+                } content: {
                 ForEach(all ? notes : Array(notes.prefix(few))) { n in row(n) }
                 if notes.count > few && !all {
                     ProjectQuietButton(title: "All \(notes.count) notes", icon: "chevron.right", id: "subject-notes-all") { all = true }
+                }
+                if Device.isPhone && size == .compact && editable { add }
                 }
             }
         }
