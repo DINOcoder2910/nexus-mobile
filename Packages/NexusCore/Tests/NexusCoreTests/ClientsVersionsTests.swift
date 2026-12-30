@@ -42,6 +42,8 @@ final class ClientsVersionsTests: XCTestCase {
         XCTAssertEqual(plain.before, "The total follows the branch.\nNew: statements open faster.")
         XCTAssertTrue(plain.groups.isEmpty)
         XCTAssertEqual(ClientNote("Hello.\n\nChanged\n• One").before, "Hello.")
+        XCTAssertEqual(ClientNote("Changed\n• One\nFixed\n• Two\n• Three").counts, "1 changed, 2 fixed")
+        XCTAssertEqual(plain.counts, "What is new")
         XCTAssertEqual(ClientNote("New\n\n").before, "New", "a heading with nothing under it is words")
         XCTAssertTrue(ClientNote("").isEmpty)
         let long = String(repeating: "a", count: 91)

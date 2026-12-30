@@ -81,6 +81,10 @@ public struct ClientNote: Equatable, Sendable {
     public var before: String
     public var groups: [Group]
     public var isEmpty: Bool { before.isEmpty && groups.isEmpty }
+    /// "1 changed, 2 fixed", for a line that opens; a note without groups: "What is new".
+    public var counts: String {
+        groups.isEmpty ? "What is new" : groups.map { "\($0.items.count) \($0.kind.rawValue.lowercased())" }.joined(separator: ", ")
+    }
 
     public init(_ note: String) {
         let all = note.replacingOccurrences(of: "\r\n", with: "\n")
