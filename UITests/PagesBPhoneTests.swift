@@ -138,6 +138,8 @@ final class PagesBPhoneTests: XCTestCase {
     func testTimeAndHabits() {
         start(["-NexusTestTime", "-NexusTestHabits"])
         app.openPlace("time", "go-p-time")
+        XCTAssertTrue(app.el("study-watch").waitForExistence(timeout: 20), "no watch under the dial")
+        XCTAssertTrue(app.el("timer-pill").waitForNonExistence(timeout: 5), "the pill says again what the dial says")
         look("time", folds: "fold-By class")
         app.openPlace("habits", "go-p-habits")
         look("habits", folds: "fold-weeks")

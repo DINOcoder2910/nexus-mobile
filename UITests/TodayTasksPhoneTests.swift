@@ -21,11 +21,17 @@ final class TodayTasksPhoneTests: XCTestCase {
     }
 
     /// The first of the list stands in the top 40% of the screen.
-    private func high(_ e: XCUIElement, _ what: String) {
+    private func high(_ e: XCUIElement, _ what: String, part: CGFloat = 0.4) {
         XCTAssertTrue(e.waitForExistence(timeout: 10), "no \(what)")
         let screen = app.windows.firstMatch.frame.height
         print("UISTEP \(what) starts at \(e.frame.minY) of \(screen)")
-        XCTAssertLessThan(e.frame.minY, screen * 0.4, "\(what) starts too low")
+        XCTAssertLessThan(e.frame.minY, screen * part, "\(what) starts too low")
+    }
+
+    /// (a group's rows can come first in the tree though another group stands over them)
+    private func topmost(_ q: XCUIElementQuery) -> XCUIElement {
+        _ = q.firstMatch.waitForExistence(timeout: 10)
+        return q.allElementsBoundByIndex.filter { $0.frame.height > 0 }.min { $0.frame.minY < $1.frame.minY } ?? q.firstMatch
     }
 
     private func away(_ place: String, back tab: String) {
@@ -38,7 +44,15 @@ final class TodayTasksPhoneTests: XCTestCase {
     func testToday() {
         open("today", dark: true, until: "today-date")
         let start = app.el("next-start"), todo = app.buttons["fold-todo"].firstMatch
-        high(start, "the row that is next")
+        // while a class is on (or just over, or next) its card is the first thing on the page: that one stands in the top 40%, and what
+        // is next follows it as close as the card's two buttons allow
+        let card = app.el("class-card-name")
+        if card.exists {
+            high(card, "the class that is on")
+            high(start, "the row that is next, under the class", part: 0.43)
+        } else {
+            high(start, "the row that is next")
+        }
         for id in ["today-claude", "today-day", "today-more"] { XCTAssertTrue(app.el(id).isHittable, "the bar has no \(id)") }
         app.nameIsWhole("today-date", "phone-head")
         shot("today")
@@ -75,7 +89,7 @@ final class TodayTasksPhoneTests: XCTestCase {
 
     func testTasks() {
         open("tasks", dark: true, until: "tasks-title")
-        high(app.el("task-row"), "the first task")
+        high(topmost(app.descendants(matching: .any).matching(identifier: "task-row")), "the first task")
         app.nameIsWhole("tasks-title", "phone-head")
         shot("tasks")
 

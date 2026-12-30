@@ -43,7 +43,10 @@ final class PagesAPhoneTests: XCTestCase {
         start(["-NexusTestBrain"])
         openBrain()
         named("Roadmap")
-        high(app.el("brain.item.b1").firstMatch)
+        // (the newest comes first, whichever that is)
+        let items = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'brain.item.'"))
+        XCTAssertTrue(items.firstMatch.waitForExistence(timeout: 15), "nothing kept in Brain")
+        high(items.allElementsBoundByIndex.filter { $0.frame.height > 0 }.min { $0.frame.minY < $1.frame.minY } ?? items.firstMatch)
         tableShot("pages-brain-dark")
         // a day folds, and stays so when he comes back
         XCTAssertTrue(app.turnFold("fold-today", open: false), "Today doesn't fold")
@@ -65,7 +68,8 @@ final class PagesAPhoneTests: XCTestCase {
     }
 
     func testSuggestionsAndAsks() {
-        start(["-NexusTestRoadmap", "-NexusTestSuggest"])
+        // (the asks and suggestions are part of the seeded ideas: without -NexusTestIdeas there are none)
+        start(["-NexusTestIdeas", "-NexusTestRoadmap", "-NexusTestSuggest"])
         let tabs = app.segmentedControls["ideas.tabs"].firstMatch
         go("ideas", until: tabs)
         named("Roadmap")
@@ -115,6 +119,14 @@ final class PagesAPhoneTests: XCTestCase {
         named("Northgate", id: "client-overview")
         high(app.el("fold-requests"))
         tableShot("pages-client-dark")
+        let new = app.buttons["client-ready-note"].firstMatch
+        XCTAssertEqual(new.label, "1 changed, 1 fixed")
+        XCTAssertTrue(app.buttons["client-press-pair-here"].firstMatch.isHittable, "no way to pair on the card")
+        new.tap()
+        XCTAssertTrue(app.staticTexts["Fixed"].firstMatch.waitForExistence(timeout: 5), "what was fixed didn't open")
+        tableShot("pages-client-ready-open-dark")
+        new.tap()
+        XCTAssertTrue(app.staticTexts["Fixed"].firstMatch.waitForNonExistence(timeout: 5), "it didn't fold again")
         XCTAssertTrue(app.turnFold("fold-requests", open: false), "Requests doesn't fold")
         XCTAssertTrue(app.buttons["client-overview-person-asha"].firstMatch.isHittable, "the people aren't in view")
         tableShot("pages-client-folded-dark")
