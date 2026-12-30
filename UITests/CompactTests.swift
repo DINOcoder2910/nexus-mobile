@@ -30,6 +30,7 @@ class CompactTests: XCTestCase {
     func open(_ place: String, _ more: [String] = [], until sign: String) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestDark"] + more
+        if phone { app.launchArguments += PhoneFolds.open }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 5) { sample.tap() }
@@ -67,7 +68,7 @@ class CompactTests: XCTestCase {
             XCTAssertLessThan(tall.min() ?? 999, 60, "no task is on one line: \(tall)")
             XCTAssertGreaterThanOrEqual(tall.min() ?? 0, 43.5, "a row is lower than a finger: \(tall)")
         }
-        XCTAssertTrue(app.goStraight(to: "today", until: el("today-sum")), "Today didn't open")
+        XCTAssertTrue(app.goStraight(to: "today", until: el("today-date")), "Today didn't open")
         sleep(2)
         shot("today")
     }

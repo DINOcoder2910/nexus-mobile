@@ -30,6 +30,7 @@ class TasksLookTests: XCTestCase {
     func openTasks(dark: Bool) {
         app = XCUIApplication()
         app.launchArguments = dark ? ["-NexusTestDark"] : []
+        if phone { app.launchArguments += PhoneFolds.open }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 8) { sample.tap() }
@@ -59,7 +60,7 @@ class TasksLookTests: XCTestCase {
         let mode = dark ? "dark" : "light"
         openTasks(dark: dark)
         XCTAssertTrue(el("lens-All").exists, "no All lens")
-        XCTAssertTrue(el("tasks-bar").exists, "no bar over the tasks")
+        XCTAssertTrue(el("tasks-title").exists, "no bar over the tasks")
         look("Cards")
         shot("look-tasks-\(mode)")
         // the line of days and a look-alike pair can fill the iPad's first screen
@@ -175,7 +176,7 @@ class TasksLookTests: XCTestCase {
         look("Table")
         let long = app.buttons["table-view-long"].firstMatch
         XCTAssertTrue(long.waitForExistence(timeout: 10), "the Table look has no views of its own")
-        XCTAssertTrue(el("tasks-bar").exists && el("lens-All").exists, "the bar or its tabs went with it")
+        XCTAssertTrue(el("tasks-title").exists && el("lens-All").exists, "the bar or its tabs went with it")
         XCTAssertFalse(el("tasks-views").exists, "Tasks' Views menu stands beside the table's strip")
         shot("look-tasks-table")
         long.tap()

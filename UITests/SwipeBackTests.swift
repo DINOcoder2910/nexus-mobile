@@ -85,23 +85,23 @@ class SwipeBackTests: XCTestCase {
 
     /// The iPad: places picked in the sidebar. (Not by links: `app.open` starts the app again, with nothing before the screen.)
     func testBackToTheScreenBefore() throws {
-        waitFor(el("today-bar"), "Today isn't up")
+        waitFor(el("today-date"), "Today isn't up")
         app.buttons["sidebar-Tasks"].firstMatch.tap()
-        waitFor(el("tasks-bar"), "Tasks didn't open")
+        waitFor(el("tasks-title"), "Tasks didn't open")
         app.buttons["sidebar-Today"].firstMatch.tap()
-        waitFor(el("today-bar"), "Today didn't open")
+        waitFor(el("today-date"), "Today didn't open")
         sleep(1)
         swipeIn("place")
-        waitFor(el("tasks-bar"), "the swipe didn't go from Today to Tasks")
+        waitFor(el("tasks-title"), "the swipe didn't go from Today to Tasks")
         keep(XCUIScreen.main.screenshot(), "place-after")
         swipeIn(up: 0.15)
-        waitFor(el("today-bar"), "the second swipe didn't go from Tasks to Today")
+        waitFor(el("today-date"), "the second swipe didn't go from Tasks to Today")
     }
 
     func testABoardCloses() throws {
         openBoard()
         swipeIn("board")
-        waitFor(el("today-bar"), "the swipe didn't go from the board to Today")
+        waitFor(el("today-date"), "the swipe didn't go from the board to Today")
         XCTAssertTrue(el("board-title").waitForNonExistence(timeout: 8), "the board is still open")
         keep(XCUIScreen.main.screenshot(), "board-after")
         // and it drew no line on the iPhone, where the finger is the pen (the board's paper is white between the arrow and the finger)
@@ -157,7 +157,7 @@ final class SwipeBackPhoneTests: SwipeBackTests {
         let tasks = el("sidebar-Tasks")
         waitFor(tasks, "Go has no Tasks tile")
         tasks.tap()
-        waitFor(el("tasks-bar"), "the tile didn't open Tasks")
+        waitFor(el("tasks-title"), "the tile didn't open Tasks")
         sleep(1)
         // (held still at the end, the system's swipe needs well over half the page, or it slides back)
         swipeIn("page", by: 340)

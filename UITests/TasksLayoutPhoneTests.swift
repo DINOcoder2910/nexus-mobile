@@ -1,7 +1,7 @@
 // covers: Sources/Screens/{TasksView,TaskDays,TaskViewsMenu}.swift, Sources/Common/{TaskRow,TaskOpen}.swift, Sources/Kit/Panes.swift, NC/{TaskFact,PanesPlan}.swift
 import XCTest
 
-/// Tasks as redrawn on the iPhone (TasksLayoutTests' twin): the bar over the tabs, the one fact under the words, and a task opened over
+/// Tasks as redrawn on the iPhone (TasksLayoutTests' twin): the bar over the tabs, the one fact at the right, and a task opened over
 /// the page as before. Screenshots "tasks-phone-…".
 final class TasksLayoutPhoneTests: XCTestCase {
     let app = XCUIApplication()
@@ -13,7 +13,7 @@ final class TasksLayoutPhoneTests: XCTestCase {
 
     private func open(_ more: [String] = []) {
         app.launchForTables(["-taskOpen", "side", "-tasksView", "list", "-tasksGroup", "when"] + more)
-        XCTAssertTrue(app.goStraight(to: "tasks", until: app.el("tasks-bar")), "Tasks didn't open")
+        XCTAssertTrue(app.goStraight(to: "tasks", until: app.el("tasks-title")), "Tasks didn't open")
         XCTAssertTrue(app.el("task-row").waitForExistence(timeout: 15), "no rows")
         sleep(1)
     }
@@ -38,7 +38,7 @@ final class TasksLayoutPhoneTests: XCTestCase {
         tableShot("tasks-phone-task-dark")
     }
 
-    /// The one fact under a task's words: the sample's sheet has a deadline in two days (the Redox worksheet has only its day, which the
+    /// The one fact at a task's right: the sample's sheet has a deadline in two days (the Redox worksheet has only its day, which the
     /// heading says).
     func testTheFact() {
         open(["-NexusTestDark"])

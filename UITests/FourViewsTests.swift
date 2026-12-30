@@ -40,6 +40,7 @@ class FourViewsTests: XCTestCase {
         }
         app = XCUIApplication()
         app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestSchoolWeek", "-NexusTestFourViews"]
+        if phone { app.launchArguments += PhoneFolds.open }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
@@ -84,10 +85,10 @@ class FourViewsTests: XCTestCase {
         go("Tasks")
         XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
         app.tasksView("view-list", "group-when")
-        let today = el("when-today")
+        let today = app.groupHead("when-today")
         XCTAssertTrue(today.waitForExistence(timeout: 5), "no Today section (the Redox worksheet is planned today)")
-        if el("when-late").exists && today.exists {
-            XCTAssertLessThan(el("when-late").frame.minY, today.frame.minY, "Late comes before Today")
+        if app.groupHead("when-late").exists && today.exists {
+            XCTAssertLessThan(app.groupHead("when-late").frame.minY, today.frame.minY, "Late comes before Today")
         }
         // planned today and due today: one chip says it, not "today" beside "due today"
         // (alone in its group, a row and the list round it are one element, with the list's id)
