@@ -10,15 +10,32 @@ struct DeckCards: View {
 
     // (kept here, so typing draws only the cards again)
     @State private var find = ""
+    /// the iPhone's Find stands over the cards
+    @State private var finding = false
+    @Environment(\.horizontalSizeClass) private var across
+    /// the iPhone's own way: the deck's name and Find in the bar, how many cards as one line, and its parts as folds
+    private var phone: Bool { Device.isPhone && across == .compact }
     @State private var width: CGFloat = 0
 
     private var wide: Bool { width >= 540 }
 
     var body: some View {
         let groups = groups
+        VStack(spacing: 0) {
+            if phone && finding { PhoneFindField(prompt: "Find a card", id: "deck-find", open: $finding, text: $find) }
+            list(groups)
+        }
+        .toolbar {
+            if phone && at.deck.cards.count > 5 {
+                ToolbarItem(placement: .topBarTrailing) { PhoneFindButton(name: "Find a card", id: "deck-find-open", open: $finding, text: $find) }
+            }
+        }
+    }
+
+    private func list(_ groups: [Group]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                head.padding(.bottom, 8)
+                if phone { phoneTop } else { head.padding(.bottom, 8) }
                 if groups.isEmpty {
                     Text(at.deck.cards.isEmpty ? "No cards in it yet." : "No card in \(at.deck.title) says \u{201C}\(words)\u{201D}.")
                         .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
@@ -28,19 +45,19 @@ struct DeckCards: View {
                     names
                 }
                 ForEach(groups) { g in
-                    if !g.title.isEmpty {
+                    if phone && !g.title.isEmpty {
+                        PhoneFold(g.title, page: "deck", id: g.title.lowercased().replacingOccurrences(of: " ", with: "-"), count: "\(g.cards.count)",
+                                  held: words.isEmpty ? nil : .constant(true)) { rows(g.cards) }
+                    } else if !g.title.isEmpty {
                         Text(g.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
                             .padding(.top, space.partGap - 4).padding(.bottom, 4)
                             .accessibilityAddTraits(.isHeader)
                     }
-                    ForEach(g.cards) { card in
-                        DeckCardRow(card: card, steps: CardStand.steps(at.states[card.id]), back: at.comesBack(card.id), wide: wide)
-                        Kit.line.frame(height: 1)
-                    }
+                    if !phone || g.title.isEmpty { rows(g.cards) }
                 }
             }
-            .padding(.horizontal, space.colPad)
-            .padding(.top, 10)
+            .padding(.horizontal, phone ? phoneEdge : space.colPad)
+            .padding(.top, phone ? 0 : 10)
             // (the iPad's feedback button floats at the foot)
             .padding(.bottom, Device.isPhone ? space.partGap : 64)
         }
@@ -49,7 +66,23 @@ struct DeckCards: View {
         .accessibilityIdentifier("deck-cards")
     }
 
+    private func rows(_ cards: [StudyDeck.Card]) -> some View {
+        ForEach(cards) { card in
+            DeckCardRow(card: card, steps: CardStand.steps(at.states[card.id]), back: at.comesBack(card.id), wide: wide)
+            Kit.line.frame(height: 1)
+        }
+    }
+
     // MARK: the head
+
+    private var phoneTop: some View {
+        PhoneNote {
+            Text(at.deck.cards.count == 1 ? "1 card" : "\(at.deck.cards.count) cards").foregroundStyle(Kit.muted)
+        } acts: {
+            if let add { PhoneNoteButton(title: "Add a card", id: "deck-add", press: add) }
+        }
+        .padding(.horizontal, -phoneEdge)
+    }
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 10) {

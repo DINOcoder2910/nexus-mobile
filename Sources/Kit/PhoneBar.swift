@@ -6,13 +6,16 @@ import SwiftUI
 private struct PhoneName: ViewModifier {
     let title: String
     let dot: Color?
+    let id: String?
     let wordsId: String?
+    let hint: String?
     let taken: CGFloat
+    let press: (() -> Void)?
     @Environment(\.horizontalSizeClass) private var size
 
     func body(content: Content) -> some View {
         if Device.isPhone && size == .compact {
-            content.phoneHead(title, dot: dot, wordsId: wordsId, taken: taken)
+            content.phoneHead(title, dot: dot, id: id, wordsId: wordsId, hint: hint, taken: taken, press: press)
         } else {
             content
         }
@@ -22,8 +25,9 @@ private struct PhoneName: ViewModifier {
 extension View {
     /// The page's name in the iPhone's bar (`phoneHead`); nothing anywhere else, so it goes on a page both devices have, beside
     /// `.navigationTitle`. A page also shown inside another says it only where it is a page of its own.
-    func phoneName(_ title: String, dot: Color? = nil, wordsId: String? = nil, taken: CGFloat = 112) -> some View {
-        modifier(PhoneName(title: title, dot: dot, wordsId: wordsId, taken: taken))
+    func phoneName(_ title: String, dot: Color? = nil, id: String? = nil, wordsId: String? = nil, hint: String? = nil, taken: CGFloat = 112,
+                   press: (() -> Void)? = nil) -> some View {
+        modifier(PhoneName(title: title, dot: dot, id: id, wordsId: wordsId, hint: hint, taken: taken, press: press))
     }
 }
 
