@@ -99,6 +99,7 @@ final class TableState {
         let d = UserDefaults.standard
         current = Self.test ? "" : d.string(forKey: "table.\(page).view") ?? ""
         asTable = !Self.test && d.string(forKey: "table.\(page).look") == "table"
+        if Device.isPhone && !Self.test { shut = d.dictionary(forKey: "table.\(page).shut") as? [String: [String]] ?? [:] }
     }
     private func keep(_ v: String?, _ key: String) { if !Self.test { UserDefaults.standard.set(v, forKey: "table.\(page).\(key)") } }
 
@@ -138,7 +139,11 @@ final class TableState {
         current = id
         keep(id, "view")
     }
-    func close<Row>(_ keys: [String], _ spec: TableSpec<Row>) { shut[at(spec)] = keys }
+    func close<Row>(_ keys: [String], _ spec: TableSpec<Row>) {
+        shut[at(spec)] = keys
+        // (on the iPhone what he folds stays folded on the next start too, as a PhoneFold does)
+        if Device.isPhone && !Self.test { UserDefaults.standard.set(shut, forKey: "table.\(page).shut") }
+    }
     func toggle<Row>(_ key: String, _ spec: TableSpec<Row>) {
         var l = look(spec).shut
         if let i = l.firstIndex(of: key) { l.remove(at: i) } else { l.append(key) }
