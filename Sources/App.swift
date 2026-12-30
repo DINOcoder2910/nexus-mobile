@@ -109,6 +109,8 @@ enum AppServices {
         sync.attach(store)
         reminders.attach(store, calendar)
         SpotlightIndex.update(store)
+        WalletModel.shared.start()
+        ShareIn.sweep()
         store.onReload = {
             reminders.reschedule()
             SpotlightIndex.update(store)
@@ -264,6 +266,8 @@ enum Screen: Hashable, Codable {
     case printer
     /// Smart home: his lights as a room, the speakers, what happens by itself, the printer's part (Sources/Screens/SmartHomeView.swift)
     case smartHome
+    /// Wallet: passes, cards, IDs, passwords and keys, sealed (Sources/Wallet/WalletView.swift; nexus docs/wallet.md)
+    case wallet
     /// Travel: money, a two-way translator with a camera, phrases to say or show (Sources/Travel/TravelView.swift)
     case travel
     /// Workshop: a page for each physical thing he builds; "" is its front, else a build's page by its project's id
@@ -385,6 +389,7 @@ struct RootView: View {
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
         .sheet(item: $store.shareIn) { share in ShareInSheet(share: share) }
+        .sheet(item: $store.walletIn) { w in WalletAddSheet(start: w.start) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             if now != nil, CmdClickWatch.take() { boardInNewTab(hadBoard: old != nil) }
@@ -545,6 +550,8 @@ struct RootView: View {
                 }
                 return
             }
+            // a pass or a picture from another app (Mail's boarding pass, a screenshot's Share): the same choices as Share to Nexus
+            if let share = ShareIn.opened(url) { WindowRouter.shared.shareIn = share; return }
             guard SharedSound.isSound(url) else { return }
             store.openTaskId = nil
             screen = .recordings
@@ -654,6 +661,7 @@ struct RootView: View {
         case "sticky", "stickies": screen = .stickyNotes
         case "printer": screen = .printer
         case "smarthome": screen = .smartHome
+        case "wallet": screen = .wallet
         case "travel": screen = .travel
         case "workshop": screen = .workshop(url.pathComponents.dropFirst().joined(separator: "/"))
         case "notices": screen = .notices
@@ -1368,6 +1376,8 @@ struct RootView: View {
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
+        // (the place alone, never what is in it: Claude and the other devices read this)
+        case .wallet: return "the Wallet"
         case .travel: return "Travel (currencies, a two-way translator with a camera, Japanese phrases)"
         case .smartHome: return "Smart home (the lights, speakers, wake-up light and schedules, the printer)"
         case .workshop(let id):
@@ -1590,6 +1600,7 @@ struct RootView: View {
             case .stickyNotes: StickyNotesView()
             case .printer: PrinterScreen(go: go)
             case .smartHome: SmartHomeView(go: go)
+            case .wallet: WalletView(go: go)
             case .travel: TravelView()
             case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else { BuildPage(id: id, go: go) }
             case .notices: NoticesScreen()
@@ -1712,14 +1723,23 @@ struct RootView: View {
         .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() }.padding(.bottom, path.wrappedValue.last == .browser ? PhoneBrowser.barRoom : 0) }
     }
 
+    /// the pages where the floating + would lie on something of their own (why: in `phoneAdd`)
+    private func ownAdd(_ page: Screen?) -> Bool {
+        switch page {
+        case .claude?, .browser?, .settings?, .wallet?: return true
+        default: return page?.hasChat == true
+        }
+    }
+
     /// The floating +: one button that opens the Capture box, on every screen with nothing of its own at the foot.
     @ViewBuilder
     private func phoneAdd(_ which: PhoneTab, _ path: [Screen]) -> some View {
         // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
         // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
+        // the Wallet has its own + in its bar, and this one sat on "Open with Face ID"
         // Go's own first screen has Capture and Photo as big buttons, so no + there either
         let goRoot = which == .go && path.isEmpty
-        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.last != .claude && path.last != .browser && path.last != .settings && path.last?.hasChat != true && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+        if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && !ownAdd(path.last) && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
             // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
             // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
             Button { addFrom(which, path.last) } label: {

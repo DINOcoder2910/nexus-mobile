@@ -17,6 +17,10 @@
       "label": "Evening Shutdown"
      },
      {
+      "to": "screen/wallet",
+      "label": ""
+     },
+     {
       "to": "page/ExamsSheet",
       "label": "Exams"
      },
@@ -3130,6 +3134,39 @@
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/wallet",
+    "label": "Wallet",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Wallet"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/WalletFilePage",
+      "label": "Wallet File"
+     },
+     {
+      "to": "page/WalletPhotoPage",
+      "label": "Wallet Photo"
+     },
+     {
+      "to": "page/WalletPassCamera",
+      "label": "Wallet Pass Camera"
+     }
+    ],
+    "from": [
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Wallet/WalletView.swift"
     ],
     "goAnywhere": true
    },
@@ -7407,6 +7444,63 @@
     ]
    },
    {
+    "id": "page/WalletFilePage",
+    "label": "Wallet File (over Wallet)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Wallet",
+     "Wallet File"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/wallet"
+    ],
+    "files": [
+     "Sources/Wallet/WalletPhotos.swift"
+    ]
+   },
+   {
+    "id": "page/WalletPhotoPage",
+    "label": "Wallet Photo (over Wallet)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Wallet",
+     "Wallet Photo"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/wallet"
+    ],
+    "files": [
+     "Sources/Wallet/WalletPhotos.swift"
+    ]
+   },
+   {
+    "id": "page/WalletPassCamera",
+    "label": "Wallet Pass Camera (over Wallet)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Wallet",
+     "Wallet Pass Camera"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/wallet"
+    ],
+    "files": [
+     "Sources/Wallet/WalletPassCamera.swift"
+    ]
+   },
+   {
     "id": "page/TravelCurrencyPick",
     "label": "Travel Currency Pick (over Travel)",
     "group": "Opened over a page",
@@ -8182,6 +8276,10 @@
      {
       "to": "page/EveningShutdownSheet",
       "label": "Evening Shutdown"
+     },
+     {
+      "to": "screen/wallet",
+      "label": ""
      },
      {
       "to": "page/ExamsSheet",
@@ -11329,6 +11427,39 @@
     ],
     "files": [
      "Sources/Screens/SmartHomeView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/wallet",
+    "label": "Wallet",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Wallet"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/WalletFilePage",
+      "label": "Wallet File"
+     },
+     {
+      "to": "page/WalletPhotoPage",
+      "label": "Wallet Photo"
+     },
+     {
+      "to": "page/WalletPassCamera",
+      "label": "Wallet Pass Camera"
+     }
+    ],
+    "from": [
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Wallet/WalletView.swift"
     ],
     "goAnywhere": true
    },
@@ -15669,6 +15800,63 @@
     ],
     "files": [
      "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/WalletFilePage",
+    "label": "Wallet File (over Wallet)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Wallet",
+     "Wallet File"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/wallet"
+    ],
+    "files": [
+     "Sources/Wallet/WalletPhotos.swift"
+    ]
+   },
+   {
+    "id": "page/WalletPhotoPage",
+    "label": "Wallet Photo (over Wallet)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Wallet",
+     "Wallet Photo"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/wallet"
+    ],
+    "files": [
+     "Sources/Wallet/WalletPhotos.swift"
+    ]
+   },
+   {
+    "id": "page/WalletPassCamera",
+    "label": "Wallet Pass Camera (over Wallet)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Wallet",
+     "Wallet Pass Camera"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/wallet"
+    ],
+    "files": [
+     "Sources/Wallet/WalletPassCamera.swift"
     ]
    },
    {

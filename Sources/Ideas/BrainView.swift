@@ -298,6 +298,7 @@ struct BrainView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if Device.isPhone { filter.padding(.vertical, 10) } else { Color.clear.frame(height: 12) }
                 BrainKeepBox { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+                if store.snapshot.isDataFolder { WalletBrainRow().padding(.top, 6) }
                 if tidyOpen, let t = graph.tidy, t.count > 0 { tidyList(t) }
                 kept
                 if alone { foot.padding(.top, space.partGap) }

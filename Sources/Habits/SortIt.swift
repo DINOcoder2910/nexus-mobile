@@ -128,6 +128,8 @@ enum SortIt {
     /// `file`: a picture already moved into brain/files (Drop's Sort it), instead of `photo`
     static func run(words: String, photo: UIImage?, more: [UIImage] = [], file: String? = nil, voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil, ask: String = "") async -> Outcome {
         var out = Outcome()
+        // whoever calls this looks for "add to wallet" first; a way in that forgot still sends none of it to the Brain or Claude
+        if case .yes = WalletCatch.read(words) { out.problem = "That is for the Wallet, so it wasn’t kept here. Add it from Capture."; return out }
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
         if let file {

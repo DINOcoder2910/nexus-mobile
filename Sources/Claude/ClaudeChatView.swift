@@ -157,6 +157,11 @@ struct ClaudeChatView: View {
                     }
                     ForEach(wholeTalk ? c.items : Array(c.items.suffix(Self.newest))) { item in row(item, c).id(item.id) }
                     if c.busy { working(c) }
+                    // the app switcher's picture and the feedback sheet's see nothing while a secret is on it
+                    if c.holdsSecret { Color.clear.frame(height: 0).walletOnScreen() }
+                    #if targetEnvironment(simulator)
+                    WalletLeftBehind()
+                    #endif
                     Color.clear.frame(height: 1).id("end")
                 }
                 .padding(.horizontal, wide ? 20 : 14)
@@ -189,7 +194,7 @@ struct ClaudeChatView: View {
             }
         case .claude:
             // words, and Nexus's parts where Claude wrote a ```ui block (ClaudePartsView); a choice on the last reply is sent as yours
-            ClaudeReplyView(text: item.text, onChoose: chooser(item, c))
+            ClaudeReplyView(text: seen(item.text, c), onChoose: chooser(item, c))
         case .lookup:
             Label(item.text, systemImage: "doc.text.magnifyingglass")
                 .font(.nx(.caption))
@@ -204,6 +209,10 @@ struct ClaudeChatView: View {
                 if item.retry && item.id == c.items.last?.id {
                     Button("Try again") { c.retry() }.buttonStyle(.borderless).fontWeight(.semibold)
                 }
+                if item.door == true, !WalletModel.shared.isOpen {
+                    Button("Open the Wallet") { Task { await WalletModel.shared.open() } }
+                        .buttonStyle(.borderless).fontWeight(.semibold).disabled(WalletModel.shared.opening).accessibilityIdentifier("claude-open-wallet")
+                }
             }
             .font(.nx(.callout))
             .foregroundStyle(item.retry ? Theme.late : .secondary)
@@ -211,9 +220,12 @@ struct ClaudeChatView: View {
         }
     }
 
+    /// A secret from the Wallet stays dots while the screen is recorded or mirrored, as in the Wallet.
+    private func seen(_ t: String, _ c: ClaudeConversation) -> String { WalletCover.shared.watched ? c.hidden.cover(t, streaming: c.busy) : t }
+
     private func working(_ c: ClaudeConversation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            let words = ClaudeChat.words(c.streaming)
+            let words = ClaudeChat.words(seen(c.streaming, c))
             if !words.isEmpty { ClaudeReplyView(text: words) }
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -475,6 +487,7 @@ struct ChangeCard: View {
         case "Calendar": return "calendar"
         case "Second brain": return "brain"
         case "Web tabs": return "globe"
+        case "Wallet": return "wallet.pass"
         default: return "sparkles"
         }
     }
@@ -504,10 +517,10 @@ struct ChangeCard: View {
         switch item.state ?? .pending {
         case .pending:
             HStack(spacing: 10) {
-                Button { conversation.accept(item.id) } label: { Label("Accept", systemImage: "checkmark") }
+                Button { conversation.accept(item.id) } label: { Label(item.gives ? "Give" : "Accept", systemImage: "checkmark") }
                     .mainButton().tint(Theme.accent)
                     .accessibilityIdentifier("change-accept")
-                Button { conversation.reject(item.id) } label: { Label("Reject", systemImage: "xmark") }
+                Button { conversation.reject(item.id) } label: { Label(item.gives ? "Not now" : "Reject", systemImage: "xmark") }
                     .softButton()
                     .accessibilityIdentifier("change-reject")
                 Spacer(minLength: 0)
@@ -517,17 +530,17 @@ struct ChangeCard: View {
         case .accepted:
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    Label(item.kind == .did ? "Done" : "Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.planned)
+                    Label(item.gives ? "Given" : item.kind == .did ? "Done" : "Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.planned)
                     Spacer(minLength: 0)
                     if item.kind == .change || item.undo != nil {
                         Button("Undo") { conversation.undo(item.id) }.buttonStyle(.borderless).accessibilityIdentifier("change-undo")
                     }
                 }
                 .font(.nx(.callout, .medium))
-                if item.kind == .did, let why = item.problem { didNote(why, Theme.late) }
+                if item.kind == .did, let why = item.problem { didNote(why, item.area == "Wallet" ? Kit.muted : Theme.late) }
             }
         case .rejected:
-            Label("Rejected", systemImage: "xmark.circle").font(.nx(.callout)).foregroundStyle(.secondary)
+            Label(item.gives ? "Not given" : "Rejected", systemImage: "xmark.circle").font(.nx(.callout)).foregroundStyle(.secondary)
         case .undone:
             VStack(alignment: .leading, spacing: 6) {
                 Label(item.kind == .did ? "Undone" : "Put back as it was", systemImage: "arrow.uturn.backward.circle").font(.nx(.callout)).foregroundStyle(.secondary)

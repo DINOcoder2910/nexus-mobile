@@ -59,7 +59,7 @@ public struct Snapshot {
 }
 
 public enum DataFolder {
-    static let skip: Set<String> = [".git", ".import", ".nexus", ".obsidian", "node_modules", ".Trash", "files"]
+    static let skip: Set<String> = [".git", ".import", ".nexus", ".obsidian", "node_modules", ".Trash", "files", WalletFiles.folder]
     /// Where each device keeps its shortcuts (`shortcuts/<device>.yaml`, Shortcuts.swift).
     public static let shortcutsFolder = "shortcuts"
 

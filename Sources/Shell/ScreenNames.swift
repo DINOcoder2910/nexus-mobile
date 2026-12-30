@@ -40,6 +40,7 @@ extension Screen {
         case "ias": return .ias
         case "printer": return .printer
         case "smarthome": return .smartHome
+        case "wallet": return .wallet
         case "travel": return .travel
         case "workshop": return .workshop("")
         case "reports": return .reports

@@ -183,6 +183,7 @@ struct PdfMakeSheet: View {
     }
 
     private func paste() {
+        if WalletClipboard.holds { problem = WalletClipboard.refusal; return }
         let pb = UIPasteboard.general
         if let imgs = pb.images, !imgs.isEmpty {
             for img in imgs { if let j = PdfEditPics.jpeg(img) { add("Pasted picture", "photo", ["kind": "picture", "data": j.data.base64EncodedString()]) } }

@@ -414,10 +414,10 @@ public enum ClaudeChat {
     /// laptop's default when the folder has none).
     /// `parts`: Settings › Claude chat › Answers with Nexus parts (ClaudeParts.prompt, on unless turned off).
     /// `acts`: offer ClaudeDo's tools (not in a Plan with Claude run, which counts what it placed from the edits). `tabs`: web tabs to arrange.
-    public static func system(rules: String?, device: String, parts: Bool = true, acts: Bool = false, tabs: Bool = false) -> String {
+    public static func system(rules: String?, device: String, parts: Bool = true, acts: Bool = false, tabs: Bool = false, wallet: Bool = false) -> String {
         let r = (rules?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) ? ClaudeRules.defaultText : rules!
         let shown = parts ? "\n\n" + ClaudeParts.prompt : ""
-        let doing = acts ? "\n\n" + ClaudeDo.prompt(tabs: tabs) + "\n" : ""
+        let doing = acts ? "\n\n" + ClaudeDo.prompt(tabs: tabs, wallet: wallet) + "\n" : ""
         return """
         You are Claude inside Nexus, the user's personal workspace (their files, tasks and plans). The user is on their \(device).
 

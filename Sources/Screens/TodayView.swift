@@ -58,6 +58,8 @@ struct TodayView: View {
             .task(id: "since-\(store.today)") { await WhatChangedModel.shared.load(store) }
             // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
             .task(id: Int(tl.date.timeIntervalSince1970 / 60)) { await DayLibrary.shared.refreshSchool(store) }
+            // the pass to have at hand comes and goes with the time too
+            .task(id: "pass-\(Int(tl.date.timeIntervalSince1970 / 60))") { await WalletModel.shared.refresh() }
         }
         .background(Kit.page)
         .modifier(TakesTaskColumn(me: me))
@@ -129,6 +131,7 @@ struct TodayView: View {
             MorningPlanCard(quiet: true)
             ShutdownStrip()
             NowBandView(v: v, width: listWidth - 2 * space.colPad)
+            WalletTodayLine(go: go)
         }
         .padding(.horizontal, space.colPad)
         list(v)
@@ -227,6 +230,7 @@ struct TodayView: View {
             MorningPlanCard()
             ShutdownStrip()
             ClassCard()
+            WalletTodayLine(go: go)
             if let n = v.next { NextUpCard(task: n, v: v) }
         }
         .padding(.horizontal, space.colPad)

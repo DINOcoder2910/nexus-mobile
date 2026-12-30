@@ -222,7 +222,7 @@ struct BoardSearchView: View {
         for case let u as URL in e {
             seen += 1
             if seen > 60_000 { break }
-            if u.pathExtension.lowercased() == "board" { e.skipDescendants(); continue }
+            if u.pathExtension.lowercased() == "board" || e.level == 1 && WalletFiles.has(u.lastPathComponent) { e.skipDescendants(); continue }
             guard u.pathExtension.lowercased() == "pdf" else { continue }
             let full = u.resolvingSymlinksInPath().standardizedFileURL.path
             if full.hasPrefix(base.path + "/") { out.append(String(full.dropFirst(base.path.count + 1))) }

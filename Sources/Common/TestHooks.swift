@@ -20,6 +20,7 @@ enum TestHooks {
         }
         // `-NexusTestMailFirstTime`: no tab of Mail's chosen yet (MailTests.testMailImportantFirst)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMailFirstTime") { UserDefaults.standard.removeObject(forKey: "nexus-mail-tab-2") }
+        wallet(store)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestCallEvent") { callEvent() }
@@ -34,6 +35,10 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvenWeek") { evenWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestWalletShare") { WindowRouter.shared.shareIn = WalletTest.shared() }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-NexusTestWalletLeak") { store.problem = WalletTest.leaks(ProcessInfo.processInfo.arguments[i + 1]) }
+        #endif
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if translateCheck { translateSample() }
         if travelCheck { travelSample() }
