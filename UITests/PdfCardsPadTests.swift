@@ -76,6 +76,8 @@ class PdfCardsPadTests: XCTestCase {
         more.firstMatch.tap()
         press("pdf-put-board", "no Put on a board")
         let board = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-board-row' AND label CONTAINS 'Redox map'")).firstMatch
+        // (the iPhone's sheet is half the screen: boards other tests opened stand first, and the list draws the rest as it is scrolled to)
+        for _ in 0..<4 where phone && !board.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(board.waitForExistence(timeout: 15), "Redox map isn't among the boards")
         shot("pdf-cards-boards")
         board.tap()

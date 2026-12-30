@@ -225,7 +225,7 @@ struct CalendarView: View {
             FootPlace(low: false) { PhonePlus(label: "New event", id: "cal-new-event") { sheet = .new(newEventStart()) } }
                 .padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84))
         }
-        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: anchor == nil ? 156 : 224,
+        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: anchor == nil ? 166 : 178,
                    step: { n in withAnimation(.snappy) { step(n) } }, press: { leftOver = true })
         // the + on the low line, once the tab bar has gone, is drawn over the tabs (App.swift, lowFoot)
         .onChange(of: PhoneFootState.shared.newEvents) { _, _ in sheet = .new(newEventStart()) }
@@ -247,10 +247,19 @@ struct CalendarView: View {
             Button { PlanSwitch.planner() } label: { Image(systemName: "rectangle.split.3x1") }
                 .accessibilityLabel("Planner")
                 .accessibilityIdentifier("calendar-planner")
-            Button { placing.toggle() } label: { Image(systemName: placing ? "tray.full.fill" : "tray.full") }
-                .accessibilityLabel("Place tasks")
-                .disabled(!store.snapshot.isDataFolder)
-            Menu { shows } label: { Image(systemName: "ellipsis") }
+            // (beside Today it is in ⋯: four don't fit next to the days' name)
+            if anchor == nil {
+                Button { placing.toggle() } label: { Image(systemName: placing ? "tray.full.fill" : "tray.full") }
+                    .accessibilityLabel("Place tasks")
+                    .disabled(!store.snapshot.isDataFolder)
+            }
+            Menu {
+                if anchor != nil {
+                    Button { placing.toggle() } label: { Label("Place tasks", systemImage: "tray.full") }
+                        .disabled(!store.snapshot.isDataFolder)
+                }
+                shows
+            } label: { Image(systemName: "ellipsis") }
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("cal-more")
         }

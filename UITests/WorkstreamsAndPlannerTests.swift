@@ -366,13 +366,16 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         tries = 0
         while !(sessions.exists && el("new-session").isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(row("session", "College list").exists, "the sample session isn't listed")
+        // (a list draws a row as it is scrolled to)
+        tries = 0
+        while !row("decision", "Apply ED to Columbia").exists && tries < 5 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(row("decision", "Apply ED to Columbia").exists, "her decision isn't listed")
         shot("ws-person")
 
         // where things stand with her, above the one timeline (PersonOverview): the inbox task waiting on "Lee", her last session, her Brain page
         let personOwes = row("person-owes", "Recommendation letter")
         tries = 0
-        while !(personOwes.exists && personOwes.isHittable) && tries < 4 { page.swipeDown(velocity: .slow); tries += 1 }
+        while !(personOwes.exists && personOwes.isHittable) && tries < 8 { page.swipeDown(velocity: .slow); tries += 1 }
         XCTAssertTrue(personOwes.isHittable, "the task waiting on her isn't under Waiting on Ms Lee")
         // the laptop's heading: "Waiting on Ms Lee" (a title keeps her whole name)
         XCTAssertTrue(row("person-waiting-head", "Waiting on Ms Lee").exists, "the heading isn't Waiting on Ms Lee")

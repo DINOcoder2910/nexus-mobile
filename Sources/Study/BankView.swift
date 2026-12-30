@@ -141,7 +141,7 @@ struct BankView: View {
         }
         .navigationTitle(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank")
         .navigationBarTitleDisplayMode(.inline)
-        .phoneName(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank", taken: 156)
+        .phoneName(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank", taken: 166)
         .studyRefresh(store)
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task(id: StudyLibrary.shared.study(workstreamId)?.sheets.sheets.count ?? -1) { lib.refresh(workstreamId, store: store) }

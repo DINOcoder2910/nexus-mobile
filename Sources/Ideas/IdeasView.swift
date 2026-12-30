@@ -47,7 +47,7 @@ struct IdeasView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Roadmap")
-        .phoneName("Roadmap", taken: tab == "brain" ? 156 : 112)
+        .phoneName("Roadmap", taken: tab == "brain" ? 166 : 112)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { bar(page) }
         .sheet(item: $sheet) { s in

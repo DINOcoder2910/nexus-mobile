@@ -142,7 +142,14 @@ class TimeDialTests: XCTestCase {
         // the day's band and the week, under the stage
         for _ in 0..<(phone ? 3 : 1) { app.swipeUpBesideTheDial(); sleep(1) }
         shot("time-dial-5-week")
-        app.buttons["Stop the timer"].firstMatch.tap()
+        // (the iPhone's pill rests while the dial shows what runs: Stop is on the dial)
+        if phone {
+            let stop = app.buttons["time-stop"].firstMatch
+            for _ in 0..<6 where !(stop.exists && stop.isHittable) { app.swipeDown(); sleep(1) }
+            stop.tap()
+        } else {
+            app.buttons["Stop the timer"].firstMatch.tap()
+        }
     }
 
     /// The school year in squares, with five weeks of sessions; a square puts its day in the band.

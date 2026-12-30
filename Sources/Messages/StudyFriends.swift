@@ -465,7 +465,7 @@ private struct FriendsHead<Choices: View>: ViewModifier {
         if !phone {
             content
         } else if let title {
-            content.phoneHead(title, id: "friends-groups", hint: said, taken: 156) { choices() }
+            content.phoneHead(title, id: "friends-groups", hint: said, taken: 166) { choices() }
         } else {
             content.phoneHead("Study with friends")
         }

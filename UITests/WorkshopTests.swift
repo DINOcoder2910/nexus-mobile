@@ -53,7 +53,8 @@ class WorkshopTests: XCTestCase {
     func row(_ id: String, _ what: String) {
         let e = el(id)
         _ = e.waitForExistence(timeout: phone ? 3 : 12)
-        for _ in 0..<8 where !e.exists || !e.isHittable {
+        // (on the iPhone the Undo bar lies over the page's foot, and a row under it still says it can be pressed)
+        for _ in 0..<8 where !e.exists || !e.isHittable || (phone && e.frame.midY > app.frame.height * 0.72) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.5 : 0.85, dy: 0.8))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -120)))
             usleep(500_000)

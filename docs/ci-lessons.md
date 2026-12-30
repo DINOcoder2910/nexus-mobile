@@ -6,6 +6,9 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- Run 52751931478 (Dec 30), Mac 3, the iPhone's whole suite: 12 of 196 tests failed twice.
+  (1) BankPhone's three and WorkstreamsAndPlannerPhone's two ("no View over the questions", no `plan-tools`, no `bank-toggle`), **a real fault**, seen in the pictures: the name in the bar was given some 25 points more than there are, and iOS puts the buttons that no longer fit behind a ⋯ of its own, which looks like ours but is black. `PhonePage.nameRoom` counts it now, from measured widths. `taken:` has to be the buttons' true width (one 60, two 112, three 166, 60 more for each after), and a bar button has no `.frame` of its own (it added 20). Four buttons beside a name don't fit: the Calendar away from today keeps Place tasks in its ⋯.
+  (2) The tests' own: No day starts shut on Tasks (`PhoneFolds.open`); Stop is on Time's dial, the pill rests there; Slipped was empty since another test had moved its task (a folder of its own now); a row under the Undo bar says `isHittable` (bring it above 72% of the screen first); a person's decision, and a board far down the PDF's list, are only drawn when scrolled to (these two not seen in a picture, the next run is the proof).
 - Run 52698862024 (Dec 30), the iPhone's foot and Tasks.
   - After a fling to the page's end the tab bar came straight back (CalendarDeclutter `testTheDay`, "no button for the tab bar"; it had passed an hour before): hiding the bar changes the page's room for a moment, at the end that moves the page up 48 points, and `FootScroll` took that for a scroll up. `PhoneFootState` now counts no scroll for 0.6 s after the bar goes or comes.
   - In light mode the name in the bar went white on white once Home's sky (Time's dial) was under it: a bar with the page's own colour still takes its theme from what goes under it. Such a page says `.barKeepsTheme()`.

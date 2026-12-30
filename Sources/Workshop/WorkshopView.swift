@@ -57,7 +57,7 @@ struct WorkshopView: View {
         }
         .navigationTitle("Workshop")
         .navigationBarTitleDisplayMode(Device.isPhone ? .inline : .automatic)
-        .phoneName("Workshop", taken: 156)
+        .phoneName("Workshop", taken: 166)
         .modifier(WorkshopFind(find: $find, on: !phone))
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
