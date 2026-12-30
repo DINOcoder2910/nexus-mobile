@@ -46,6 +46,7 @@ struct CoursesView: View {
                 }
                 .padding(.horizontal, -phoneEdge)
                 if let canvas, StudyLibrary.shared.canWrite(store) || canvas.on { CanvasFeedRow(page: canvas).frame(minHeight: 48) }
+                SyllabusRow().frame(minHeight: 48)
                 if let failed { ProblemNote(what: failed) }
                 if data == nil && failed == nil { LoadingNote(what: "Reading your courses") }
                 ForEach(tracks, id: \.id) { t in
@@ -92,6 +93,7 @@ struct CoursesView: View {
             Section {
                 about
             }
+            Section { SyllabusRow() }
             if let failed { Section { ProblemNote(what: failed).bareRow() } }
             if data == nil && failed == nil { Section { LoadingNote(what: "Reading your courses") } }
             ForEach(tracks, id: \.id) { t in
@@ -266,6 +268,26 @@ enum CourseLinks {
         case "read": return "book"
         default: return "link"
         }
+    }
+}
+
+/// Courses' way to a course from its own syllabus (SyllabusView).
+struct SyllabusRow: View {
+    @Environment(\.pushPage) private var pushPage
+    var body: some View {
+        Group {
+            if pushPage != nil, !Device.isPhone { NavigationLink(value: Screen.syllabus) { words } } else { NavigationLink { SyllabusView() } label: { words } }
+        }
+        .accessibilityIdentifier("courses-syllabus")
+    }
+
+    private var words: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("From a syllabus").font(.nx(.body))
+                Text("Your own course, made from the PDF its teacher gave you").font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+        } icon: { Image(systemName: "doc.badge.plus") }
     }
 }
 

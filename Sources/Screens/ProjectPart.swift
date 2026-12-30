@@ -198,6 +198,7 @@ struct ProjectPart: View {
                     .softButton()
                     .accessibilityIdentifier("project-notebook-new")
             }
+            LogPhotoStrip(log: log)
             VStack(spacing: 0) {
                 if log.isEmpty {
                     Text("Nothing logged yet. The project's own Claude logs each step here as you work on it.")
@@ -259,8 +260,15 @@ struct ProjectLogRow: View {
     }
 
     var body: some View {
-        let l = entry
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
+            words(entry)
+            if !entry.photos.isEmpty { LogThumbs(photos: entry.photos, of: entry.title) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func words(_ l: Projects.LogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(TimeWords.dayName(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)

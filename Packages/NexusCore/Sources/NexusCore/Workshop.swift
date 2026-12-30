@@ -148,10 +148,19 @@ public enum Workshop {
         public var left = 0.0
         public var unpriced = 0
         public var currency = "INR"
+        public var budget: Double?
         public var steps = 0
         public var stepsDone = 0
 
         public var share: Double { parts == 0 ? 0 : Double(ready) / Double(parts) }
+        /// the parts' prices in one line, for the project's own page; nil while none has a price
+        public var costLine: (main: String, more: String)? {
+            guard cost > 0 else { return nil }
+            let spent = ((cost - left) * 100).rounded() / 100
+            let main = "Parts: \(Workshop.money(spent, currency)) so far, " + (left > 0 ? "\(Workshop.money(left, currency)) left to buy" : "nothing left to buy")
+            let more = [budget.flatMap { $0 > 0 ? "of a budget of \(Workshop.money($0, currency))" : nil }, unpriced > 0 ? "\(unpriced) without a price" : nil]
+            return (main, more.compactMap { $0 }.joined(separator: ", "))
+        }
         /// where a build stands, in a line
         public var stand: String {
             if parts == 0 { return "No parts yet" }
@@ -366,7 +375,7 @@ public enum Workshop {
         guard let v else { return Sum() }
         func n(_ k: String) -> Int { Int(v[k]?.number ?? 0) }
         return Sum(parts: n("parts"), ready: n("ready"), queued: n("queued"), ordered: n("ordered"), missing: n("missing"), cost: v["cost"]?.number ?? 0,
-                   left: v["left"]?.number ?? 0, unpriced: n("unpriced"), currency: v["currency"]?.string ?? "INR", steps: n("steps"), stepsDone: n("stepsDone"))
+                   left: v["left"]?.number ?? 0, unpriced: n("unpriced"), currency: v["currency"]?.string ?? "INR", budget: v["budget"]?.number, steps: n("steps"), stepsDone: n("stepsDone"))
     }
 
     // MARK: the lists

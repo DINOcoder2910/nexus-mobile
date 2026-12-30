@@ -3,6 +3,44 @@ import NexusCore
 import UIKit
 
 extension TestHooks {
+    /// `-NexusTestUniversity`: sample data with four made-up schools (two with an offer, one waiting, one not sent), a budget and a
+    /// month's spending (UniversityMoneyTests). Every price is made up.
+    static func university(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        func d(_ n: Int) -> String { Days.add(store.today, n) }
+        // days of this month only, so the month's sums are the same on any date
+        func inMonth(_ back: Int) -> String { d(-back).prefix(7) == store.today.prefix(7) ? d(-back) : store.today }
+        let schools: [(String, String, String)] = [
+            ("northfield", "Northfield Institute", "applied: \(d(-50))\ndecision: {result: admitted, at: \(d(-5))}\noffer: {cost: 60000, need: 20000, merit: 5000, loans: 3000, work: 2000}\n"),
+            ("harbour", "Harbour University", "applied: \(d(-48))\ndecision: {result: admitted, at: \(d(-3))}\noffer: {cost: 52000, merit: 4000}\n"),
+            ("elmwood", "Elmwood College", "applied: \(d(-20))\nresults_on: \(d(60))\n"),
+            ("larkhill", "Larkhill Tech", ""),
+        ]
+        try? FolderAccess.write(store.folder.appendingPathComponent("applications/group.yaml"), "label: Applications\norder: 3\nkind: school\ndefault: overview\n")
+        for (id, name, more) in schools {
+            try? FolderAccess.write(store.folder.appendingPathComponent("applications/\(id)/workstream.yaml"), "id: \(id)\nname: \(name)\nkind: school\nstatus: active\napplying: true\n\(more)")
+            try? FolderAccess.write(store.folder.appendingPathComponent("applications/\(id)/tasks.yaml"), "tasks: []\n")
+        }
+        // (the Money tests before this one leave earnings in the simulator's folder, and side income counts towards what pays)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(MoneyInSection.file))
+        try? FolderAccess.write(store.folder.appendingPathComponent(UniMoney.file), """
+            spending:
+              - {id: s1, date: \(inMonth(3)), amount: 62.4, currency: USD, what: groceries, category: food}
+              - {id: s2, date: \(inMonth(1)), amount: 18, currency: USD, what: bus pass, category: transport}
+              - {id: s3, date: \(d(-40)), amount: 25, currency: USD, what: textbook, category: books}
+            budget:
+              - {id: rent, name: Rent, amount: 700, currency: USD}
+              - {id: food, name: Food, amount: 300, currency: USD}
+            pays:
+              family: {amount: 15000, currency: USD}
+
+            """)
+        SharedBackend.shared.changed(nil)
+        store.reload()
+    }
+
+    /// `-NexusTestMoney`: sample data with fourteen money streams on every verdict: some Claude's, one waiting on others, three without
+    /// a next step, one paused, two gone quiet, one cut (MoneyTests.testWithStreams).
     /// `-NexusTestMoney`: sample data with fifteen money streams on every verdict: some Claude's, one waiting on others, four without
     /// a next step, one paused, one gone quiet, one cut, one with only a title; two of them with
     /// samples (pictures drawn here), an email, bids and a folder of files, all made up (MoneyTests.testWithStreams).

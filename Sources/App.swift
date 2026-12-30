@@ -255,6 +255,8 @@ enum Screen: Hashable, Codable {
     case courses
     /// Courses › From Canvas: Canvas's assignments as tasks (Sources/Study/CanvasFeed.swift), a page of the path as Courses is (Dec 27 2026)
     case canvas
+    /// Courses › From a syllabus: a university course made from its syllabus, checked first (Sources/Study/SyllabusView.swift, Dec 26 2026)
+    case syllabus
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
     /// A page Exams opened: a subject's cram, mastery or mistakes, or All papers with no subject (ExamGoPage), a page of the path as those above
@@ -282,6 +284,8 @@ enum Screen: Hashable, Codable {
     case money
     /// Money › What I pay for: every subscription and free trial (Sources/Money/PayingView.swift; backend paying.rs)
     case paying
+    /// Money › University, at the monthly budget (Sources/Money/UniversityView.swift; backend unimoney.rs)
+    case budget
     /// My writing voice: how he writes, a part per tone, and writing in it (Sources/Writing/MyVoiceView.swift; backend writingvoice.rs)
     case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
@@ -671,6 +675,10 @@ struct RootView: View {
         case "money": screen = .money
         // the notice before a trial or a yearly plan charges
         case "paying": screen = .paying
+        // the syllabus's review (Undo of Make the course, the open PDF's Make a course from it), over the pages opened from it
+        case "syllabus": if Device.isPhone { screen = .syllabus } else { openOnTop(.syllabus) }
+        // nexus://budget: the box for what he just spent
+        case "budget": screen = .budget
         case "books": screen = .books
         case "voice": screen = .voice
         // Your tools, or one of them (the toast when Claude has made one)
@@ -1334,7 +1342,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .canvas, .examPage, .brainHub, .brainTopic, .brainMap, .brainList, .book: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .canvas, .syllabus, .examPage, .brainHub, .brainTopic, .brainMap, .brainList, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1385,6 +1393,7 @@ struct RootView: View {
         case .courses: return "Courses beyond IB (university courses)"
         case .examPage(let id, let page): return (store.workstream(id).map { "\($0.name)'s \(page)" } ?? "All papers (every question bank's papers)")
         case .canvas: return "From Canvas (Canvas's assignments as tasks: study/canvas.yaml)"
+        case .syllabus: return "From a syllabus (a university course made from its syllabus)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
@@ -1398,6 +1407,7 @@ struct RootView: View {
             return store.workstream(id).map { "the Workshop build \($0.name) (\($0.folder)/build: its parts, print files and steps)" } ?? id
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
+        case .budget: return "Money › University (the monthly budget, what each school costs and what pays for it: income/university.yaml)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .paying: return "Money › What I pay for (subscriptions and free trials, their next charges and what a year costs: income/subscriptions.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
@@ -1608,6 +1618,7 @@ struct RootView: View {
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .canvas: CanvasFeedView()
+            case .syllabus: SyllabusView(inPath: true)
             case .exams: ExamsView()
             case .examPage(let id, let page): ExamGoPage(to: page == "papers" ? .papers : .tool(id, page))
             case .habits: HabitsView(go: go)
@@ -1621,6 +1632,7 @@ struct RootView: View {
             case .history: ActionsView()
             case .money: MoneyView()
             case .paying: MoneyView(part: .inOut, side: .paying)
+            case .budget: MoneyView(part: .inOut, side: .university, adding: true)
             case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()

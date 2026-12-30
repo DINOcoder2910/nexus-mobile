@@ -13,7 +13,7 @@ struct PdfAllTools: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Kind: String, Hashable, CaseIterable {
-        case ocr, export, compress, clean, archive, protect, unlock, redact, scrub, digital, signatures, ask, translate, cards, aloud, reflow, compare, access
+        case ocr, export, compress, clean, archive, protect, unlock, redact, scrub, digital, signatures, ask, translate, cards, aloud, reflow, compare, access, syllabus
         // reading (PdfMindMapView.swift): opens over the PDF, so its row has no page of its own here
         case map
         // many PDFs at once (PdfSteps.swift)
@@ -42,6 +42,7 @@ struct PdfAllTools: View {
             case .reflow: return "Reading view"
             case .compare: return "Compare"
             case .access: return "Accessibility check"
+            case .syllabus: return "Make a course from it"
             case .map: return "Mind map"
             case .steps: return "Same steps on many PDFs"
             }
@@ -67,6 +68,7 @@ struct PdfAllTools: View {
             case .reflow: return "Just the text, as big as you like"
             case .compare: return "What changed from the saved file or another PDF"
             case .access: return "Tags, language, title, text, form names"
+            case .syllabus: return "A university syllabus: its units, deadlines and grading"
             case .map: return "Its points as branches, each with its page"
             case .steps: return "A list of tools, set once, run on each; originals kept"
             }
@@ -92,6 +94,7 @@ struct PdfAllTools: View {
             case .reflow: return "text.justify.left"
             case .compare: return "arrow.left.arrow.right"
             case .access: return "accessibility"
+            case .syllabus: return "graduationcap"
             case .map: return "point.3.connected.trianglepath.dotted"
             case .steps: return "list.bullet.rectangle"
             }
@@ -103,7 +106,7 @@ struct PdfAllTools: View {
             List {
                 Section("Convert") { ForEach([Kind.ocr, .export, .compress, .clean, .archive, .steps], id: \.self, content: row) }
                 Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .digital, .others, .signatures], id: \.self, content: row) }
-                Section("Claude and reading") { ForEach([Kind.ask, .map, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
+                Section("Claude and reading") { ForEach([Kind.ask, .map, .translate, .cards, .aloud, .reflow, .compare, .access, .syllabus], id: \.self, content: row) }
             }
             .navigationTitle("All tools")
             .navigationBarTitleDisplayMode(.inline)
@@ -168,6 +171,7 @@ struct PdfAllTools: View {
         case .reflow: PdfTReflow(tab: tab)
         case .compare: PdfTCompare(tab: tab)
         case .access: PdfTAccess(tab: tab)
+        case .syllabus: PdfTSyllabus(tab: tab, close: close)
         case .map, .others: EmptyView()
         case .steps: PdfStepsView(tab: tab, close: close)
         }

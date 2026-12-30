@@ -27,6 +27,8 @@ struct SubjectPage: View {
     @State private var mistakes: MistakeStack.Stack?
     /// a Coursera course's outline (CourseraSection); nil for every other subject, and on a core without it
     @State private var coursera: CourseraOutline?
+    /// what its syllabus said, for a course made from one
+    @State private var said: CourseSaid?
     /// an IA's Add feedback, open
     @State private var iaSheet: IASheetStart?
 
@@ -256,6 +258,8 @@ struct SubjectPage: View {
             PageSources(name: w.name, go: go)
             sitesCard(w)
             spanishCard(w)
+        } facts: {
+            if let said { CourseFactsCard(said: said) }
         }
         .id(w.id)
     }
@@ -281,6 +285,9 @@ struct SubjectPage: View {
         guard !Task.isCancelled else { return }
         if coursera != o { coursera = o }
         guard w.kind == "class" else { return }
+        let facts = await CourseFactsCard.read(w.id, folder: root)
+        guard !Task.isCancelled else { return }
+        if said != facts { said = facts }
         let now = CourseKind(id: w.id, log: log, outline: o != nil)
         CourseKind.kept[w.id] = now
         if course != now { course = now }
@@ -490,6 +497,7 @@ struct SubjectPage: View {
                     VStack(alignment: .leading, spacing: 24) {
                         clientRow(w)
                         courseraPart(w)
+                        if let said { CourseFactsCard(said: said) }
                         project(w, .main)
                         if w.kind == "class" { asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { asks(w); nextUp(w); studyCard(w); spanishCard(w) }
                     }
@@ -507,6 +515,7 @@ struct SubjectPage: View {
                 PartStack(phone: phone, spacing: 22, close: 2) {
                     clientRow(w)
                     courseraPart(w)
+                    if let said { CourseFactsCard(said: said) }
                     project(w)
                     if w.kind == "class" {
                         asks(w); studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)
