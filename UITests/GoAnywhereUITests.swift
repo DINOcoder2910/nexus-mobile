@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes,LensCards}.swift, Sources/Search/MeaningSearch.swift, Sources/Search/FoundPicture.swift, NC/PictureFound.swift, Sources/Search/GoPreview.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Screens/FeaturesView.swift, Sources/Guide/FeaturePicked.swift, Sources/Screens/GuideView.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes,LensCards}.swift, Sources/Search/MeaningSearch.swift, Sources/Search/FoundPicture.swift, NC/PictureFound.swift, Sources/Search/GoPreview.swift
 import XCTest
 import UIKit
 
@@ -484,6 +484,17 @@ extension GoAnywherePadTests {
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "day starts")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "Settings didn't open on where the day starts")
         shot("setting-by-words-opened")
+    }
+
+    /// a feature by its name: its card, already found in Features (Dec 27 2026, as the laptop's Ctrl K)
+    func testAFeatureByItsName() {
+        open("smart home")
+        let hit = app.buttons.matching(identifier: "go-feature").firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 8), "“smart home” doesn't find the feature")
+        shot("feature-by-name")
+        pick("go-feature", "the Smart home feature")
+        XCTAssertTrue(app.descendants(matching: .any)["feat-card"].firstMatch.waitForExistence(timeout: 8), "Features didn't open on its card")
+        shot("feature-by-name-opened")
     }
 }
 

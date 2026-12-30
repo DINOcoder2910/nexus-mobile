@@ -72,6 +72,23 @@ final class GoAnywhereTests: XCTestCase {
         XCTAssertTrue(cut.hasPrefix("…") && cut.hasSuffix("…") && cut.contains("needle"), cut)
     }
 
+    func testFeaturesOfTheListByName() {
+        let list: [GoAnywhere.Named] = [
+            .init(id: "small", name: "Small tools in Alt+Space", place: "Alt+Space, then qr"),
+            .init(id: "smaller", name: "Make smaller", place: "Hold a file in Files › Make smaller"),
+            .init(id: "record", name: "Record your screen, your face and your voice", place: "Studio › Video"),
+            .init(id: "forms", name: "Fillable forms in Nexus PDF", place: "Nexus PDF: the Form button"),
+        ]
+        let a = GoAnywhere.featuresNamed("make smaller", in: list)
+        XCTAssertEqual(a.hits.map(\.id), ["smaller"])
+        XCTAssertTrue(a.sure)
+        XCTAssertEqual(GoAnywhere.featuresNamed("new form", in: list).hits.map(\.id), ["forms"])
+        XCTAssertEqual(GoAnywhere.featuresNamed("screen recorder", in: list).hits.map(\.id), ["record"], "without its ending")
+        XCTAssertFalse(GoAnywhere.featuresNamed("forms", in: list).sure, "one word leaves his own things first")
+        XCTAssertTrue(GoAnywhere.featuresNamed("redox", in: list).hits.isEmpty)
+        XCTAssertTrue(GoAnywhere.featuresNamed("to", in: list).hits.isEmpty)
+    }
+
     func testFeaturesByName() {
         XCTAssertEqual(GoAnywhere.feature("capture"), .capture)
         XCTAssertEqual(GoAnywhere.feature("Capt"), .capture)
