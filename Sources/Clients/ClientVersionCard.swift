@@ -9,6 +9,8 @@ struct ClientVersionButton<Words: View>: View {
     let id: String
     @ViewBuilder let words: Words
     @State private var open = false
+    /// how tall the cards are, measured at their own width
+    @State private var tall: CGFloat = 620
 
     var body: some View {
         Button { open = true } label: { words.contentShape(Rectangle()) }
@@ -18,9 +20,10 @@ struct ClientVersionButton<Words: View>: View {
             .accessibilityHint(versions.isEmpty ? "" : "Shows what is in it")
             .accessibilityIdentifier(id)
             .popover(isPresented: Binding(get: { open && !Device.isPhone }, set: { open = $0 }), arrowEdge: .top) {
-                // (as tall as what it says, and no taller than the page)
-                ScrollView { cards.padding(18) }
-                    .frame(width: 380).frame(maxHeight: 620).fixedSize(horizontal: false, vertical: true)
+                // (as tall as what it says where there is room; where there is less it scrolls. Never a fixed height: a popover with less
+                // room than that cuts its top and its foot off)
+                ScrollView { cards.padding(18).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
+                    .frame(width: 380).frame(idealHeight: min(tall, 620), maxHeight: min(tall, 620))
                     .background(Kit.page)
                     .presentationCompactAdaptation(.popover)
             }
