@@ -37,7 +37,7 @@ final class BrainLayoutPhoneTests: XCTestCase {
         sleep(1)
         tableShot("brain-phone-topic-dark")
         app.el("brain.item.b1").tap()
-        XCTAssertTrue(app.staticTexts["brain.item.title"].firstMatch.waitForExistence(timeout: 10), "a kept thing on it didn't open")
+        XCTAssertTrue(app.el("card-title").waitForExistence(timeout: 10), "a kept thing on it didn't open")
         back()
         XCTAssertTrue(app.staticTexts["brain.page.title"].firstMatch.waitForExistence(timeout: 10), "Back didn't show the topic")
         back()

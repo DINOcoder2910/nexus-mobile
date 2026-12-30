@@ -12,7 +12,8 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const nexus = path.resolve(process.argv[2] || '../../../nexus');
+// (its real folder: through a link every module would be in the bundle twice, and the page's hooks set on the wrong one)
+const nexus = fs.realpathSync(path.resolve(process.argv[2] || '../../../nexus'));
 const src = path.join(nexus, 'renderer', 'src');
 const mobile = path.resolve(here, '..', '..');
 const coreOut = path.join(mobile, 'Packages', 'NexusCore', 'Sources', 'NexusCore', 'Resources');

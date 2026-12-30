@@ -262,6 +262,9 @@ extension Screen {
         case .brainHub, .brainTopic: return "Brain"
         case .brainMap: return "Brain › Map"
         case .brainList: return "Brain › People and topics"
+        case .cards(let place): return place == .all ? "Cards" : "Cards › " + place.name
+        case .card(let id): return CardStore.shared.cardOf(id)?.title ?? "Card"
+        case .dayPage(let day): return "Page of " + TableDay.words(today: Days.today())(day)
         // (screens other branches add, until they name themselves here)
         default: return "Nexus"
         }

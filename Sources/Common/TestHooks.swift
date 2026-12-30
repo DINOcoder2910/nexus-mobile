@@ -122,6 +122,9 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestIAs") { ias(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBooks") { books(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSnip") { snip(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDayPage") { dayPage(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestCardLibrary") { cardLibrary(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestCardMentions") { cardMentions(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestCards") { cardBoards(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDecks") { CardDemo.write(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaps") { mapBoard(store); return }

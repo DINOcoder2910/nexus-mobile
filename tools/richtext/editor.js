@@ -23,6 +23,7 @@ import { richCount } from 'nexus/board/richwords.js';
 import { accentDead, ACCENT_KEYS } from 'nexus/board/blocks.js';
 import { richKit } from 'nexus/board/richkit.js';
 import { localToday } from 'nexus/board/richslash.js';
+import { cards } from 'nexus/board/richday.js';
 
 const post = (m) => { try { window.webkit.messageHandlers.rich.postMessage(m); } catch { if (window.richOut) window.richOut(m); } };
 const mdOf = (doc) => { const md = docToMd(doc.header, doc.docs).replace(/\n$/, ''); return opts.line || opts.chat ? lightLine(md) : md; };
@@ -63,8 +64,57 @@ new MutationObserver(() => tellSize()).observe(document.body, { childList: true 
 // words, kind } to the app, rich.taskAnswer(id, { ref, label } | null) back when the box closes. A task's chip opens the task.
 const asks = new Map(); let askNo = 0;
 const taskAsk = (words, kind) => new Promise((done) => { for (const d of asks.values()) d(null); asks.clear(); asks.set(++askNo, done); post({ t: 'taskAsk', id: askNo, words, kind }); });
-const open = (kind, ref) => { if (kind !== 'task') return false; post({ t: 'open', task: ref }); return true; };
-const hooks = { today: () => localToday(), open, taskAsk, openUrl: (url) => post({ t: 'open', url }), placeFind, copy: (text) => navigator.clipboard?.writeText(text) };
+// cards (Sources/Writing/RichEditor+Cards.swift): the app has the Brain's list, the page asks it. A chip draws its own words until its
+// title comes (rich.cardTitles: null, the card is gone); @ shows what the last answer has until its own comes (rich.cardHits).
+const titles = new Map(), untold = new Set();
+cards.title = (ref) => {
+  if (!titles.has(ref) && !untold.has(ref)) {
+    if (!untold.size) queueMicrotask(() => { post({ t: 'cardTitles', refs: [...untold] }); untold.clear(); });
+    untold.add(ref);
+  }
+  return titles.get(ref);
+};
+const plainLow = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+let hits = { q: null, rows: [], at: 0 }, hitsFor = null, hitsAgain = null;
+const cardFind = (q, again) => {
+  if (hits.q === q && Date.now() - hits.at < 2000) return hits.rows;
+  hitsAgain = again;
+  if (hitsFor !== q) { hitsFor = q; post({ t: 'cardFind', q }); }
+  return hits.rows.filter((h) => plainLow(h.label).includes(plainLow(q)));
+};
+const cardNew = (title) => {
+  const id = [...crypto.getRandomValues(new Uint8Array(5))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  titles.set(id, title);
+  post({ t: 'cardNew', id, title });
+  return { ref: id, label: title };
+};
+const cardPicked = (ref) => { hits.q = null; post({ t: 'cardPicked', ref }); };
+// a hold on a card's chip: a look at the card, and the tap that ends it opens nothing
+let heldChip = 0;
+{
+  let wait = 0, from = null;
+  const drop = () => { clearTimeout(wait); from = null; };
+  document.addEventListener('touchstart', (e) => {
+    drop();
+    const chip = e.target.closest && e.target.closest('.rt-chip-card');
+    if (!chip || e.touches.length > 1) return;
+    from = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    wait = setTimeout(() => {
+      heldChip = Date.now();
+      const r = chip.getClientRects()[0] || chip.getBoundingClientRect();
+      post({ t: 'cardLook', ref: chip.dataset.ref, x: r.left, y: r.top, w: r.width, h: r.height });
+    }, 450);
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (from && t && Math.hypot(t.clientX - from.x, t.clientY - from.y) > 8) drop(); }, { passive: true, capture: true });
+  for (const end of ['touchend', 'touchcancel']) document.addEventListener(end, () => { if (heldChip) heldChip = Date.now(); drop(); }, { passive: true, capture: true });
+}
+const open = (kind, ref) => {
+  if (kind === 'card') { if (Date.now() - heldChip > 700) post({ t: 'cardOpen', ref }); heldChip = 0; return true; }
+  if (kind === 'date' && /^\d{4}-\d{2}-\d{2}/.test(ref)) { post({ t: 'open', day: ref.slice(0, 10) }); return true; }
+  if (kind !== 'task') return false;
+  post({ t: 'open', task: ref }); return true;
+};
+const hooks = { cardFind, cardNew, cardPicked, today: () => localToday(), open, taskAsk, openUrl: (url) => post({ t: 'open', url }), placeFind, copy: (text) => navigator.clipboard?.writeText(text) };
 const blockKit = richKit({ hooks, bubble: false }), lineKit = richKit({ hooks, bubble: false, line: true });
 // Claude's box (the laptop's claude/Panel.tsx): blocks as they are typed, no / or @ menu, since / is Claude's own command there
 const chatKit = richKit({ hooks, bubble: false, slash: false });
@@ -322,7 +372,7 @@ window.rich = {
     tellSize(); tellState();
     return true;
   },
-  close() { if (view) { view.dom.blur(); view.destroy(); view = null; } held = null; return true; },
+  close() { if (view) { view.dom.blur(); view.destroy(); view = null; } held = null; titles.clear(); hits.q = hitsFor = hitsAgain = null; return true; },
   // Return on an attached keyboard in Claude's box (the app's key command): asked through the page, so letters still on their way are in
   submit() { if (view && !view.composing) post({ t: 'submit' }); return true; },
   focus() { if (view) view.focus(); return true; },
@@ -361,9 +411,24 @@ window.rich = {
   },
   taskAnswer(id, got) { const d = asks.get(id); asks.delete(id); if (d) d(got || null); return !!d; },
   // the task was taken back (Undo): its chip is his words again
-  untask(ref, words) {
+  cardTitles(now) {
+    for (const [ref, t] of Object.entries(now)) titles.set(ref, t);
+    for (const el of document.querySelectorAll('.rt-chip-card')) {
+      const ref = el.dataset.ref; if (!(ref in now)) continue;
+      el.classList.toggle('gone', now[ref] === null);
+      if (now[ref] && el.textContent !== now[ref]) el.textContent = now[ref];
+    }
+    return true;
+  },
+  cardHits(q, rows) {
+    if (q !== hitsFor) return false;
+    hits = { q, rows, at: Date.now() }; hitsFor = null;
+    const again = hitsAgain; hitsAgain = null; if (again) again();
+    return true;
+  },
+  untask(ref, words, kind = 'task') {
     if (!view) return false;
-    const at = []; view.state.doc.descendants((n, pos) => { if (n.type === schema.nodes.chip && n.attrs.kind === 'task' && n.attrs.ref === ref) at.push(pos); });
+    const at = []; view.state.doc.descendants((n, pos) => { if (n.type === schema.nodes.chip && n.attrs.kind === kind && n.attrs.ref === ref) at.push(pos); });
     if (!at.length) return false;
     const tr = view.state.tr; for (const pos of at.reverse()) { if (words) tr.replaceWith(pos, pos + 1, schema.text(words)); else tr.delete(pos, pos + 1); }
     view.dispatch(tr);

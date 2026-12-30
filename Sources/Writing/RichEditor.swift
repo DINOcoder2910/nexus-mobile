@@ -48,6 +48,10 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     weak var fieldStore: NexusStore?
     /// Tasks made from these words: what he had written, by task id, put back when the task is taken back.
     var made: [String: String] = [:]
+    /// The same for cards made with @ (RichEditor+Cards.swift); the cards whose chips the page shows; what @ asked for, not answered yet.
+    var madeCards: [String: String] = [:]
+    var shownCards: Set<String> = []
+    var askedCards: String?
     let web: RichWebView
     private(set) var loaded = false
     private var waiting: [String] = []
@@ -101,6 +105,7 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         focusWhenLoaded = false
         fieldStore = nil
         made = [:]
+        madeCards = [:]; shownCards = []; askedCards = nil
         web.accessibilityIdentifier = nil
         state = State()
         contentHeight = 0
@@ -126,6 +131,9 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.navigationDelegate = self
         web.isInspectableIfAvailable()
         web.keepsAccessory()
+        NotificationCenter.default.addObserver(forName: CardStore.named, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.cardsNamed() }
+        }
         if let url = Bundle.main.url(forResource: "rich", withExtension: "html", subdirectory: "RichText") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
@@ -270,10 +278,15 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             if let id = (m["id"] as? NSNumber)?.intValue { askForTask(id, words: m["words"] as? String ?? "", kind: m["kind"] as? String ?? "task") }
         case "open":
             if let id = m["task"] as? String { openTask(id); return }
+            if let day = m["day"] as? String {
+                web.resignFirstResponder()
+                CardOpen.open(day: day, store: session?.board?.store ?? fieldStore)
+                return
+            }
             // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app; an email
             // and a shared design open in it (MailLinks)
             if let s = m["url"] as? String, let u = URL(string: s), !MailLinks.open(u), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
-        default: break
+        default: _ = cardMessage(t, m)
         }
     }
 

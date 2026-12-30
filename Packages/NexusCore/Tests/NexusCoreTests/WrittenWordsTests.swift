@@ -3,6 +3,19 @@ import XCTest
 
 /// A one-line note's markdown as the app draws it (the laptop's parts/Words).
 final class WrittenWordsTests: XCTestCase {
+    func testACardsChipOpensTheCard() {
+        let s = WrittenWords.spans("Read [Redox](nexus-card:ab12) and [A path](nexus-card:brain/2026-12-01%20Le%20Ch.md)")
+        XCTAssertEqual(s.filter { $0.chip == "card" }.map(\.text), ["Redox", "A path"])
+        XCTAssertEqual(WrittenWords.url("nexus-card:ab12")?.absoluteString, "nexus://card/ab12")
+        for ref in ["ab12", "brain/2026-12-01 Le Ch.md"] {
+            let href = String(CardLink.make("T", id: ref).dropFirst("[T](".count).dropLast())
+            XCTAssertEqual(NexusLinkTarget.read(WrittenWords.url(href)?.absoluteString ?? ""), .card(ref))
+        }
+        XCTAssertNil(WrittenWords.url("nexus-card:"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://day/2026-12-26"), .dayPage("2026-12-26"))
+        XCTAssertNil(NexusLinkTarget.read("nexus://day/soon"))
+    }
+
     func testPlainWordsStayAsTheyAre() {
         for s in ["", "past papers 1 and 2", "- not a list", "3 * 4 = 12", "snake_case_name", "Ms K: 4pm"] { XCTAssertEqual(WrittenWords.plain(s), s) }
         XCTAssertEqual(WrittenWords.spans("just words").count, 1)
@@ -49,7 +62,7 @@ final class WrittenWordsTests: XCTestCase {
     }
 
     func testWhatAPressOpens() {
-        XCTAssertEqual(WrittenWords.url("nexus-date:2026-12-26")?.absoluteString, "nexus://calendar/2026-12-26")
+        XCTAssertEqual(WrittenWords.url("nexus-date:2026-12-26")?.absoluteString, "nexus://day/2026-12-26")
         XCTAssertEqual(WrittenWords.url("nexus-task:t-1")?.absoluteString, "nexus://task/t-1")
         XCTAssertEqual(WrittenWords.url("nexus-place:Joe's, Fort")?.absoluteString, "https://www.google.com/maps/search/?api=1&query=Joe%27s%2C%20Fort")
         XCTAssertEqual(WrittenWords.url("https://a.org")?.absoluteString, "https://a.org")

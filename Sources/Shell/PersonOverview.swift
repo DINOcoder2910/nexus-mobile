@@ -79,7 +79,7 @@ struct PersonOverview<Side: View>: View {
             VStack(alignment: .leading, spacing: 12) {
                 if !notes.isEmpty {
                     Text("Remember").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
-                    Text((try? AttributedString(markdown: notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(notes))
+                    Text(CardChips.markdown(notes))
                         .font(.nx(.callout)).foregroundStyle(Kit.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
@@ -491,13 +491,8 @@ private struct PersonTimelineList: View {
 
 /// A kept thing opened by its path, from a page that holds only its title.
 private struct KeptThing: View {
-    @Environment(NexusStore.self) private var store
     let path: String
     var body: some View {
-        if let t = try? FolderAccess.read(store.folder.appendingPathComponent(path)) {
-            BrainItemPage(item: Brain.parseItem(path: path, text: t), pages: [], items: [])
-        } else {
-            EmptyNote(title: "This is no longer in your Brain", icon: "questionmark.circle")
-        }
+        CardPage(id: path, go: { PagePushes.ask($0) })
     }
 }

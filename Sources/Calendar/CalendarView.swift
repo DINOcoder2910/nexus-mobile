@@ -507,6 +507,8 @@ struct CalendarView: View {
         if mode.timed { Toggle("Open time", isOn: Binding(get: { cal.showOpen }, set: { cal.showOpen = $0 })) }
         if mode == .week { Toggle("Weekends", isOn: Binding(get: { cal.weekends }, set: { cal.weekends = $0 })) }
         if cal.showTasks { StretchAddItem(board: stretches, today: date) }
+        Button { PagePushes.ask(.dayPage(focus)) } label: { Label(focus == store.today ? "Today’s page" : "The page of \(TodayView.dayMonth(focus))", systemImage: "square.and.pencil") }
+            .accessibilityIdentifier("calendar-day-page")
     }
 
     private var moreMenu: some View {

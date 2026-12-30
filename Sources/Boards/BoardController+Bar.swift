@@ -233,7 +233,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         if recordingTap(p) { return }
         if links.mode { linkTapped(p); return }
         if let it = hitItem(p, pdf: false) {
-            if it.type == "text", it.json["chip"]?.bool != true {
+            if it.type == "text", it.json["chip"]?.bool != true, cardChip(at: p, on: it) == nil {
                 selected = it.id
                 beginWriting(it, at: p)
             } else {

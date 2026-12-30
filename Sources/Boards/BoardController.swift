@@ -296,6 +296,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         NotificationCenter.default.addObserver(self, selector: #selector(saveNowSelector), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(otherPaneSaved(_:)), name: BoardController.savedNote, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(mathDrawn), name: BlockStyler.mathReady, object: nil)
+        // a card's title changed: the chips that say it are drawn again
+        NotificationCenter.default.addObserver(self, selector: #selector(mathDrawn), name: CardStore.named, object: nil)
         if TestHooks.extras {
             NotificationCenter.default.addObserver(forName: TestHooks.openGooglePanel, object: nil, queue: .main) { [weak self] n in
                 guard let id = n.object as? String else { return }

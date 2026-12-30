@@ -11,7 +11,8 @@ import NexusCore
 /// from the bar as pages, and a topic is a page.
 ///
 /// Read from `brain/` in the data folder as it syncs (Claude on the G14 sorts and links what is kept); Keep opens Capture. The Research
-/// library's sources stand among what was kept, and nothing is copied. (Cards, the kept things as a table, is PR 280's.)
+/// library's sources stand among what was kept, and nothing is copied. Cards, the same
+/// things in the one table by their tags, is a page of its own (Sources/Cards/CardLibraryPage.swift).
 struct BrainView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var across
@@ -30,8 +31,6 @@ struct BrainView: View {
     /// the iPhone's Find stands under the bar
     @State private var findOpen = false
     @State private var tidyOpen = false
-    /// a kept thing opened from its row
-    @State private var openedItem: Brain.Item?
     @State private var graph = BrainGraphModel.shared
     /// the person, topic or hub whose page the left half shows (.brainTopic or .brainHub)
     @State private var picked: Screen?
@@ -87,7 +86,6 @@ struct BrainView: View {
                 }
             }
         }
-        .navigationDestination(item: $openedItem) { x in BrainItemPage(item: x, pages: pages, items: items) }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
             await load()
@@ -150,6 +148,7 @@ struct BrainView: View {
             if !Device.isPhone { filter.frame(width: 270) }
             Spacer(minLength: 0)
             findBox.frame(maxWidth: Device.isPhone ? .infinity : 340)
+            barButton("square.stack", "Cards", "brain-cards") { push(.cards(.all)) }
             if alone {
                 barButton("circle.hexagongrid", "Map", "brain-open-map") { push(.brainMap("")) }
                 barButton("list.bullet.indent", "People and topics", "brain-open-list") { push(.brainList) }
@@ -249,6 +248,7 @@ struct BrainView: View {
 
     @ViewBuilder private var moreRows: some View {
         if phone {
+            Button { push(.cards(.all)) } label: { Label("Cards", systemImage: "square.stack") }.accessibilityIdentifier("brain-cards")
             Button { push(.brainList) } label: { Label("People and topics", systemImage: "list.bullet.indent") }.accessibilityIdentifier("brain-open-list")
         }
         Group {
@@ -359,7 +359,7 @@ struct BrainView: View {
     @ViewBuilder private func page(_ s: Screen) -> some View {
         Group {
             switch s {
-            case .brainTopic(let name): BrainTopicPage(name: name, pages: pages, items: items, half: true, openItem: { openedItem = $0 })
+            case .brainTopic(let name): BrainTopicPage(name: name, pages: pages, items: items, half: true, openItem: { push(.card($0.id)) })
             case .brainHub(let key): BrainHubPage(key: key, go: aim, half: true)
             default: EmptyView()
             }
@@ -473,9 +473,9 @@ struct BrainView: View {
     }
 
     private func row(_ x: Brain.Item) -> some View {
-        BrainKeptRow(item: x, end: .topic(names) { aim(.brainTopic($0)) }, wide: leftWidth >= 430) { openedItem = x }
+        BrainKeptRow(item: x, end: .topic(names) { aim(.brainTopic($0)) }, wide: leftWidth >= 430) { push(.card(x.id)) }
             .contextMenu {
-                Button { openedItem = x } label: { Label("Open", systemImage: "arrow.up.right.square") }
+                Button { push(.card(x.id)) } label: { Label("Open", systemImage: "arrow.up.right.square") }
                     .accessibilityIdentifier("brain-menu-open")
                 if let u = x.url, let url = URL(string: u) {
                     Button { UIApplication.shared.open(url) } label: { Label("Open the link", systemImage: "safari") }
@@ -914,7 +914,7 @@ struct BrainTopicPage: View {
             part("Kept here", count: linked.count) {
                 VStack(spacing: 0) {
                     ForEach(linked) { x in
-                        BrainKeptRow(item: x, end: .when(today: store.today), wide: true, page: openItem == nil ? BrainItemPage(item: x, pages: pages, items: items) : nil) { openItem?(x) }
+                        BrainKeptRow(item: x, end: .when(today: store.today), wide: true, page: openItem == nil ? CardPage(id: x.id, go: pushPage ?? { PagePushes.ask($0) }) : nil) { openItem?(x) }
                     }
                 }
             }

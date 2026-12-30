@@ -24,6 +24,7 @@ enum LinkLook {
         case "idea": return "lightbulb"
         case "brain": return "sparkles"
         case "mail": return "envelope"
+        case "day": return "calendar"
         case "file": return "doc"
         default: return "link"
         }
@@ -96,6 +97,8 @@ enum LinkOpen {
     @MainActor
     private static func file(_ path: String, store: NexusStore, show: (Screen) -> Void) {
         guard !path.isEmpty else { return }
+        // (a kept thing: its own page, not its file)
+        if path.hasPrefix("brain/"), path.hasSuffix(".md"), path.filter({ $0 == "/" }).count == 1 { show(.card(path)); return }
         store.fileOpen = path
         show(.files((path as NSString).deletingLastPathComponent))
     }
@@ -646,7 +649,7 @@ struct BrainHubPage: View {
     private var notesPart: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(half ? "Remember" : "Notes").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
-            Text((try? AttributedString(markdown: notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(notes))
+            Text(CardChips.markdown(notes))
                 .font(.nx(.callout)).textSelection(.enabled)
                 .accessibilityIdentifier("brain.hub.notes")
         }

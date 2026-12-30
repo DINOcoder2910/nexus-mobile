@@ -11,19 +11,10 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
     @ViewBuilder let menu: (Row) -> HoldMenu
     @ScaledMetric(relativeTo: .subheadline) private var unit: CGFloat = 1
 
-    private struct Line: Identifiable { let id: String; let line: TableLine<Row> }
-    private var lines: [Line] {
-        var under = ""
-        return got.shown.lines.map { l in
-            switch l {
-            case .heading(let g, _): under = g.key; return Line(id: "g:" + g.key, line: l)
-            case .row(let r, _): return Line(id: "r:\(under)/\(r.id)", line: l)
-            }
-        }
-    }
+    private var endWidth: CGFloat { spec.more?.endHead == nil ? 0 : 48 }
 
     var body: some View {
-        let widths = got.shown.cols.map { CGFloat($0.col.width) * unit }, whole = widths.reduce(0, +)
+        let widths = got.shown.cols.map { CGFloat($0.col.width) * unit }, whole = widths.reduce(0, +) + endWidth
         GeometryReader { g in
             // the first column takes what is left over on a wide screen
             let spare = max(0, g.size.width - whole), wide = max(whole, g.size.width)
@@ -31,7 +22,14 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
             ScrollView([.horizontal, .vertical]) {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     SwiftUI.Section {
-                        ForEach(lines) { l in line(l.line, w, seen: g.size.width) }
+                        ForEach(got.lines) { l in line(l, w, seen: g.size.width) }
+                        if let more = spec.more, let add = more.add {
+                            Button { add(TableRules.startValues(look, got.ctx)) } label: {
+                                Label(more.addWords, systemImage: "plus").font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.horizontal, 12)
+                                    .frame(width: max(200, g.size.width), alignment: .leading).frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("table-add")
+                        }
                         if !look.calc.isEmpty { sums(w) }
                     } header: { heads(w) }
                 }
@@ -51,8 +49,9 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
     private func heads(_ w: [CGFloat]) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(got.shown.cols.enumerated()), id: \.element.col.id) { i, c in
-                head(c).frame(width: i < w.count ? w[i] : nil, alignment: .leading)
+                head(c).frame(width: i < w.count ? w[i] : nil, alignment: .leading).background { spec.more?.headAnchor?(c.col) }
             }
+            if let end = spec.more?.endHead { end.frame(width: endWidth) }
         }
         .frame(minHeight: 38)
         .background(Kit.rests)
@@ -61,6 +60,7 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
     private func head(_ c: TableReady<Row>) -> some View {
         let sort = look.sort.first { $0.col == c.col.id }, id = c.col.id
         return Menu {
+            if let own = spec.more?.headItems?(c.col) { own; Divider() }
             Button { set { $0.sort = [TableSort(id)] } } label: { Label(TableWays.words(c.col.kind, desc: false), systemImage: "arrow.up") }
             Button { set { $0.sort = [TableSort(id, desc: true)] } } label: { Label(TableWays.words(c.col.kind, desc: true), systemImage: "arrow.down") }
             if sort != nil { Button { set { $0.sort.removeAll { $0.col == id } } } label: { Label("Don't sort by it", systemImage: "xmark") } }
@@ -99,18 +99,21 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
 
     // MARK: lines
 
-    @ViewBuilder private func line(_ l: TableLine<Row>, _ w: [CGFloat], seen: CGFloat) -> some View {
-        switch l {
+    @ViewBuilder private func line(_ l: TableGridLine<Row>, _ w: [CGFloat], seen: CGFloat) -> some View {
+        switch l.line {
         case .heading(let g, let shut):
-            TableHeading(name: g.name, count: g.rows.count, mark: g.mark, key: g.key, shut: shut, small: g.level > 0) { state.toggle(g.key, spec) }
+            TableHeading(name: g.name, count: g.rows.count, mark: g.mark, key: g.key, shut: shut, small: g.level > 0, tint: spec.more?.tint, toggle: { state.toggle(g.key, spec) },
+                         add: g.kids != nil ? nil : spec.more?.add.map { add in { add(TableRules.startValues(look, got.ctx, under: l.over)) } })
                 .padding(.leading, 12 + CGFloat(g.level) * 18).padding(.trailing, Device.isPhone ? 12 : 0).padding(.top, g.level == 0 ? 14 : 8).padding(.bottom, 6)
                 .frame(width: max(200, seen), alignment: .leading)
         case .row(let r, _):
             // (the ring stands beside the row's button, not in it: each takes its own press)
             HStack(spacing: 0) {
                 if let tick = spec.tick { tick(r).frame(width: Self.tickWidth, height: 40, alignment: .trailing) }
-                opens(r, w)
+                if let more = spec.more, let editor = more.editor { cells(r, w, more, editor) } else { opens(r, w) }
             }
+            .background { spec.more?.anchor?(r) }
+            .carried(r, spec.more)
             .overlay(alignment: .bottom) { Kit.line.frame(height: 0.5).padding(.leading, 12) }
             .contextMenu { menu(r) }
         }
@@ -133,8 +136,31 @@ struct TableGrid<Row: Identifiable & Equatable, HoldMenu: View>: View where Row.
         .accessibilityIdentifier("table-row-\(r.id)")
     }
 
+    /// Each cell takes its own press: one that can be changed opens its editor, the others the row.
+    private func cells(_ r: Row, _ w: [CGFloat], _ more: TableMore<Row>, _ editor: @escaping (Row, DataColumn<Row>, @escaping () -> Void) -> AnyView) -> some View {
+        let taken = spec.tick == nil ? 0 : Self.tickWidth
+        return HStack(spacing: 0) {
+            ForEach(Array(got.shown.cols.enumerated()), id: \.element.col.id) { i, c in
+                let wide: CGFloat? = i < w.count ? w[i] - (i == 0 ? taken : 0) : nil
+                Group {
+                    if more.edits(c.col) {
+                        TableCellPress(name: c.col.name, words: TableRules.text(r, c, got.ctx), id: "table-cell-\(r.id)-\(c.col.id)", editor: { editor(r, c.col, $0) }) {
+                            cell(r, c, first: i == 0).padding(.horizontal, 12)
+                        }
+                    } else {
+                        Button { spec.open?(r) } label: { cell(r, c, first: i == 0).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier(i == 0 ? "table-row-\(r.id)" : "table-row-more")
+                    }
+                }
+                .frame(width: wide, alignment: .leading)
+            }
+            Color.clear.frame(width: endWidth, height: 1)
+        }
+    }
+
     @ViewBuilder private func cell(_ r: Row, _ c: TableReady<Row>, first: Bool) -> some View {
-        if c.col.kind == .yesno {
+        if let own = spec.more?.shows?(r, c.col) { own.clipped() } else if c.col.kind == .yesno, c.col.show?(r).isEmpty ?? true { // (one that is neither yes nor no is said in its words)
             if c.col.get(r) == .bool(true) { Image(systemName: "checkmark").font(.nx(.footnote, .semibold)).foregroundStyle(Theme.accent).accessibilityLabel(c.col.name) }
         } else {
             let words = TableRules.text(r, c, got.ctx)

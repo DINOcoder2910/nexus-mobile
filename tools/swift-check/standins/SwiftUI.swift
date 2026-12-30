@@ -475,6 +475,7 @@ extension View {
   nonisolated public func simultaneousGesture<T: Gesture>(_ g: T, including: GestureMask = .all) -> some View { M2() }
   nonisolated public func highPriorityGesture<T: Gesture>(_ g: T, including: GestureMask = .all) -> some View { M2() }
   nonisolated public func contextMenu<V: View>(@ViewBuilder menuItems: () -> V) -> some View { M2() }
+  nonisolated public func contextMenu<V: View, P: View>(@ViewBuilder menuItems: () -> V, @ViewBuilder preview: () -> P) -> some View { M2() }
   nonisolated public func swipeActions<V: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> V) -> some View { M2() }
   nonisolated public func draggable<T: Transferable>(_ p: @autoclosure @escaping () -> T) -> some View { M2() }
   nonisolated public func draggable<T: Transferable, V: View>(_ p: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V) -> some View { M2() }

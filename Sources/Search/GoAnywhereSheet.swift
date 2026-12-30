@@ -607,6 +607,7 @@ struct GoAnywhereSheet: View {
         }
         place("home", "Home", "house", .home)
         place("today", "Today", "sun.max", .today, key: "app.today")
+        if s.isDataFolder { place("daypage", "Today’s page", "square.and.pencil", .dayPage(store.today), sub: "a page to write on, one for each day", also: "today's page day page journal diary") }
         place("planner", "Planner", "rectangle.split.3x1", .planner, key: "app.planner")
         place("tasks", "Tasks", "checklist", .tasks, key: "app.tasks")
         place("calendar", "Calendar", "calendar", .calendar)
@@ -653,6 +654,10 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("studio", "Studio", "film", .studio(""), sub: "launch films, ads and films from your laptop, to say yes to, share and trim", also: "video editor film cut trim comment ad ads advert storyboard launch") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
         if s.isDataFolder { place("books", "Books", "books.vertical", .books, sub: "your .epub books, where you stopped and what you highlighted", also: "epub ebook reader read reading shelf novel") }
+        if s.isDataFolder {
+            place("cards", "Cards", "square.stack", .cards(.all), sub: "every card of your Brain, by tag", also: "card library notes tags database table")
+            for t in CardStore.tagNames(store.folder) { place("cards-\(t)", t, "tag", .cards(.tag(t)), sub: "Cards · a tag") }
+        }
         if !IAFacts.all(store).isEmpty { place("ias", "IAs", "text.book.closed", .ias, sub: "each IA's feedback, words and dates", also: "internal assessment teacher comments") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")
@@ -749,6 +754,10 @@ struct GoAnywhereSheet: View {
         if let iso = GoAnywhere.day(q, today: store.today) {
             out.append(Item(id: "d:" + iso, title: "\(GoAnywhere.dayTitle(iso, today: store.today)) in the Calendar", sub: "opens the Calendar on that day",
                             icon: "calendar", head: "Day", act: .day(iso)))
+            if store.snapshot.isDataFolder {
+                out.append(Item(id: "dp:" + iso, title: "The page of \(GoAnywhere.dayTitle(iso, today: store.today))", sub: "what you write on that day",
+                                icon: "square.and.pencil", act: .screen(.dayPage(iso))))
+            }
         }
         // a time range read in the words puts what is linked first (nothing else answers "last week"); a hub with words after the places
         let lk: [Item] = linkedFor == q ? (linked?.rows ?? []) : []

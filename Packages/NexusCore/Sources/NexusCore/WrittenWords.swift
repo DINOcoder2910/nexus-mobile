@@ -91,7 +91,7 @@ public enum WrittenWords {
     /// The words alone, for a label VoiceOver reads, a notification, a file name: "Ask by Fri 26 Dec", no marks and no addresses.
     public static func plain(_ text: String) -> String { spans(text).map(\.text).joined() }
 
-    /// The address a press opens: a date's day in the Calendar, a place in Google Maps, a task; a web, mail or Nexus link as it is.
+    /// The address a press opens: a date's day page, a place in Google Maps, a task or a card; a web, mail or Nexus link as it is.
     public static func url(_ href: String) -> URL? {
         func after(_ p: String) -> String? { href.hasPrefix(p) ? String(href.dropFirst(p.count)).trimmingCharacters(in: .whitespaces) : nil }
         var unreserved = CharacterSet.alphanumerics
@@ -99,9 +99,10 @@ public enum WrittenWords {
         func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "" }
         if let day = after("nexus-date:") {
             let d = String(day.prefix(10))
-            return Days.isIso(d) ? URL(string: "nexus://calendar/\(d)") : nil
+            return Days.isIso(d) ? URL(string: "nexus://day/\(d)") : nil
         }
         if let place = after("nexus-place:") { return place.isEmpty ? nil : URL(string: "https://www.google.com/maps/search/?api=1&query=\(enc(place))") }
+        if let ref = after("nexus-card:") { return ref.isEmpty ? nil : URL(string: "nexus://card/\(enc(CardLink.id(ref)))") }
         if let id = after("nexus-task:") { return id.isEmpty ? nil : URL(string: "nexus://task/\(enc(id))") }
         guard let u = URL(string: href), ["https", "http", "mailto", "tel", "nexus"].contains(u.scheme?.lowercased() ?? "") else { return nil }
         return u

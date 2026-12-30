@@ -44,8 +44,21 @@ struct SidePaneScreen: View {
     let screen: SideScreen
     let close: () -> Void
 
+    @Environment(NexusStore.self) private var store
+
+    /// What leads elsewhere from the day's page: the pane closes, and on an iPhone the board, which covers the tabs.
+    private func leave(_ s: Screen) {
+        close()
+        if Device.isPhone { store.openBoard = nil }
+        PagePushes.ask(s)
+    }
+
+    /// No screen shows a bar in the iPad's pane, and Today shows none on an iPhone either (Dec 26 and 27: the pane had nothing to close it
+    /// with), so there the close button has a line of its own.
+    private var ownLine: Bool { !Device.isPhone || screen == .today }
+
     private var closer: some View {
-        Button(action: close) { Image(systemName: "xmark") }.accessibilityLabel("Close this pane")
+        Button(action: close) { Image(systemName: "xmark") }.accessibilityLabel("Close this pane").accessibilityIdentifier("pane-close")
     }
 
     var body: some View {
@@ -54,17 +67,17 @@ struct SidePaneScreen: View {
                 switch screen {
                 case .today: TodayView()
                 case .calendar: CalendarView()
+                case .dayPage: DayPage(day: store.today, go: leave, barless: ownLine)
                 }
             }
             .toolbar {
-                if screen != .today {
+                if !ownLine {
                     ToolbarItem(placement: .topBarLeading) { closer }
                 }
             }
         }
-        // Today shows no bar in here (Dec 26: the pane had nothing to close it with), so its close button has a line of its own
         .safeAreaInset(edge: .top, spacing: 0) {
-            if screen == .today {
+            if ownLine {
                 HStack {
                     closer.buttonStyle(KitButtonStyle(kind: .plain, small: true))
                     Spacer()
