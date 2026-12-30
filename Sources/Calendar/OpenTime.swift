@@ -98,15 +98,18 @@ struct OpenStretch: View {
     /// "2h" alone, where the day is narrow.
     let short: Bool
     let height: CGFloat
+    /// The iPhone's: the words alone, no lit box, and never under the +.
+    var phone = false
     let newEvent: (Int) -> Void
     @State private var asking = false
 
     var body: some View {
+        let screen: CGSize = phone ? UIScreen.main.bounds.size : .zero
         let slide: CGFloat = max(0, height - 26)
         let tall: CGFloat = min(44, height)
         // (clear, not faded out: what has no opacity takes no press)
         let said: Color = open.minutes >= 120 ? Theme.accent : Color.clear
-        RoundedRectangle(cornerRadius: 7).fill(CalPaint.open)
+        RoundedRectangle(cornerRadius: 7).fill(phone ? AnyShapeStyle(Color.clear) : AnyShapeStyle(CalPaint.open))
             .allowsHitTesting(false)
             .overlay(alignment: .topTrailing) {
                 Button { asking = true } label: {
@@ -123,7 +126,11 @@ struct OpenStretch: View {
                 .accessibilityIdentifier("cal-open")
                 .modifier(OpenTimeAsk(asking: $asking, day: day, open: open, newEvent: newEvent))
                 // its words stay in sight while a long stretch goes by
-                .visualEffect { words, g in words.offset(y: max(0, min(-g.frame(in: .scrollView(axis: .vertical)).minY, slide))) }
+                .visualEffect { [phone] words, g in
+                    let down: CGFloat = max(0, min(-g.frame(in: .scrollView(axis: .vertical)).minY, slide))
+                    let under: Bool = phone && PhonePlus.covers(g.frame(in: .global).offsetBy(dx: 0, dy: down), on: screen)
+                    return words.offset(y: down).opacity(under ? 0 : 1)
+                }
             }
             .frame(height: height)
     }

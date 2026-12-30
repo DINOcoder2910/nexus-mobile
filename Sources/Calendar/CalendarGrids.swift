@@ -26,6 +26,8 @@ struct TimeGridView: View {
     var lit = true
     /// What he is working on over the days (Stretches.swift); nil: not shown.
     var stretches: StretchBoard?
+    /// The iPhone's: what has no time is one line that opens, the hours run under the tab bar, short gaps aren't drawn.
+    var phone = false
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.space) private var space
@@ -61,12 +63,24 @@ struct TimeGridView: View {
     var body: some View {
         let h = hours
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                heads
-                allDayBand
-                if let stretches { strip(stretches) }
+            if phone {
+                // (one day alone is named in the bar and the week strip)
+                if days.count > 1 { heads }
+                AllDayPhoneLine(days: days, today: today, allDay: allDay, load: days.count == 1 ? loads[days[0]] : nil, stretches: stretches, tap: tap, show: show) {
+                    VStack(spacing: 0) {
+                        allDayBand
+                        if let stretches { strip(stretches) }
+                    }
+                }
+                if days.count > 1 { PlanLine() }
+            } else {
+                VStack(spacing: 0) {
+                    heads
+                    allDayBand
+                    if let stretches { strip(stretches) }
+                }
+                PlanLine()
             }
-            PlanLine()
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     VStack(spacing: 0) {
@@ -88,6 +102,7 @@ struct TimeGridView: View {
                         }
                     }
                 }
+                .modifier(PhoneRunsUnder(on: phone))
                 .onAppear {
                     let at = min(h.to / 60 - 1, max(h.from / 60, now / 60 % 24 - 1))
                     // a little under the top: right at it, the hour's own label is cut in half
@@ -102,7 +117,7 @@ struct TimeGridView: View {
             }
         }
         // (behind the heads and the hours at once, so the lines and today's wash run to the foot whatever the hours come to)
-        .background { ground }
+        .background { if phone { ground.ignoresSafeArea(.container, edges: .bottom) } else { ground } }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
@@ -128,7 +143,7 @@ struct TimeGridView: View {
             ForEach(days, id: \.self) { day in
                 VStack(alignment: .leading, spacing: 4) {
                     dayHead(day)
-                    DayRibbon(things: timed(day), now: day == today ? now : nil, past: day < today, height: narrow ? 7 : 8)
+                    if !bareHeads { DayRibbon(things: timed(day), now: day == today ? now : nil, past: day < today, height: narrow ? 7 : 8) }
                 }
                 .padding(.horizontal, side)
                 .padding(.top, 7).padding(.bottom, 6)
@@ -138,12 +153,17 @@ struct TimeGridView: View {
         }
     }
 
+    /// The iPhone's 3 days: name and number only, since the week strip over them says how full each is.
+    private var bareHeads: Bool { phone && !narrow }
+
     /// The day's name, and how full it is at the end of the same line where there is room, else under it. One day alone is named in the
     /// page's head already.
     @ViewBuilder
     private func dayHead(_ day: String) -> some View {
         if days.count == 1 {
             load(day)
+        } else if bareHeads {
+            Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
         } else if oneLine {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
@@ -402,7 +422,7 @@ struct TimeGridView: View {
             if targetDay == day { Theme.accent.opacity(0.06) }
             // (by its end: the start of today's first one moves on with the clock)
             ForEach(open, id: \.end) { o in
-                OpenStretch(day: day, open: o, short: short, height: CGFloat(o.minutes) * (hh / 60) - 2) { newEvent(day, $0) }
+                OpenStretch(day: day, open: o, short: short, height: CGFloat(o.minutes) * (hh / 60) - 2, phone: phone) { newEvent(day, $0) }
                     .padding(.horizontal, narrow ? 1 : 2)
                     .offset(y: y(o.start, span) + 1)
             }

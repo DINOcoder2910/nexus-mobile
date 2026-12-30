@@ -20,11 +20,14 @@ struct PlanSwitch: View {
         .accessibilityIdentifier("plan-switch")
     }
 
+    /// The Planner's lanes (the iPhone's Calendar has them in its view menu).
+    static func planner() { WindowRouter.shared.link = URL(string: "nexus://planner") }
+
     private func go(_ to: Way) {
         guard to != on else { return }
         switch to {
         case .lanes:
-            WindowRouter.shared.link = URL(string: "nexus://planner")
+            Self.planner()
         case .time:
             if calMode == CalMode.list.rawValue { calMode = Device.isPhone ? CalMode.day.rawValue : CalMode.week.rawValue }
             WindowRouter.shared.link = URL(string: "nexus://calendar")

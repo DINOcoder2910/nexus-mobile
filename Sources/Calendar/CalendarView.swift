@@ -18,6 +18,17 @@ enum CalMode: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Its sign in the iPhone's bar.
+    var icon: String {
+        switch self {
+        case .day: return "calendar.day.timeline.left"
+        case .three: return "rectangle.split.3x1"
+        case .week: return "calendar"
+        case .month: return "square.grid.3x3"
+        case .list: return "list.bullet"
+        }
+    }
+
     /// The days stand side by side on the hours.
     var timed: Bool { self == .day || self == .three || self == .week }
 
@@ -112,6 +123,9 @@ struct CalendarView: View {
     @State private var date = Days.iso(Date())
     private var focus: String { anchor ?? date }
     private var compact: Bool { sizeClass == .compact }
+    /// The iPhone's own page (Dec 30 2026); a narrow window on the iPad keeps the one before it.
+    private var phone: Bool { Device.isPhone && compact }
+    @Environment(\.verticalSizeClass) private var tall
 
     /// The days the view shows.
     private var days: [String] {
@@ -151,8 +165,10 @@ struct CalendarView: View {
     @ViewBuilder
     private func page(_ shown: [String], events: [CalEvent], p: Planning) -> some View {
         // how full each day is, as the Planner says it; with the tasks hidden, or in the list, nothing says it
-        let loads: [String: WeekPlan.Day] = cal.showTasks && mode != .list ? PlanNumbers.loads(store, cal, days: shown) : [:]
-        if compact {
+        let loads: [String: WeekPlan.Day] = cal.showTasks && (mode != .list || phone) ? PlanNumbers.loads(store, cal, days: counted(shown)) : [:]
+        if phone {
+            phonePage(shown, events: events, p: p, loads: loads)
+        } else if compact {
             VStack(spacing: 0) {
                 phoneHead
                 grid(shown, events: events, p: p, loads: loads)
@@ -184,6 +200,76 @@ struct CalendarView: View {
         }
     }
 
+    // MARK: the iPhone's page
+
+    /// The strip's week; none where the grid names the week's days itself, or the iPhone is on its side.
+    private var stripWeek: [String]? {
+        switch mode {
+        case .day, .three, .list: return tall == .compact ? nil : CalendarDays.week(of: focus, weekends: true)
+        case .week, .month: return nil
+        }
+    }
+
+    /// The days whose load is counted: those shown, and the strip's (in the list only the strip says it).
+    private func counted(_ shown: [String]) -> [String] {
+        guard phone, let week = stripWeek else { return shown }
+        return mode == .list ? week : PhonePage.reach(shown, week)
+    }
+
+    private func phonePage(_ shown: [String], events: [CalEvent], p: Planning, loads: [String: WeekPlan.Day]) -> some View {
+        VStack(spacing: 0) {
+            if let week = stripWeek {
+                PhoneWeekStrip(week: week, today: date, picked: Set(mode == .three ? shown : [focus]), loads: loads,
+                               pick: { look(at: $0) }, turn: { look(at: Days.add(focus, 7 * $0)) })
+            }
+            if mode == .month {
+                // (it has no scroll of its own: its last week ends over the +)
+                grid(shown, events: events, p: p, loads: loads).padding(.bottom, PhonePlus.room - 10)
+            } else {
+                grid(shown, events: events, p: p, loads: loads)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottomTrailing) {
+            FootPlace(low: false) { PhonePlus(label: "New event", id: "cal-new-event") { sheet = .new(newEventStart()) } }
+                .padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84))
+        }
+        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: anchor == nil ? 112 : 180,
+                   step: { n in withAnimation(.snappy) { step(n) } }, press: { leftOver = true })
+        // the + beside the shrunken tab bar is drawn over the tabs (App.swift)
+        .onChange(of: PhoneFootState.shared.newEvents) { _, _ in sheet = .new(newEventStart()) }
+        .sheet(isPresented: $placing) {
+            NavigationStack { PlaceTasksList(day: focus, close: { placing = false }) }
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $leftOver) { leftSheet(shown, words: footWords(shown, loads)) }
+    }
+
+    private func look(at day: String) { anchor = day == date ? nil : day }
+
+    @ToolbarContentBuilder
+    private var phoneTools: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if anchor != nil {
+                Button("Today") { withAnimation(.snappy) { anchor = nil } }.font(.nx(.subheadline, .medium))
+            }
+            Menu {
+                Picker("View", selection: $modeRaw) {
+                    ForEach(CalMode.available) { m in Label(m.label, systemImage: m.icon).tag(m.rawValue) }
+                }
+                Button { PlanSwitch.planner() } label: { Label("Planner", systemImage: "rectangle.split.2x1") }
+                    .accessibilityIdentifier("calendar-planner")
+                Divider()
+                shows
+            } label: { Image(systemName: mode.icon) }
+                .accessibilityLabel(mode.label)
+                .accessibilityIdentifier("calendar-view")
+            Button { placing.toggle() } label: { Image(systemName: placing ? "tray.full.fill" : "tray.full") }
+                .accessibilityLabel("Place tasks")
+                .disabled(!store.snapshot.isDataFolder)
+        }
+    }
+
     // MARK: the left column
 
     private var roomy: Bool { width >= PlanColumnsPlan.roomy }
@@ -197,10 +283,18 @@ struct CalendarView: View {
         CalendarLeft(today: date, focus: focus, shown: mode.timed ? shown : [], mode: mode) { goTo($0) }
     }
 
-    /// The iPhone's: the same column as a sheet.
-    private func leftSheet(_ shown: [String]) -> some View {
+    /// The iPhone's: the same column as a sheet, with what the page's foot says elsewhere (`words`) at its top.
+    private func leftSheet(_ shown: [String], words: Text? = nil) -> some View {
         NavigationStack {
-            left(shown)
+            VStack(spacing: 0) {
+                if let words {
+                    words.font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18).padding(.vertical, 8)
+                        .accessibilityIdentifier("cal-sum")
+                }
+                left(shown)
+            }
                 .background(Kit.page)
                 .navigationTitle("Month and calendars")
                 .navigationBarTitleDisplayMode(.inline)
@@ -268,7 +362,8 @@ struct CalendarView: View {
                              dropTask: { id, day, minute in plan(id, on: day, at: minute, shown: shown) },
                              show: { sheet = $0 },
                              lit: cal.showOpen,
-                             stretches: cal.showTasks ? stretches : nil)
+                             stretches: cal.showTasks ? stretches : nil,
+                             phone: phone)
             case .month:
                 MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: date, compact: compact, now: clock, loads: loads,
                               things: { allDay(on: $0, events: events, p: p) + timed(on: $0, events: events, p: p).sorted { $0.start < $1.start } },
@@ -294,8 +389,8 @@ struct CalendarView: View {
     /// page's own bar, as on the Planner.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        PlanSwitchBar(on: mode == .list ? .agenda : .time)
-        if compact {
+        if phone { phoneTools } else { PlanSwitchBar(on: mode == .list ? .agenda : .time) }
+        if compact && !phone {
             ToolbarItem(placement: .topBarLeading) {
                 Button { placing.toggle() } label: { Image(systemName: placing ? "tray.full.fill" : "tray.full") }
                     .accessibilityLabel("Place tasks")
@@ -463,7 +558,7 @@ struct CalendarView: View {
         .accessibilityLabel("New event")
     }
 
-    /// The iPhone's: the month and calendars, the dates, ‹ Today › and the view.
+    /// A narrow window's on the iPad: the month and calendars, the dates, ‹ Today › and the view.
     private var phoneHead: some View {
         HStack(spacing: 0) {
             leftButton
@@ -477,19 +572,10 @@ struct CalendarView: View {
         .overlay(alignment: .bottom) { PlanLine() }
     }
 
-    /// The iPhone's new event, over the grid's foot where every other tab has its +. (A bottom toolbar held it: the tab bar covers
-    /// it, so for weeks it could be neither seen nor tapped.)
+    /// A narrow window's new event, over the grid's foot. (A bottom toolbar held it: the tab bar covers it, so for weeks it could be
+    /// neither seen nor tapped.)
     private var phoneAdd: some View {
-        Button { sheet = .new(newEventStart()) } label: {
-            Image(systemName: "plus")
-                .font(.nx(.title2, .semibold))
-                .foregroundStyle(Kit.onAccent)
-                .frame(width: 56, height: 56)
-                .background(Theme.accent, in: Circle())
-                .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("New event")
+        PhonePlus(label: "New event", id: "cal-new-event") { sheet = .new(newEventStart()) }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.trailing, 18).padding(.bottom, 18)
     }
@@ -605,7 +691,12 @@ struct CalendarView: View {
                 EmptyNote(title: "Nothing in these three weeks", detail: cal.canRead ? nil : "Allow access to your calendars to see events here.", icon: "calendar")
                     .listRowBackground(Color.clear)
             }
-            if cal.showTasks && !stretches.base.isEmpty {
+            if cal.showTasks && !stretches.base.isEmpty && phone {
+                PhoneFold("Working on", page: "calendar", id: "working", count: "\(stretches.base.filter { !$0.done }.count)", startsOpen: false) {
+                    StretchLines(board: stretches, rows: stretches.base, today: date, bare: true)
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18)).listRowBackground(Color.clear).listRowSeparator(.hidden)
+            } else if cal.showTasks && !stretches.base.isEmpty {
                 StretchLines(board: stretches, rows: stretches.base, today: date)
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
@@ -649,6 +740,7 @@ struct CalendarView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .modifier(PhoneRunsUnder(on: phone))
         .refreshable { cal.reloadCalendars() }
     }
 }
