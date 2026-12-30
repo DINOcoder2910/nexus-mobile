@@ -222,6 +222,8 @@ extension HabitsPadTests {
         XCTAssertTrue(app.buttons["habit-press-stretch"].firstMatch.waitForExistence(timeout: 10), "Stretch didn't become a habit")
         go("today", "go-p-today")
         let open = el("shutdown-open")
+        // (the iPhone folds Tomorrow)
+        app.unfold("fold-tomorrow")
         reach(open, inside: "today-list", "the Tomorrow card has no Close the day")
         open.tap()
         XCTAssertTrue(el("shutdown-intro").waitForExistence(timeout: 8), "Close the day didn't open")
