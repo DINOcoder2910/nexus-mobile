@@ -234,14 +234,14 @@ private struct SkyPicture: View {
 
     private var up: some View {
         // where the buttons stand under the words, the sun keeps clear of them
-        VStack(alignment: .leading, spacing: phone ? 24 : room >= 760 ? 12 : 26) {
+        VStack(alignment: .leading, spacing: phone ? 14 : room >= 760 ? 12 : 26) {
             SkyTop(look: look, colours: colours, width: room, page: page, go: go, close: close)
             SkyAir(at: HomeSky.place(look.now, in: look.span), night: hour == .night, colours: colours, reach: phone ? 230 : 400)
-                .frame(height: phone ? 90 : 96)
+                .frame(height: phone ? 58 : 96) // (the iPhone's day comes sooner, Dec 30 2026)
                 .zIndex(-1)
         }
         .padding(.horizontal, inset)
-        .padding(.top, phone ? 14 : 22)
+        .padding(.top, phone ? 8 : 22)
         .background { SkyBack(colours: colours, stars: hour == .night) }
     }
 

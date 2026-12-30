@@ -14,6 +14,7 @@ struct PrinterScreen: View {
     /// to a queued print's project
     var go: ((Screen) -> Void)?
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var across
     @State private var queue = PrintQueueModel()
     @State private var adding = false
     @State private var now: Printer.Now?
@@ -24,10 +25,12 @@ struct PrinterScreen: View {
     struct PlayItem: Identifiable { var folder: String; var file: String; var title: String; var id: String { folder + "/" + file } }
 
     private var root: URL { store.folder }
+    private var phone: Bool { Device.isPhonePage(across) }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            Text(lede).font(.nx(.callout)).foregroundStyle(Kit.muted)
+        VStack(alignment: .leading, spacing: phone ? 12 : 22) {
+            // (on the iPhone the card says it, once the printer has been heard from)
+            if !phone || now == nil { Text(lede).font(.nx(.callout)).foregroundStyle(Kit.muted) }
             PrinterLive(now: now, spot: spot, setSpot: setSpot)
             queueSection
             if !archive.isEmpty { archiveSection }
@@ -37,15 +40,21 @@ struct PrinterScreen: View {
     /// the app's one print queue, as on the Workshop's front (PrintQueueList.swift)
     private var queueSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("Print queue").font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-queue")
-                Spacer(minLength: 8)
-                Button { adding = true } label: { Label("Queue a print", systemImage: "plus") }
-                    .softButton().accessibilityIdentifier("printer-queue-add")
-            }
-            PrintQueueList(model: queue, go: go)
-            if queue.queue != nil && queue.waiting.isEmpty {
-                Text("Nothing queued.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            if phone {
+                PhoneFold("Print queue", page: "printer", id: "queue", count: queue.waiting.isEmpty ? nil : "\(queue.waiting.count)", named: "printer-queue", trail: {
+                    Button { adding = true } label: { Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                        .accessibilityLabel("Queue a print")
+                        .accessibilityIdentifier("printer-queue-add")
+                }) { queued }
+            } else {
+                HStack {
+                    Text("Print queue").font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-queue")
+                    Spacer(minLength: 8)
+                    Button { adding = true } label: { Label("Queue a print", systemImage: "plus") }
+                        .softButton().accessibilityIdentifier("printer-queue-add")
+                }
+                queued
             }
         }
         .task(id: store.snapshot.loadedAt) { await queue.read(store, always: true) }
@@ -53,15 +62,25 @@ struct PrinterScreen: View {
         .sheet(isPresented: $adding) { QueuePrintSheet(model: queue) }
     }
 
+    @ViewBuilder private var queued: some View {
+        PrintQueueList(model: queue, go: go)
+        if queue.queue != nil && queue.waiting.isEmpty {
+            Text("Nothing queued.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+        }
+    }
+
     var body: some View {
         ScrollView {
             content
-                .padding(20)
+                .padding(.horizontal, phone ? phoneEdge : 20)
+                .padding(.top, phone ? 6 : 20).padding(.bottom, 20)
                 .padding(.bottom, 36) // the archive's last Timelapse button scrolls clear of the screen's foot (a button in the bottom 30 pt isn't hittable)
                 .frame(maxWidth: 1100, alignment: .leading)
         }
         .accessibilityIdentifier("printer-page")
         .navigationTitle("3D printer")
+        .navigationBarTitleDisplayMode(phone ? .inline : .automatic)
+        .phoneName("3D printer", taken: 24)
         .task(id: store.snapshot.loadedAt) { read() }
         .task {
             // the laptop writes now.json about once a minute while it prints: look again every few seconds
@@ -109,6 +128,7 @@ struct PrinterLive: View {
     var open: (() -> Void)?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
+    @Environment(\.horizontalSizeClass) private var across
     @State private var camera = PrinterCamera()
     @State private var watching = false
     /// he hid it: it doesn't come on by itself again
@@ -280,7 +300,8 @@ struct PrinterLive: View {
                 Toggle(isOn: Binding(get: { spot }, set: { setSpot($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Watch my prints for problems").font(.nx(.callout, .semibold))
-                        Text("A notice on your phone and laptop when a print pauses, stops moving, runs too hot or cold, or the printer reports a problem. The laptop watches; Nexus never pauses or changes a print.")
+                        Text(Device.isPhonePage(across) ? "A notice when one stops or looks wrong."
+                             : "A notice on your phone and laptop when a print pauses, stops moving, runs too hot or cold, or the printer reports a problem. The laptop watches; Nexus never pauses or changes a print.")
                             .font(.nx(.caption)).foregroundStyle(Kit.muted)
                     }
                 }
@@ -325,14 +346,22 @@ struct PrinterLive: View {
 
 extension PrinterScreen {
     private var archiveSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Print archive").font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-archive")
-                Text("\(archive.count) print\(archive.count == 1 ? "" : "s") · brought in from the printer’s card on the laptop").font(.nx(.caption)).foregroundStyle(Kit.muted)
+        VStack(alignment: .leading, spacing: phone ? 4 : 10) {
+            if phone {
+                PhoneFold("Print archive", page: "printer", id: "archive", count: "\(archive.count)", named: "printer-archive") { archived }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Print archive").font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-archive")
+                    Text("\(archive.count) print\(archive.count == 1 ? "" : "s") · brought in from the printer’s card on the laptop").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                }
+                archived
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 10, alignment: .top)], spacing: 10) {
-                ForEach(archive) { a in archiveRow(a) }
-            }
+        }
+    }
+
+    private var archived: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 10, alignment: .top)], spacing: 10) {
+            ForEach(archive) { a in archiveRow(a) }
         }
     }
 

@@ -95,7 +95,7 @@ struct SettingsView: View {
     private func pages(_ needs: [SettingsNeeds.Need], _ marks: [String: SettingsNeeds.Mark]) -> some View {
         ScrollView {
             SettingsList(groups: SettingsGroups.all, marks: marks, needs: needs.count, clashes: clashes, open: nil, pick: nil)
-                .padding(.horizontal, space.colPad).padding(.top, 12).padding(.bottom, 24)
+                .padding(.horizontal, space.colPad).padding(.top, Device.isPhonePage(size) ? 2 : 12).padding(.bottom, 24)
         }
         .accessibilityIdentifier("settings-parts")
     }

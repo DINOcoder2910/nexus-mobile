@@ -47,6 +47,9 @@ struct MailView: View {
 
     /// an iPhone, or an iPad in a slim split
     private var slim: Bool { Device.isPhone || sizeClass == .compact }
+    private var phone: Bool { Device.isPhonePage(sizeClass) }
+    /// the iPhone's days, kept as he left them
+    private let folds = PhoneFolds("mail")
     /// the tabs show in the Inbox, not in a search, once the G14's Nexus sorts
     private var tabbed: Bool { view == "inbox" && searched.isEmpty && MailBox.sorted(rows) }
     /// the rows the list shows: the tab's, in the Inbox
@@ -300,9 +303,17 @@ struct MailView: View {
                     .accessibilityIdentifier("mail-tab-empty")
             }
             let days = MailBox.bands(onPeople ? [] : shown, in: searched.isEmpty ? view : "", today: Days.today())
+            let under: [String: String] = phone && !days.isEmpty ? Self.under(days, shown) : [:]
             ForEach(onPeople ? [] : shown) { r in
-                if let day = days[r.id] { MailBand(day: day, first: r.id == shown.first?.id) }
-                row(r)
+                if let day = days[r.id] {
+                    if phone {
+                        FoldHead(day, count: "\(under.values.filter { $0 == day }.count)", id: "mail-band", held: folds(day))
+                            .modifier(MailListRow(top: 0, bottom: 0))
+                    } else {
+                        MailBand(day: day, first: r.id == shown.first?.id)
+                    }
+                }
+                if under[r.id].map({ folds($0).wrappedValue }) ?? true { row(r) }
             }
         }
         .listStyle(.plain)
@@ -310,6 +321,16 @@ struct MailView: View {
         .overlay { if loading && (onPeople ? people.isEmpty : rows.isEmpty) { LoadingNote(what: onPeople ? "Reading your people" : "Reading your mail", page: true) } }
         .refreshable { _ = try? await mail.call("mailSync"); await mail.refresh(); await load(quiet: true) }
         .contentMargins(.bottom, Device.isPhone ? 84 : 0, for: .scrollContent)
+    }
+
+    /// the day each row stands under
+    private static func under(_ days: [String: String], _ rows: [MailBox.Row]) -> [String: String] {
+        var out: [String: String] = [:], day = ""
+        for r in rows {
+            day = days[r.id] ?? day
+            if !day.isEmpty { out[r.id] = day }
+        }
+        return out
     }
 
     private func row(_ r: MailBox.Row) -> some View {

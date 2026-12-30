@@ -139,6 +139,7 @@ struct Sidebar: View {
         .onReceive(NotificationCenter.default.publisher(for: NexusStore.readAgain)) { _ in notebookTree.check() }
         .onChange(of: phase) { _, now in if now == .active { notebookTree.check() } }
         .navigationTitle(title)
+        .navigationBarTitleDisplayMode(phoneTab ? .inline : .automatic)
         .modifier(TabName(name: phoneTab ? title : nil))
         .toolbar {
             // the iPad's one box for touch (⌘K with a keyboard): places, boards, tasks, a day, Capture and Ask Claude

@@ -38,6 +38,7 @@ struct MessagesView: View {
             }
         }
         .navigationTitle("Messages")
+        .navigationBarTitleDisplayMode(Device.isPhonePage(sizeClass) ? .inline : .automatic)
         .phoneName("Messages")
         .toolbar {
             if msg.setUp {
