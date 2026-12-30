@@ -255,7 +255,7 @@ private struct SkyPicture: View {
             }
         }
         .padding(.horizontal, inset)
-        .background(alignment: .top) { SkyGround(colours: colours) }
+        .background { SkyGround(colours: colours) }
         .overlay(alignment: .top) { Rectangle().fill(colours.words.opacity(0.22)).frame(height: 1).allowsHitTesting(false) }
     }
 
@@ -296,10 +296,12 @@ struct SkyBack: View {
 struct SkyGround: View {
     let colours: SkyColours
 
+    /// 190 points of light, no larger than the card it stands behind: where the ground is lower than that (the iPhone's evening, a Home
+    /// with nothing left), what went on past it, clipped from sight, still lay over the next heading for VoiceOver and the tests.
     var body: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [colours.ground.opacity(colours.groundShare), colours.floor], startPoint: .top, endPoint: .bottom).frame(height: 190)
-            colours.floor
+        GeometryReader { g in
+            LinearGradient(colors: [colours.ground.opacity(colours.groundShare), colours.floor], startPoint: .top,
+                           endPoint: UnitPoint(x: 0.5, y: 190 / max(1, g.size.height)))
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
