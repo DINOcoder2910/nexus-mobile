@@ -111,6 +111,13 @@ if __name__ == '__main__':
             for n, name, first in twice(files[path]):
                 print(f"{path}:{n}: error: '{name}' is already declared in this type, on line {first}")
                 bad = 1
+        # Xcode refuses two files of one name in a target ("Filename used twice"), and Linux doesn't mind
+        named = {}
+        for path in files:
+            other = named.setdefault(path.rsplit('/', 1)[-1], path)
+            if other != path:
+                print(f"{path}:1: error: the file name is also at {other}")
+                bad = 1
         for path, n, name, other in types_twice(files):
             print(f"{path}:{n}: error: the type '{name}' is also at {other}")
             bad = 1

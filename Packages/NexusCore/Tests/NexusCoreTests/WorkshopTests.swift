@@ -141,7 +141,7 @@ final class WorkshopTests: XCTestCase {
         func line(_ id: String, _ on: Workshop.Printing? = nil) throws -> String { Workshop.line(try XCTUnwrap(b.part(id)), on, currency: "INR") }
         XCTAssertEqual(try line("Base"), "printed, PETG")
         XCTAssertEqual(try line("Wheel"), "to print, PETG")
-        XCTAssertEqual(try line("bearing"), "ordered, \(Workshop.money(90, "INR"))", "both of them")
+        XCTAssertEqual(try line("bearing"), "ordered, Corner Hardware, \(Workshop.money(90, "INR"))", "both of them, and where it comes from")
         XCTAssertEqual(try line("pin_long"), "to make")
         func now(_ job: String, _ state: String = "RUNNING") throws -> Printer.Now {
             try XCTUnwrap(Printer.now(#"{"at": "2026-12-28T03:00", "state": "\#(state)", "job": "\#(job)", "percent": 50, "left": 55, "eta": {"time": "03:55"}}"#))
