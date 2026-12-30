@@ -52,7 +52,7 @@ struct SmartHomeView: View {
                 .padding(.horizontal, space.colPad)
                 .padding(.top, space.partGap)
                 // (the last row scrolls clear of what floats at the foot, as on every page of columns)
-                .padding(.bottom, space.partGap + 56)
+                .padding(.bottom, Device.isPhone ? PhonePlus.room : space.partGap + 56)
                 .frame(maxWidth: 1400)
                 .frame(maxWidth: .infinity)
             }
@@ -64,6 +64,7 @@ struct SmartHomeView: View {
         .safeAreaInset(edge: .bottom) { foot }
         .navigationTitle("Smart home")
         .navigationBarTitleDisplayMode(.inline)
+        .phoneBar("Smart home", taken: 60)
         .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { bar } }
         .navigationDestination(isPresented: $printer) { PrinterScreen(go: { PagePushes.ask($0) }) }
         .sheet(item: $sheet) { side($0) }

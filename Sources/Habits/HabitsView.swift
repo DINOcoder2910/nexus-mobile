@@ -18,6 +18,7 @@ struct HabitsView: View {
     /// what the page has across, and the screen with what is open beside it
     @State private var room: CGFloat = 0
     @State private var width: CGFloat = 0
+    private let pressed = PhoneFolds("habits")
     @State private var picked: Picked?
     @State private var sheet: Sheet?
 
@@ -27,6 +28,7 @@ struct HabitsView: View {
     }
     private enum Sheet: String, Identifiable { case sleep, report; var id: String { rawValue } }
 
+    private var phone: Bool { Device.isPhone && across == .compact }
     private var slim: Bool { Device.isPhone || across == .compact }
     private var open: String? {
         if case .habit(let id) = picked { return id }
@@ -40,7 +42,7 @@ struct HabitsView: View {
                     if room > 0 { page }
                 }
                 .frame(width: room, alignment: .leading)
-                .padding(.bottom, 40)
+                .padding(.bottom, phone ? PhonePlus.room : 40)
             }
             .refreshable { await model.load(store) }
             // (a ScrollView is as wide as what it holds: nothing until its width is known, then never less than it was, so the least is said too)
@@ -52,6 +54,7 @@ struct HabitsView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Habits")
         .navigationBarTitleDisplayMode(.inline)
+        .phoneBar("Habits")
         .toolbar { bar }
         .task(id: store.today) {
             await model.load(store)
@@ -76,7 +79,7 @@ struct HabitsView: View {
     // MARK: the bar
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .principal) { stands }
+        if !phone { ToolbarItem(placement: .principal) { stands } }
         ToolbarItem(placement: .topBarTrailing) {
             Button { picked = .new } label: {
                 if slim { Image(systemName: "plus") } else { Label("New habit", systemImage: "plus").labelStyle(.titleAndIcon) }
@@ -128,6 +131,11 @@ struct HabitsView: View {
                 HabitStarters(width: room) { model.save($0, $0.count == 1 ? "Added 1 habit" : "Added \($0.count) habits", store) }
                 section(room) { HabitsClock(board: b, width: $0, model: model, onLog: { sheet = .sleep }) }
             } else {
+                if phone {
+                    Text(HabitBoard.stands(b, week: false)).font(.nx(.subheadline)).foregroundStyle(Kit.muted).monospacedDigit()
+                        .padding(.horizontal, phoneEdge).padding(.bottom, 8)
+                        .accessibilityIdentifier("habits-lede")
+                }
                 HabitsStage(board: b, width: room, picked: open, acts: acts)
                 under(b)
             }
@@ -149,9 +157,9 @@ struct HabitsView: View {
         // (one stack that turns, so six weeks turned back and a day tapped stay as they were)
         let lines = beside ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
         return lines {
-            section(left) { HabitsHistory(board: b, width: $0, open: open, acts: acts) }
-            section(beside ? room - left : room) { HabitsClock(board: b, width: $0, model: model, onLog: { sheet = .sleep }) }
-                .overlay(alignment: .top) { if !beside { Kit.line.frame(height: 1) } }
+            folds("Twelve weeks", "weeks") { section(left) { HabitsHistory(board: b, width: $0, open: open, acts: acts) } }
+            folds("Sleep and study", "sleep") { section(beside ? room - left : room) { HabitsClock(board: b, width: $0, model: model, onLog: { sheet = .sleep }) } }
+                .overlay(alignment: .top) { if !beside && !phone { Kit.line.frame(height: 1) } }
         }
         .overlay(alignment: .leading) { if beside { Kit.line.frame(width: 1).offset(x: left) } }
     }
@@ -160,7 +168,21 @@ struct HabitsView: View {
     private func section(_ wide: CGFloat, @ViewBuilder _ content: (CGFloat) -> some View) -> some View {
         content(max(0, wide - 2 * space.colPad))
             .padding(.horizontal, space.colPad)
-            .padding(.vertical, space.partGap)
+            .padding(.vertical, phone ? 4 : space.partGap)
+    }
+
+    /// On the iPhone a piece folds under its name; elsewhere it says its name itself.
+    @ViewBuilder
+    private func folds(_ title: String, _ id: String, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+        if phone {
+            VStack(alignment: .leading, spacing: 0) {
+                PhoneFold(title, page: "habits", id: id, held: pressed(id)) { EmptyView() }.padding(.horizontal, phoneEdge)
+                if pressed(id).wrappedValue { content() }
+            }
+            .padding(.top, 6)
+        } else {
+            content()
+        }
     }
 
     // MARK: what is open

@@ -10,6 +10,7 @@ struct PrinterPart: View {
     @Environment(\.space) private var space
     @State private var model = PrintQueueModel()
     @State private var adding = false
+    @Environment(\.horizontalSizeClass) private var across
 
     private var said: String {
         guard let n = model.now else { return "nothing heard from it yet" }
@@ -19,7 +20,28 @@ struct PrinterPart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            head
+            if Device.isPhone && across == .compact {
+                PhoneFold("Printer", page: "home", id: "printer", count: said, trail: { addButton }) {
+                    openRow
+                    inside
+                }
+            } else {
+                head
+                inside
+            }
+        }
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitSurface()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("printer-part")
+        .task(id: store.snapshot.loadedAt) { await model.read(store, always: true) }
+        .task { await model.watch(store) }
+        .sheet(isPresented: $adding) { QueuePrintSheet(model: model) }
+    }
+
+    @ViewBuilder private var inside: some View {
             if !model.trouble.isEmpty {
                 Button { go(.printer) } label: {
                     Label(model.trouble, systemImage: "exclamationmark.triangle")
@@ -37,16 +59,17 @@ struct PrinterPart: View {
                 Text("Nothing queued.").font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.vertical, 10)
                     .accessibilityIdentifier("printer-part-none")
             }
+    }
+
+    /// (iPhone: the heading folds, so the printer's page has a row of its own)
+    private var openRow: some View {
+        Button { go(.printer) } label: {
+            HStack { Text("Open the printer").font(.nx(.body)).foregroundStyle(Kit.ink); Spacer(); Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint) }
+                .frame(minHeight: 44).contentShape(Rectangle())
         }
-        .padding(.horizontal, space.colPad)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .kitSurface()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("printer-part")
-        .task(id: store.snapshot.loadedAt) { await model.read(store, always: true) }
-        .task { await model.watch(store) }
-        .sheet(isPresented: $adding) { QueuePrintSheet(model: model) }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Printer, \(said)")
+        .accessibilityIdentifier("printer-open")
     }
 
     private var head: some View {
@@ -63,13 +86,18 @@ struct PrinterPart: View {
             .accessibilityLabel("Printer, \(said)")
             .accessibilityIdentifier("printer-open")
             Spacer(minLength: 0)
-            Button { adding = true } label: {
-                Label("Queue a print", systemImage: "plus").font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1).fixedSize()
-                    .frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("printer-part-add")
+            addButton
         }
+    }
+
+    private var addButton: some View {
+        Button { adding = true } label: {
+            Label(Device.isPhone && across == .compact ? "Add" : "Queue a print", systemImage: "plus").font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1).fixedSize()
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Queue a print")
+        .accessibilityIdentifier("printer-part-add")
     }
 
     private func printing(_ n: Printer.Now) -> some View {
