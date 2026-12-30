@@ -138,6 +138,8 @@ struct PhoneFold<Trail: View, Content: View>: View {
     var said: String?
     /// The page keeps itself whether it is open (a day of the Planner, whose key would pile up); nil: kept by its id.
     var held: Binding<Bool>?
+    /// The heading's identifier where the page had one before it folded; nil: "fold-" and its id.
+    var named: String?
     @ViewBuilder let trail: Trail
     @ViewBuilder let content: () -> Content
     @AppStorage private var kept: Bool
@@ -146,7 +148,7 @@ struct PhoneFold<Trail: View, Content: View>: View {
     private func toggle() { if let held { held.wrappedValue.toggle() } else { kept.toggle() } }
 
     init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, ink: Color = Kit.ink, said: String? = nil,
-         startsOpen: Bool = true, held: Binding<Bool>? = nil, @ViewBuilder trail: () -> Trail, @ViewBuilder content: @escaping () -> Content) {
+         startsOpen: Bool = true, held: Binding<Bool>? = nil, named: String? = nil, @ViewBuilder trail: () -> Trail, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.id = id
         self.count = count
@@ -154,6 +156,7 @@ struct PhoneFold<Trail: View, Content: View>: View {
         self.ink = ink
         self.said = said
         self.held = held
+        self.named = named
         self.trail = trail()
         self.content = content
         _kept = AppStorage(wrappedValue: startsOpen, PhonePage.foldKey(page, id))
@@ -176,7 +179,7 @@ struct PhoneFold<Trail: View, Content: View>: View {
             .accessibilityLabel(said ?? [title, count].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(.isHeader)
             .accessibilityValue(open ? "Open" : "Closed")
-            .accessibilityIdentifier("fold-\(id)")
+            .accessibilityIdentifier(named ?? "fold-\(id)")
             trail
         }
         if open { content() }
@@ -185,8 +188,8 @@ struct PhoneFold<Trail: View, Content: View>: View {
 
 extension PhoneFold where Trail == EmptyView {
     init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, ink: Color = Kit.ink, said: String? = nil,
-         startsOpen: Bool = true, held: Binding<Bool>? = nil, @ViewBuilder content: @escaping () -> Content) {
-        self.init(title, page: page, id: id, count: count, tint: tint, ink: ink, said: said, startsOpen: startsOpen, held: held, trail: { EmptyView() }, content: content)
+         startsOpen: Bool = true, held: Binding<Bool>? = nil, named: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title, page: page, id: id, count: count, tint: tint, ink: ink, said: said, startsOpen: startsOpen, held: held, named: named, trail: { EmptyView() }, content: content)
     }
 }
 

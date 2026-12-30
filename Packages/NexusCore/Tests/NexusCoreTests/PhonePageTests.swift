@@ -83,4 +83,22 @@ final class PhonePageTests: XCTestCase {
         XCTAssertEqual(DayLine.week(goals: 3, met: 1, working: 2), "1 of 3 goals met · working on 2")
         XCTAssertEqual(DayLine.week(goals: 0, met: 0, working: 1), "Working on 1")
     }
+
+    /// A page whose sections come and go: what he pressed is kept, the latest press wins, and old ones fall out.
+    func testPressedFolds() {
+        var p = PressedFolds(text: "")
+        XCTAssertNil(p.open("February"))
+        p.set("February", open: false)
+        p.set("No day yet", open: true)
+        p.set("February", open: true)
+        p.set("February", open: false)
+        XCTAssertEqual(p.text, "+No day yet\n-February")
+        let again = PressedFolds(text: p.text + "\nnonsense\n-")
+        XCTAssertEqual(again.open("February"), false)
+        XCTAssertEqual(again.open("No day yet"), true)
+        for i in 0..<70 { p.set("day \(i)", open: false) }
+        XCTAssertNil(p.open("February"))
+        XCTAssertNil(p.open("day 9"))
+        XCTAssertEqual(p.open("day 10"), false)
+    }
 }

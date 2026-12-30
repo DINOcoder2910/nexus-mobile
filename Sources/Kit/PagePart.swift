@@ -17,11 +17,15 @@ struct PagePart<Head: View, Content: View>: View {
     var startsOpen = false
     /// between the rows, on the iPhone
     var gap: CGFloat = 2
+    /// as PhoneFold's
+    var held: Binding<Bool>?
+    var named: String?
     @ViewBuilder let head: Head
     @ViewBuilder let content: () -> Content
     @Environment(\.horizontalSizeClass) private var size
 
     init(_ title: String, page: String, id: String, count: String? = nil, startsOpen: Bool = false, gap: CGFloat = 2,
+         held: Binding<Bool>? = nil, named: String? = nil,
          @ViewBuilder head: () -> Head, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.page = page
@@ -29,13 +33,15 @@ struct PagePart<Head: View, Content: View>: View {
         self.count = count
         self.startsOpen = startsOpen
         self.gap = gap
+        self.held = held
+        self.named = named
         self.head = head()
         self.content = content
     }
 
     var body: some View {
         if Device.isPhone && size == .compact {
-            PhoneFold(title, page: page, id: id, count: count, startsOpen: startsOpen) {
+            PhoneFold(title, page: page, id: id, count: count, startsOpen: startsOpen, held: held, named: named) {
                 VStack(alignment: .leading, spacing: gap) { content() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 14)
