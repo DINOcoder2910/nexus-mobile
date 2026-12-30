@@ -109,10 +109,16 @@ final class DataTableTests: XCTestCase {
     func testRecordings() {
         app.launchForTables(["-NexusTestRecordings"])
         app.openPlace("recordings", "go-p-recordings")
-        XCTAssertTrue(app.el("table-views").waitForExistence(timeout: 15), "Recordings has no views")
+        // its views stand behind View (Dec 28's layout)
+        XCTAssertTrue(app.buttons["table-open"].firstMatch.waitForExistence(timeout: 15), "Recordings has no View")
         shot("recordings")
-        app.buttons["table-view-subject"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["table-view-subject"].firstMatch.isSelected, "By subject wasn't picked")
+        app.openTableView()
+        let subject = app.buttons["table-view-subject"].firstMatch
+        XCTAssertTrue(subject.waitForExistence(timeout: 8), "Recordings has no By subject")
+        subject.tap()
+        sleep(1)
+        XCTAssertTrue(subject.isSelected, "By subject wasn't picked")
+        app.closePopover()
         shot("recordings-by-subject")
     }
 

@@ -44,6 +44,8 @@ final class CallWeb: NSObject, WKScriptMessageHandler, WKUIDelegate {
         web.scrollView.isScrollEnabled = false
         web.uiDelegate = self
         web.accessibilityIdentifier = "call-web"
+        // clear and over everything: with no card or panel up, VoiceOver (and the UI tests) must find what is under it
+        web.accessibilityElementsHidden = true
         if let url = Bundle.main.url(forResource: "calls", withExtension: "html", subdirectory: "Tools"), let html = try? String(contentsOf: url, encoding: .utf8) {
             web.loadHTMLString(html, baseURL: URL(string: "https://calls.nexus.invalid/"))
         }
@@ -92,7 +94,7 @@ final class CallWeb: NSObject, WKScriptMessageHandler, WKUIDelegate {
 
 /// A web view that only takes touches on the call's panels.
 final class PassThroughWeb: WKWebView {
-    var rects: [CGRect] = []
+    var rects: [CGRect] = [] { didSet { accessibilityElementsHidden = rects.isEmpty } }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         for r in rects where r.contains(point) { return super.hitTest(point, with: event) }
         return nil

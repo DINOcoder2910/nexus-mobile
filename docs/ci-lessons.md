@@ -6,6 +6,11 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- The same run, Mac 1 (Dec 30), the iPad: 4 of 123 tests failed twice.
+  (1) StudyFriendsTests testASessionToJoin and testAStudyGroupWithKyra, "Not hittable", hit point {-1, -1}, for everything on a page the picture shows whole: **a fault in the app** (read from the log, not yet proven by a run). The calls page (`call-web`, CallWeb.swift) is a clear web view over the whole app once Messages is set up; touches went through it, but accessibility found it first, so VoiceOver would too. It never showed while Study with friends was a sheet above it. `PassThroughWeb` now hides its elements while no card or panel is up. Rule: a view laid over the app that lets touches through also sets `accessibilityElementsHidden`. In `results tree:` of the test's log, look for what else lies beside the element's branch.
+  (2) DataTableTests testRecordings: the test; the views stand behind View since the new layout, so `openTableView()` first.
+  (3) MoneyPadTests testWithStreams: as on Mac 4, the sample's channel.
+  Once each, passed on the retry: ClientsTests testBuildsDark (a query timed out), BrainLinksTests testHubAndLinks (the hold opened the note instead of its menu).
 - The same run, Mac 2 (Dec 30, past midnight), the iPad: 10 of 139 tests failed twice. In the app:
   (1) PayingPadTests testAddByHand and testOneRow, **a real fault**, seen: `.decimalPad` on the iPad is a bubble, and the first press outside it only puts it away, so Save did nothing. In a form with Save, the iPad gets `.numbersAndPunctuation`.
   (2) RecordingsTests testSameMeeting, **a real fault**, seen: after Join into one the page beside the list went to the newest recording, because the joined one had gone from the list. The list picks the one it was joined into.
