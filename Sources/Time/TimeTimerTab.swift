@@ -31,6 +31,9 @@ struct TimeTimerTab: View {
             .refreshable { store.reload() }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        // (the dial says what runs, with Stop: the iPhone's pill said it again over it)
+        .onAppear { tracker.onDial = true }
+        .onDisappear { tracker.onDial = false }
     }
 
     @ViewBuilder
@@ -44,7 +47,7 @@ struct TimeTimerTab: View {
             .fixedSize(horizontal: false, vertical: true)
         } else {
             stage(layout, now: now)
-            StudyWatchPlace(now: now).frame(height: Device.isPhone && !layout.beside ? 420 : 400)
+            StudyWatchPlace(now: now, tall: Device.isPhone && !layout.beside ? 420 : 400)
         }
     }
 

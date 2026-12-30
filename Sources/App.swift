@@ -1792,8 +1792,8 @@ struct RootView: View {
     }
 
     private func showsTimer(_ which: PhoneTab, _ path: [Screen]) -> Bool {
-        // (Go's own first screen and the Second screen show the timer, with Stop, themselves)
-        let showsOwnTimer: Bool = (which == .go && path.isEmpty) || path.last == .second
+        // (Go's own first screen, Time's Timer tab and the Second screen show the timer, with Stop, themselves)
+        let showsOwnTimer: Bool = (which == .go && path.isEmpty) || path.last == .second || (path.last == .time && TimeTracker.shared.onDial)
         return store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
     }
 

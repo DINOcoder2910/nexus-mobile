@@ -11,10 +11,19 @@ struct StudyWatchPlace: View {
     @Environment(NexusStore.self) private var store
     /// the Time screen's clock, every 30 s
     let now: Date
+    /// how high it stands by itself; nil: as high as what is beside it
+    var tall: CGFloat?
+    @Environment(\.horizontalSizeClass) private var across
+
+    /// The page keeps 96 points over the watch for its words, and a finished one has none but "Finished" (said at the foot too): on
+    /// the iPhone that was a screenful of dark under the dial, so the picture starts lower.
+    private static let bare: CGFloat = 84
 
     var body: some View {
         let watch = StudyWatchNow.read(store, now)
-        StudyWatchPicture(watch: watch)
+        let cut: CGFloat = tall != nil && Device.isPhone && across == .compact && watch.finished ? Self.bare : 0
+        StudyWatchPicture(watch: watch, cut: cut)
+            .frame(height: tall.map { $0 - cut })
             .overlay(alignment: .bottomTrailing) {
                 // over the page's own line of words and bar
                 if watch.finished && store.snapshot.readOnlyReason == nil {
@@ -51,6 +60,8 @@ private enum StudyWatchNow {
 /// The picture: the web view exists only while it is on screen and the full one isn't open.
 private struct StudyWatchPicture: View {
     let watch: StudyWatch
+    /// left out at the top
+    let cut: CGFloat
     @State private var showing = false
     @State private var open = false
     @State private var ready = false
@@ -60,11 +71,13 @@ private struct StudyWatchPicture: View {
             Kit.page
             if showing && !open {
                 StudyWatchWeb(watch: watch, looking: true) { ready = true }
+                    .padding(.top, -cut)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
         .contentShape(Rectangle())
         .onTapGesture { open = true }
         .accessibilityElement(children: .ignore)
