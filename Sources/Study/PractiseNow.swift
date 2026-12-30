@@ -102,9 +102,12 @@ struct PractiseNowSection: View {
         let units = StudyLibrary.shared.study(workstreamId)?.units?.isEmpty == false
         if units || !rows.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                StudyHead(title: "Practise now", note: rows.isEmpty ? "" : "most pressing first")
-                ForEach(rows) { r in row(r) }
-                mastery
+                PagePart("Practise now", page: "study", id: "practise", count: rows.isEmpty ? nil : "\(rows.count)", startsOpen: true, gap: 0) {
+                    StudyHead(title: "Practise now", note: rows.isEmpty ? "" : "most pressing first")
+                } content: {
+                    ForEach(rows) { r in row(r) }
+                    mastery
+                }
             }
             .buttonStyle(StudyRowStyle())
         }

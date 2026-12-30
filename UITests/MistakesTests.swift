@@ -122,6 +122,7 @@ class MistakesTests: XCTestCase {
             XCTAssertTrue(name.exists, "no Chemistry HL in the sidebar")
             name.tap()
         }
+        app.unfold("fold-glance", timeout: 12)
         let fact = el("facts-mistakes")
         guard fact.waitForExistence(timeout: 12) else {
             shot("mistakes-fact-older-core")

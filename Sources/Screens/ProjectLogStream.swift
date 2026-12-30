@@ -25,21 +25,24 @@ struct ProjectLogStream: View {
     private struct Note: Identifiable { var path: String; var text: String; var id: String { path } }
 
     private var slim: Bool { Device.isPhone || size == .compact }
+    private var phone: Bool { Device.isPhone && size == .compact }
     private var editable: Bool { store.snapshot.readOnlyReason == nil }
 
     var body: some View {
         let tabs = ProjectLog.tabs(log, decisions: decisions.count)
         let at = tabs.tabs.contains(tab) || tabs.more.contains(tab) ? tab : "all"
-        VStack(alignment: .leading, spacing: 12) {
-            head(tabs.tabs, tabs.more, at)
-            if model.canLog && editable { ProjectLogBox(workstream: workstream, model: model, slim: slim, notebook: notebook) }
+        VStack(alignment: .leading, spacing: phone ? 0 : 12) {
+            if phone { phoneHead(tabs.tabs, tabs.more, at) } else { head(tabs.tabs, tabs.more, at) }
+            if phone && model.canLog && editable && !model.boxShows {
+                logLine
+            } else if model.canLog && editable { ProjectLogBox(workstream: workstream, model: model, slim: slim, notebook: notebook) }
             if editable && at == "decision" {
                 ProjectQuietButton(title: "Add a decision", icon: "plus", id: "add-decision") { actions.ask(.decision(workstream.id)) }
             }
             if editable && at == "notebook" && model.canLog {
                 ProjectQuietButton(title: "New notebook entry", icon: "plus", id: "project-notebook-new", run: notebook)
             }
-            if at == "photos" { photos } else { stream(at) }
+            if at == "photos" { photos } else if phone { days(at) } else { stream(at) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("project-log")
@@ -72,6 +75,55 @@ struct ProjectLogStream: View {
         }
     }
 
+    /// The iPhone's: its name, and what it shows as one menu.
+    private func phoneHead(_ tabs: [String], _ more: [String], _ at: String) -> some View {
+        let total = log.count + decisions.count
+        let kinds = more.count > 1 ? more : []
+        return HStack(spacing: 8) {
+            ProjectHead(title: "Log", said: total > 0 ? "\(total)" : nil)
+            if tabs.count > 1 || !kinds.isEmpty {
+                Menu {
+                    Picker("Show", selection: Binding(get: { at }, set: { tab = $0 })) {
+                        ForEach(tabs, id: \.self) { Text(ProjectLog.tabName($0)).tag($0) }
+                        ForEach(kinds, id: \.self) { Text(ProjectLog.kindName($0)).tag($0) }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(tabs.contains(at) ? ProjectLog.tabName(at) : ProjectLog.kindName(at)).lineLimit(1)
+                        Image(systemName: "chevron.down").imageScale(.small)
+                    }
+                    .font(.nx(.subheadline)).foregroundStyle(at == "all" ? Kit.muted : Theme.accent)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("log-filter")
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    /// The box while nothing is written in it: one line, which opens it with the caret in it.
+    private var logLine: some View {
+        Button {
+            model.boxOpen = true
+            model.writeStep = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "square.and.pencil").font(.nx(.footnote))
+                Text("Log a step…").font(.nx(.callout))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Kit.muted)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .kitSurface()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 4)
+        .accessibilityIdentifier("project-log-open")
+    }
+
     private func moreKinds(_ more: [String], _ at: String) -> some View {
         Menu {
             ForEach(more, id: \.self) { k in
@@ -90,6 +142,66 @@ struct ProjectLogStream: View {
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("log-kinds-more")
+    }
+
+    // MARK: the iPhone's days
+
+    private struct Day: Identifiable {
+        let id: String
+        let title: String
+        var items: [ProjectLog.Item]
+    }
+
+    private func grouped(_ items: [ProjectLog.Item]) -> [Day] {
+        var out: [Day] = []
+        for x in items {
+            let id: String = x.date ?? "none"
+            if out.last?.id == id { out[out.count - 1].items.append(x); continue }
+            out.append(Day(id: id, title: x.date.map { ProjectLog.day($0, today: store.today) } ?? "No day", items: [x]))
+        }
+        return out
+    }
+
+    /// Each day folds, the newest open; with one kind picked every day it is on is open. Whole days until enough stand.
+    @ViewBuilder
+    private func days(_ at: String) -> some View {
+        let items = ProjectLog.items(log, decisions, tab: at)
+        let every = grouped(items)
+        let shown = all ? every : Self.first(every)
+        if every.isEmpty {
+            Text("Nothing logged yet. Log a step above, or the project’s own Claude logs each one as you work on it.")
+                .font(.nx(.callout)).foregroundStyle(Kit.muted).padding(.vertical, 8)
+        }
+        ForEach(shown) { d in
+            PhoneFold(d.title, page: "log.\(workstream.id)", id: "log-\(d.id)", count: "\(d.items.count)", startsOpen: at != "all" || d.id == every.first?.id) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(d.items) { x in dotted(x, last: x.id == d.items.last?.id) }
+                }
+                .padding(.bottom, 10)
+            }
+            .id("\(at == "all" ? "all" : "one")-\(d.id)")
+        }
+        if shown.count < every.count {
+            ProjectQuietButton(title: "Show all \(items.count)", icon: "chevron.down", id: "project-log-all") { all = true }
+        }
+    }
+
+    private static func first(_ every: [Day]) -> [Day] {
+        var n = 0
+        return every.prefix { d in
+            defer { n += d.items.count }
+            return n < ProjectLog.first
+        }
+    }
+
+    private func dotted(_ x: ProjectLog.Item, last: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            dot(x)
+            item(x).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(alignment: .topLeading) {
+            if !last { Kit.line.frame(width: 1).padding(.top, 30).padding(.bottom, -8).padding(.leading, 5.5) }
+        }
     }
 
     // MARK: the stream
@@ -148,7 +260,7 @@ struct ProjectLogStream: View {
         case .entry(let l):
             let pictures = ProjectLog.photos(l)
             VStack(alignment: .leading, spacing: 4) {
-                Button { open(l) } label: { said(ProjectLog.words(l, project: workstream.name)) }
+                Button { open(l) } label: { said(ProjectLog.words(l, project: workstream.name), brief: phone) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("project-log-entry")
                 if !pictures.isEmpty {
@@ -171,13 +283,14 @@ struct ProjectLogStream: View {
         }
     }
 
-    private func said(_ w: ProjectLog.Words) -> some View {
+    /// `brief`: a row on the iPhone, whose press opens the whole
+    private func said(_ w: ProjectLog.Words, brief: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             (Text(written: w.text, links: false).font(.nx(.body)).foregroundStyle(Kit.ink)
                 + Text(w.quiet.isEmpty ? "" : "  " + w.quiet).font(.nx(.subheadline)).foregroundStyle(Kit.muted))
-                .lineLimit(6)
+                .lineLimit(brief ? 2 : 6)
             if !w.more.isEmpty {
-                Text(written: w.more, links: false).font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
+                Text(written: w.more, links: false).font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(brief ? 1 : 3)
             }
         }
         .multilineTextAlignment(.leading)
@@ -220,6 +333,7 @@ struct ProjectLogBox: View {
     let notebook: () -> Void
 
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
     @State private var choosing = false
     @State private var camera = false
     @State private var picks: [PhotosPickerItem] = []
@@ -238,6 +352,10 @@ struct ProjectLogBox: View {
                     addPhoto
                     kindPick
                     if slim { Spacer(minLength: 0) }
+                    if size == .compact && Device.isPhone && !ready {
+                        ProjectQuietButton(title: "Close", id: "project-log-close") { model.writeStep = false; model.boxOpen = false }
+                            .padding(.trailing, 6)
+                    }
                     Button("Log it") { send() }
                         .mainButton()
                         .frame(minHeight: 44)
@@ -324,6 +442,9 @@ struct ProjectLogBox: View {
                 model.words = ""
                 model.photos = []
                 model.kind = "progress"
+                model.boxOpen = false
+                // (the iPhone's box is a line again; the iPad's keeps the caret for the next step)
+                if slim && Device.isPhone { model.writeStep = false }
                 store.reload()
                 store.didWrite(listChanged: true)
                 let undo: JSONValue = v["undo"] ?? .array([])

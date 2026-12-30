@@ -8,31 +8,36 @@ struct PageSources: View {
     @Environment(NexusStore.self) private var store
     let name: String
     let go: (Screen) -> Void
+    @Environment(\.horizontalSizeClass) private var size
     @State private var mine: [LibraryPaper] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if !mine.isEmpty {
+                let read = "\(mine.filter { $0.read == "read" }.count) of \(mine.count) read"
+                PagePart("Sources", page: "subject", id: "sources", count: read) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Sources").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
-                    Text("\(mine.filter { $0.read == "read" }.count) of \(mine.count) read").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    Text(read).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                         .accessibilityIdentifier("page-sources-count")
                     Spacer()
                     Button("Research library") { go(.library) }
                         .font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).buttonStyle(.borderless)
                         .accessibilityIdentifier("page-sources-library")
                 }
+                } content: {
                 VStack(spacing: 0) {
                     ForEach(Array(mine.prefix(8).enumerated()), id: \.element.id) { i, p in
                         if i > 0 { Kit.line.frame(height: 1).padding(.leading, 14) }
                         row(p)
                     }
-                    if mine.count > 8 {
-                        Button("\(mine.count - 8) more in the library") { go(.library) }
+                    if mine.count > 8 || (Device.isPhone && size == .compact) {
+                        Button(mine.count > 8 ? "\(mine.count - 8) more in the library" : "Research library") { go(.library) }
                             .font(.nx(.callout)).foregroundStyle(Theme.accent).buttonStyle(.borderless).padding(12)
                     }
                 }
                 .kitSurface()
+                }
             }
         }
         .accessibilityElement(children: .contain)

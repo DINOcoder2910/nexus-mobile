@@ -405,6 +405,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         tasksTab?.tap()
         sleep(1)
         shot("ws-tasks-part")
+        XCTAssertTrue(app.unfold("fold-ws-notes"), "the notes didn't open")
         let open = app.buttons.matching(NSPredicate(format: "label == 'Add notes' OR identifier == 'ws-notes-edit'")).firstMatch
         var tries = 0
         while !(open.exists && open.isHittable) && tries < 10 { page.swipeUp(velocity: .slow); tries += 1 }

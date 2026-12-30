@@ -10,6 +10,8 @@ struct StudyPage: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
     let workstreamId: String
+    /// it is a tab of the class's page, whose bar has the name
+    var inPage = false
 
     /// Update what's covered (UnitsUpdate.swift): its sheet sits on the page
     @State private var updatingUnits = false
@@ -77,6 +79,7 @@ struct StudyPage: View {
         .onChange(of: openTheme) { _, v in NavTrace.note("theme \(v ?? "nil")") }
         .navigationTitle(lib.study(workstreamId).map { "\($0.workstream.name) · Study" } ?? "Study")
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(StudyName(name: Device.isPhone && size == .compact && !inPage ? lib.study(workstreamId)?.workstream.name : nil, dot: store.color(workstream: workstreamId)))
         .studyRefresh(store)
         .task(id: lib.study(workstreamId)?.sheets.sheets.count ?? -1) {
             // the question bank: read with the study folder, and again when sync brings a change (BankLibrary)
@@ -173,7 +176,8 @@ struct StudyPage: View {
     private func list(_ s: StudyLibrary.Study) -> some View {
         ScrollViewReader { to in
             ScrollView {
-                VStack(alignment: .leading, spacing: space.partGap + 4) {
+                let phone = Device.isPhone && size == .compact
+                PartStack(phone: phone, spacing: space.partGap + 4, close: 8) {
                     problems(s)
                     if let u = unit(s) { StudyUnitNow(study: s, unit: u, open: { pick(u.code) }, openBank: openBank).id(u.code) }
                     StudyWeekCards(study: s)
@@ -183,8 +187,10 @@ struct StudyPage: View {
                     StudySheetsPart(study: s, code: nil, headOnly: true) { _ in }
                     more(s)
                 }
-                .padding(.horizontal, space.colPad)
+                .padding(.horizontal, phone ? phoneEdge : space.colPad)
                 .padding(.vertical, 12)
+                // (the last row scrolls clear of the +)
+                .padding(.bottom, phone ? PhonePlus.room : 0)
             }
             .accessibilityIdentifier("study-list")
             .refreshable { lib.load(store) }
@@ -226,6 +232,15 @@ struct StudyPage: View {
     }
 }
 
+/// The class's name in the iPhone's bar, when its Study stands as a page of its own.
+private struct StudyName: ViewModifier {
+    let name: String?
+    let dot: Color
+    func body(content: Content) -> some View {
+        if let name { content.phoneHead(name, dot: dot, taken: 60) } else { content }
+    }
+}
+
 /// The unit he is on, at the top of the iPhone's list: what it is, and its lit card's button.
 private struct StudyUnitNow: View {
     let study: StudyLibrary.Study
@@ -233,7 +248,10 @@ private struct StudyUnitNow: View {
     let open: () -> Void
     let openBank: (BankFilter?) -> Void
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
     @State private var reads = StudyUnitReads()
+
+    private var phone: Bool { Device.isPhone && size == .compact }
 
     var body: some View {
         let ways = StudyWay.of(study, unit, reads)
@@ -255,9 +273,15 @@ private struct StudyUnitNow: View {
     private func what(_ facts: String) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(unit.code + (unit.code == StudyUnits.current(study.units ?? []) ? ", now" : "")).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                let code = unit.code + (unit.code == StudyUnits.current(study.units ?? []) ? ", now" : "")
+                if phone {
+                    Text(unit.title).font(.nx(.headline)).foregroundStyle(Kit.ink).lineLimit(2)
+                    Text(facts.isEmpty ? code : code + ". " + facts).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+                } else {
+                Text(code).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 Text(unit.title).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
                 if !facts.isEmpty { Text(facts).font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
+                }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 4)

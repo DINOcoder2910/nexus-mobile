@@ -25,6 +25,8 @@ private struct AtMost: Layout {
 
 private struct PhoneHead<Choices: View>: ViewModifier {
     let title: String
+    /// the colour it goes by, before the name (a subject's, a project's)
+    var dot: Color?
     var id: String?
     var wordsId: String?
     var hint: String?
@@ -80,6 +82,7 @@ private struct PhoneHead<Choices: View>: ViewModifier {
 
     private func words(chevron: Bool) -> some View {
         HStack(spacing: 6) {
+            if let dot { Circle().fill(dot).frame(width: 10, height: 10).padding(.trailing, 3).accessibilityHidden(true) }
             Text(title).font(.nx(size: 24, .bold, display: true)).foregroundStyle(Kit.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityIdentifier(wordsId ?? "phone-head-words")
@@ -107,10 +110,10 @@ private struct StepActions: ViewModifier {
 
 extension View {
     /// The page's name, large, in the bar's own row (after Back). With `press` it is a button with a small chevron. Beside
-    /// `.navigationTitle`. `taken`: the width of the buttons at the right (two icons unless said), which the name never pushes off.
-    func phoneHead(_ title: String, id: String? = nil, wordsId: String? = nil, hint: String? = nil, taken: CGFloat = 112,
+    /// `.navigationTitle`. `dot`: the colour it goes by, before the name. `taken`: the width of the buttons at the right (two icons unless said), which the name never pushes off.
+    func phoneHead(_ title: String, dot: Color? = nil, id: String? = nil, wordsId: String? = nil, hint: String? = nil, taken: CGFloat = 112,
                    step: ((Int) -> Void)? = nil, press: (() -> Void)? = nil) -> some View {
-        modifier(PhoneHead<EmptyView>(title: title, id: id, wordsId: wordsId, hint: hint, taken: taken, press: press, step: step))
+        modifier(PhoneHead<EmptyView>(title: title, dot: dot, id: id, wordsId: wordsId, hint: hint, taken: taken, press: press, step: step))
     }
 
     /// The same, opening a menu.
