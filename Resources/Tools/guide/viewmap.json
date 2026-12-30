@@ -7304,8 +7304,8 @@
     "presses": null,
     "links": [
      {
-      "to": "page/TranslateSheet",
-      "label": "Translate"
+      "to": "page/TravelPhoto",
+      "label": "Travel Photo"
      }
     ],
     "from": [
@@ -7854,8 +7854,8 @@
     ]
    },
    {
-    "id": "page/TranslateSheet",
-    "label": "Translate (over Travel Camera (over Travel))",
+    "id": "page/TravelPhoto",
+    "label": "Travel Photo (over Travel Camera (over Travel))",
     "group": "Opened over a page",
     "how": null,
     "presses": null,
@@ -7863,7 +7863,7 @@
      "page/TravelCamera"
     ],
     "files": [
-     "Sources/Translate/TranslateSheet.swift"
+     "Sources/Travel/TravelPhoto.swift"
     ]
    },
    {
@@ -15317,8 +15317,8 @@
     "presses": null,
     "links": [
      {
-      "to": "page/TranslateSheet",
-      "label": "Translate"
+      "to": "page/TravelPhoto",
+      "label": "Travel Photo"
      }
     ],
     "from": [
@@ -15875,8 +15875,8 @@
     ]
    },
    {
-    "id": "page/TranslateSheet",
-    "label": "Translate (over Travel Camera (over Travel))",
+    "id": "page/TravelPhoto",
+    "label": "Travel Photo (over Travel Camera (over Travel))",
     "group": "Opened over a page",
     "how": null,
     "presses": null,
@@ -15884,7 +15884,7 @@
      "page/TravelCamera"
     ],
     "files": [
-     "Sources/Translate/TranslateSheet.swift"
+     "Sources/Travel/TravelPhoto.swift"
     ]
    },
    {

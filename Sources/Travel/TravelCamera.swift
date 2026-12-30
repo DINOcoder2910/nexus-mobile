@@ -6,34 +6,81 @@ import UIKit
 import VisionKit
 import NexusCore
 
-/// What the live camera reads now, and the scanner itself for its photo.
+/// What the live camera reads now, and the labels that stand over it.
 @MainActor
 @Observable
 final class TravelSight {
-    struct Seen: Equatable { var id: UUID; var text: String; var middle: CGPoint }
+    struct Seen: Equatable { var id: UUID; var text: String; var box: CGRect }
 
-    @ObservationIgnored var seen: [Seen] = []
+    @ObservationIgnored var seen: [Seen] = [] { didSet { follow() } }
     @ObservationIgnored weak var scanner: DataScannerViewController?
-    /// a block that was tapped stays, whatever comes to the middle
+    @ObservationIgnored private var labels: [UUID: Label] = [:]
+    /// a block that was tapped, until it is closed
     var picked: String?
     var stopped = false
 
-    /// The tapped words, or the ones nearest the middle of the picture.
-    var words: String? {
-        if let picked { return picked }
-        guard let v = scanner?.view else { return nil }
-        let c = CGPoint(x: v.bounds.midX, y: v.bounds.midY)
-        var best: (far: CGFloat, text: String)?
-        for s in seen where TravelWords.worth(s.text) {
-            let far = hypot(s.middle.x - c.x, s.middle.y - c.y)
-            if far < best?.far ?? .infinity { best = (far, s.text) }
+    /// at most this many translations at a time, the ones nearest the middle
+    private static let most = 12
+
+    private struct Label {
+        let view: TravelLabel
+        /// where its words stood when it was placed, and where it was put
+        var words: CGRect
+        var place: CGRect
+    }
+
+    /// The blocks to have in his language, nearest the middle first.
+    func wanted(mine: String, theirs: String) -> [Seen] {
+        guard let v = scanner?.view else { return [] }
+        let all = seen.filter { TravelOverlay.wanted($0.text, mine: mine, theirs: theirs) }
+        return TravelOverlay.nearest(all.map(\.box), to: CGPoint(x: v.bounds.midX, y: v.bounds.midY), most: Self.most).map { all[$0] }
+    }
+
+    /// Puts a label over each of these; one whose words read a little differently now keeps what it says until that is known.
+    func label(_ these: [Seen], said: (String) -> String?) {
+        guard let over = scanner?.overlayContainerView, let v = scanner?.view else { return }
+        // (a tap is the scanner's: it says which block)
+        over.isUserInteractionEnabled = false
+        var texts: [(at: Seen, text: String)] = []
+        for s in these { if let t = said(s.text) ?? labels[s.id]?.view.accessibilityLabel, !t.isEmpty { texts.append((s, t)) } }
+        let others = seen.filter { s in !texts.contains { $0.at.id == s.id } }.map(\.box)
+        let places = TravelOverlay.places(texts.map { $0.at.box.insetBy(dx: -3, dy: -2) }, keep: others, within: v.bounds, least: 13) { i, size in
+            TravelLabel.fits(texts[i].text, size, top: 30)
         }
-        return best?.text
+        for (t, p) in zip(texts, places) {
+            let view = labels[t.at.id]?.view ?? TravelLabel(id: "travel-live-block")
+            if view.superview !== over { over.addSubview(view) }
+            view.say(t.text, font: max(p.font, 9))
+            labels[t.at.id] = Label(view: view, words: t.at.box, place: p.frame)
+        }
+        let kept = Set(texts.map(\.at.id))
+        for (id, l) in labels where !kept.contains(id) { l.view.removeFromSuperview(); labels[id] = nil }
+        follow()
+    }
+
+    func clear() {
+        for l in labels.values { l.view.removeFromSuperview() }
+        labels = [:]
+    }
+
+    /// Every move of the camera: the labels go with their words, and go away with them.
+    private func follow() {
+        guard !labels.isEmpty, let v = scanner?.view, let over = scanner?.overlayContainerView else { return }
+        let now = Dictionary(seen.map { ($0.id, $0.box) }, uniquingKeysWith: { a, _ in a })
+        for (id, l) in labels {
+            guard let box = now[id] else { l.view.removeFromSuperview(); labels[id] = nil; continue }
+            let k = l.words.width > 0 ? min(2, max(0.5, box.width / l.words.width)) : 1
+            l.view.transform = .identity
+            l.view.bounds = CGRect(origin: .zero, size: l.place.size)
+            let at = CGPoint(x: box.midX + (l.place.midX - l.words.midX) * k, y: box.midY + (l.place.midY - l.words.midY) * k)
+            l.view.center = v.convert(at, to: over)
+            l.view.transform = CGAffineTransform(scaleX: k, y: k)
+        }
     }
 }
 
-/// Travel's camera: held over a sign or a menu, the words in its middle (or the block tapped) are translated in a card at the foot. The
-/// shutter, or a photo from the library, goes to the Translate sheet whole. Where Apple's scanner can't run there is only the photo way.
+/// Travel's camera: held over a sign or a menu, the translation stands over the words themselves; a tapped block's original is in a card at
+/// the foot. The shutter, or a photo from the library, opens TravelPhoto. Where Apple's scanner can't run there is only the photo way.
 struct TravelCamera: View {
     let mine: String
     let theirs: String
@@ -45,7 +92,7 @@ struct TravelCamera: View {
     @State private var way = Way.asking
     @State private var sight = TravelSight()
     @State private var translator = TravelTranslator()
-    @State private var said: (words: String, text: String, engine: TravelWords.Turn.Engine)?
+    @State private var looks = TravelOverlay.Looks()
     @State private var problem: String?
     @State private var photo: Photo?
     @State private var item: PhotosPickerItem?
@@ -75,7 +122,7 @@ struct TravelCamera: View {
             }
             .ignoresSafeArea()
         }
-        .sheet(item: $photo) { TranslateSheet(source: .picture($0.image)) }
+        .fullScreenCover(item: $photo) { TravelPhoto(image: $0.image, mine: mine, theirs: theirs) }
     }
 
     private func begin() async {
@@ -86,29 +133,40 @@ struct TravelCamera: View {
         way = DataScannerViewController.isSupported && DataScannerViewController.isAvailable ? .live : .photo
     }
 
-    /// Looks a few times a second; words that hold still for two looks are translated, each once.
+    /// Looks a few times a second; words that hold still for two looks are asked for, all new ones together and at most once a second.
     private func read() async {
-        var known: [String: (text: String, engine: TravelWords.Turn.Engine)] = [:]
-        var before = ""
+        var next = ContinuousClock.now
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(350))
             if Task.isCancelled { return }
-            if sight.stopped { sight.stopped = false; way = .photo; return }
-            guard photo == nil, let words = sight.words else { continue }
-            if words != before { before = words; continue }
-            if words == said?.words { continue }
-            if let k = known[words] { said = (words, k.text, k.engine); problem = nil; continue }
+            if sight.stopped { sight.stopped = false; sight.clear(); way = .photo; return }
+            guard photo == nil else { continue }
+            let these = sight.wanted(mine: mine, theirs: theirs)
+            label(these)
+            // (a price or a word of his own among a block's lines stays as it is)
+            let parts = these.flatMap { TravelOverlay.parts($0.text, theirs: theirs) }.filter { TravelOverlay.wanted($0, mine: mine, theirs: theirs) }
+            guard ContinuousClock.now >= next else { continue }
+            let new = looks.look(parts)
+            guard !new.isEmpty else { continue }
+            next = .now + .seconds(1)
             do {
-                let r = try await translator.translate(words, from: theirs, to: mine, appleFirst: true)
-                known[words] = r
-                said = (words, r.text, r.engine)
+                looks.learn(try await translator.translate(all: new, from: theirs, to: mine, appleFirst: true))
+                if Task.isCancelled { return }
                 problem = nil
+                label(sight.wanted(mine: mine, theirs: theirs))
             } catch {
                 if Task.isCancelled { return }
                 problem = error.localizedDescription
-                try? await Task.sleep(for: .seconds(2))
+                next = .now + .seconds(2)
             }
         }
+    }
+
+    private func label(_ these: [TravelSight.Seen]) { sight.label(these) { answer($0)?.text } }
+
+    /// What a block says in his language, once all its lines are known.
+    private func answer(_ text: String) -> TravelOverlay.Answer? {
+        looks.said(TravelOverlay.parts(text, theirs: theirs)) { !TravelOverlay.wanted($0, mine: mine, theirs: theirs) }
     }
 
     private func load(_ now: PhotosPickerItem) async {
@@ -153,34 +211,18 @@ struct TravelCamera: View {
                 }
             } else if way == .photo {
                 Text("Take a photo of the words, or pick one.").font(.nx(.body)).foregroundStyle(Kit.ink).accessibilityIdentifier("travel-camera-photo-only")
-            } else if let s = said {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(s.words).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2).travelTongue(theirs)
-                    Spacer(minLength: 8)
-                    Text(s.engine == .google ? "Google" : Device.isPhone ? "On this iPhone" : "On this iPad").font(.nx(.footnote)).foregroundStyle(Kit.faint)
+                if TestHooks.travelCheck {
+                    TravelButton(title: "Sample menu", icon: "doc.text.image", id: "travel-camera-sample") { photo = Photo(image: TestHooks.travelMenu()) }
                 }
-                ViewThatFits(in: .vertical) {
-                    words(s.text)
-                    ScrollView { words(s.text) }
-                }
-                .frame(maxHeight: 200)
-                if sight.picked != nil {
-                    TravelButton(title: "Read the middle again", icon: "viewfinder", id: "travel-camera-middle") { sight.picked = nil }
-                }
-            } else {
-                Text("Hold it over the words, or tap them.").font(.nx(.body)).foregroundStyle(Kit.muted)
+            } else if let words = sight.picked {
+                let a = answer(words)
+                TravelBlockCard(original: words, text: a?.text, engine: a?.engine, mine: mine, theirs: theirs) { sight.picked = nil }
+            } else if problem == nil {
+                Text("Hold it over the words. Tap a translation for the original.").font(.nx(.body)).foregroundStyle(Kit.muted)
             }
             if let problem { Text(problem).font(.nx(.footnote)).foregroundStyle(Theme.soon) }
         }
-        .padding(16)
-        .frame(maxWidth: 640, alignment: .leading)
-        .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
-        .padding(.horizontal, 16)
-    }
-
-    private func words(_ text: String) -> some View {
-        Text(text).font(.nx(size: 24, .semibold)).foregroundStyle(Kit.ink).frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
+        .modifier(TravelCard())
     }
 
     private var buttons: some View {
@@ -209,7 +251,7 @@ struct TravelCamera: View {
     }
 }
 
-/// Apple's live text scanner. It is given the language to look for: by itself it reads only the device's own languages.
+/// Apple's live text scanner, without its own highlighting: the labels stand there. It is given the language to look for: by itself it reads only the device's own languages.
 private struct TravelScanner: UIViewControllerRepresentable {
     let sight: TravelSight
     let lang: String
@@ -219,8 +261,8 @@ private struct TravelScanner: UIViewControllerRepresentable {
         let short = String(lang.prefix(2))
         let reads: [String] = DataScannerViewController.supportedTextRecognitionLanguages.filter { $0.hasPrefix(short) }
         let vc = DataScannerViewController(recognizedDataTypes: [.text(languages: reads)], qualityLevel: .balanced, recognizesMultipleItems: true,
-                                           isHighFrameRateTrackingEnabled: false, isPinchToZoomEnabled: true, isGuidanceEnabled: false,
-                                           isHighlightingEnabled: true)
+                                           isHighFrameRateTrackingEnabled: true, isPinchToZoomEnabled: true, isGuidanceEnabled: false,
+                                           isHighlightingEnabled: false)
         vc.delegate = context.coordinator
         sight.scanner = vc
         return vc
@@ -254,8 +296,9 @@ private struct TravelScanner: UIViewControllerRepresentable {
             for i in all {
                 guard case .text(let t) = i else { continue }
                 let b = t.bounds
-                let middle = CGPoint(x: (b.topLeft.x + b.bottomRight.x) / 2, y: (b.topLeft.y + b.bottomRight.y) / 2)
-                out.append(TravelSight.Seen(id: t.id, text: t.transcript, middle: middle))
+                let xs = [b.topLeft.x, b.topRight.x, b.bottomLeft.x, b.bottomRight.x], ys = [b.topLeft.y, b.topRight.y, b.bottomLeft.y, b.bottomRight.y]
+                guard let x = xs.min(), let y = ys.min(), let right = xs.max(), let under = ys.max() else { continue }
+                out.append(TravelSight.Seen(id: t.id, text: t.transcript, box: CGRect(x: x, y: y, width: right - x, height: under - y)))
             }
             sight.seen = out
         }
