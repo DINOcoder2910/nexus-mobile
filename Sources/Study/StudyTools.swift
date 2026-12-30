@@ -108,6 +108,9 @@ struct ToolWebView: UIViewRepresentable {
     let name: String
     let url: URL
     let dark: Bool
+    /// What it starts with and who keeps its changes, for a page on a file of its own; nil: what the tool was left showing.
+    var start: JSONValue?
+    var keep: ((JSONValue) -> Void)?
 
     final class Coordinator { var page: ToolPage? }
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -116,12 +119,12 @@ struct ToolWebView: UIViewRepresentable {
         let p = ToolPage(interactive: true)
         p.dark = dark
         let name = name
-        p.onState = { StudyTools.keep(name, $0) }
+        p.onState = keep ?? { StudyTools.keep(name, $0) }
         let bg: UIColor = dark ? .black : .white
         p.web.backgroundColor = bg
         p.web.scrollView.backgroundColor = bg
         p.web.accessibilityIdentifier = "study-tool-page"
-        p.load(url, state: StudyTools.state(name))
+        p.load(url, state: start ?? StudyTools.state(name))
         context.coordinator.page = p
         return p.web
     }
