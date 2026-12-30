@@ -456,6 +456,9 @@ final class PhoneFootState {
     /// The bar stays (FootHolds says why).
     @ObservationIgnored var held = false { didSet { if held { reset() } } }
     @ObservationIgnored private var scroll = FootScroll()
+    /// When the bar last went or came, and how long that takes with the page's own settling.
+    @ObservationIgnored private var turned: CFTimeInterval = 0
+    private static let settling: CFTimeInterval = 0.6
     /// The scroll view his finger moved last: what another one does by itself says nothing.
     @ObservationIgnored private weak var mover: FootFinger?
     /// Goes up at every reset: a page still gliding from before it no longer counts, only a new touch does.
@@ -463,7 +466,10 @@ final class PhoneFootState {
 
     func moved(to y: Double, end: Double, by finger: FootFinger) {
         guard !held, !TestSpeed.footStays else { return }
-        let byHand: Bool = finger.moves && finger.round == round
+        // while the bar goes or comes, the page's room changes under him, and at its end that takes the page up a bar's height with it:
+        // no scroll of his (the bar came straight back after a fling to the end)
+        let settles: Bool = CACurrentMediaTime() - turned < Self.settling
+        let byHand: Bool = finger.moves && finger.round == round && !settles
         if byHand && mover !== finger {
             mover = finger
             scroll.moved(to: y, end: end, byHand: false)
@@ -489,7 +495,11 @@ final class PhoneFootState {
         if bar >= 40, bar <= 80, bar != barHeight { barHeight = bar }
     }
 
-    private func say() { if low != scroll.low { withAnimation(.snappy) { low = scroll.low } } }
+    private func say() {
+        guard low != scroll.low else { return }
+        turned = CACurrentMediaTime()
+        withAnimation(.snappy) { low = scroll.low }
+    }
 }
 
 /// Whether his finger moves a scroll view now (its glide after it too), and since which reset of the foot.

@@ -6,6 +6,9 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- Run 52698862024 (Dec 30), the iPhone's foot and Tasks.
+  - After a fling to the page's end the tab bar came straight back (CalendarDeclutter `testTheDay`, "no button for the tab bar"; it had passed an hour before): hiding the bar changes the page's room for a moment, at the end that moves the page up 48 points, and `FootScroll` took that for a scroll up. `PhoneFootState` now counts no scroll for 0.6 s after the bar goes or comes.
+  - A group of ONE row has no `task-row` in the tree, only the group's own `task-items`: SwiftUI makes a container with one container in it a single element with the outer identifier. Match either.
 - The iPhone's redrawn pages, their pictures run (Dec 30): four causes.
   - `fold-today` on the evening shutdown existed in full view but "Failed to not hittable": `SkyGround` in the sky's background is always 190 points high, the iPhone's ground only about 104, and the rest went on past the card, clipped from sight but not from the accessibility hit test (`allowsHitTesting(false)` and `accessibilityHidden` don't help). A background is never larger than what it stands behind: draw it in a `GeometryReader` at the card's height, never clip a bigger one.
   - "The first row" by `firstMatch` was a row further down (a List's groups aren't in the tree from the top): measure the topmost of them all.

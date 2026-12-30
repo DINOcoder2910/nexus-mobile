@@ -89,7 +89,8 @@ final class TodayTasksPhoneTests: XCTestCase {
 
     func testTasks() {
         open("tasks", dark: true, until: "tasks-title")
-        high(topmost(app.descendants(matching: .any).matching(identifier: "task-row")), "the first task")
+        // (a group of one task has only the group's name in the tree: SwiftUI makes the two one element)
+        high(topmost(app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'task-row', 'task-items'}"))), "the first task")
         app.nameIsWhole("tasks-title", "phone-head")
         shot("tasks")
 
