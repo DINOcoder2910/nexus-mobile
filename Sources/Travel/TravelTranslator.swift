@@ -80,6 +80,14 @@ final class TravelTranslator {
         }
     }
 
+    /// Many texts at once, in as few requests as will do (TravelOverlay).
+    func translate(all texts: [String], from: String, to: String, appleFirst: Bool = false) async throws -> [String: TravelOverlay.Answer] {
+        try await TravelOverlay.translate(texts) { [self] joined in
+            let r = try await translate(joined, from: from, to: to, appleFirst: appleFirst)
+            return TravelOverlay.Answer(text: r.text, engine: r.engine)
+        }
+    }
+
     private static func google(_ text: String, from: String, to: String, within seconds: Double) async throws -> String {
         let ask = GoogleTranslate.ask
         return try await withThrowingTaskGroup(of: String.self) { group in

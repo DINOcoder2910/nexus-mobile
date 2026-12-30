@@ -34,6 +34,7 @@ public enum RecognizedItem: Identifiable, Sendable {
     public required init?(coder: NSCoder) { fatalError() }
     public weak var delegate: (any DataScannerViewControllerDelegate)?
     public var isScanning: Bool { fatalError() }
+    public var overlayContainerView: UIView { fatalError() }
     public func startScanning() throws { fatalError() }
     public func stopScanning() { fatalError() }
     public func capturePhoto() async throws -> UIImage { fatalError() }

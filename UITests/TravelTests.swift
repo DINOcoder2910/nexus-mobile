@@ -1,4 +1,4 @@
-// covers: Sources/Travel/TravelView.swift, Sources/Travel/TravelMoneyPart.swift, Sources/Travel/TravelRates.swift, Sources/Travel/TravelTalkPart.swift, Sources/Travel/TravelTranslator.swift, Sources/Travel/TravelVoice.swift, Sources/Travel/TravelCamera.swift, Sources/Travel/TravelPhrasesPart.swift, Sources/Common/TestHooks+Travel.swift, NC/TravelMoney.swift, NC/TravelWords.swift
+// covers: Sources/Travel/TravelView.swift, Sources/Travel/TravelMoneyPart.swift, Sources/Travel/TravelRates.swift, Sources/Travel/TravelTalkPart.swift, Sources/Travel/TravelTranslator.swift, Sources/Travel/TravelVoice.swift, Sources/Travel/TravelCamera.swift, Sources/Travel/TravelPhoto.swift, Sources/Travel/TravelLabel.swift, Sources/Travel/TravelReader.swift, Sources/Travel/TravelPhrasesPart.swift, Sources/Common/TestHooks+Travel.swift, NC/TravelMoney.swift, NC/TravelWords.swift, NC/TravelOverlay.swift
 import XCTest
 
 /// Travel (Sources/Travel): money both ways, a talk of two turns with Show, the phrases, the camera's photo way, and an amount typed in
@@ -124,6 +124,58 @@ class TravelTests: XCTestCase {
         tap("travel-more", "no menu")
         tap("travel-clear", "no Clear")
         XCTAssertTrue(says("Press a language and speak"), "Clear left what was said")
+    }
+
+    private func block(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'travel-photo-block' AND label CONTAINS %@", words)).firstMatch
+    }
+
+    /// Every line Vision read on the sample menu, for a failure's note.
+    private func readByVision() -> String {
+        if el("travel-photo-none").exists { return "Vision read no Japanese: " + el("travel-photo-none").label }
+        if el("travel-photo-problem").exists { return "it says: " + el("travel-photo-problem").label }
+        let all = app.descendants(matching: .any).matching(identifier: "travel-photo-block").allElementsBoundByIndex
+        return all.isEmpty ? "no translation stands on the picture" : "Vision read: " + all.map { "\($0.value as? String ?? "?") -> \($0.label)" }.joined(separator: " | ")
+    }
+
+    private func openMenu(_ name: String) {
+        tap("travel-tab-translate", "no Translate tab")
+        tap("travel-camera", "no camera button")
+        XCTAssertTrue(el("travel-camera-sample").waitForExistence(timeout: 10), "the camera didn't come")
+        shot(name)
+        tap("travel-camera-sample", "no sample menu")
+        // (the real Vision reads it: its first time on a simulator is slow)
+        if !block("Miso ramen").waitForExistence(timeout: 60) { XCTFail("the menu's English isn't over it; " + readByVision()) }
+    }
+
+    /// The English over a Japanese menu, the original behind the switch, and a tapped block.
+    func testPhotoOverlay() {
+        open(["-NexusTestDark"])
+        openMenu("camera")
+        shot("photo-overlay")
+        for w in ["Today's specials", "Fried chicken", "allergy"] { XCTAssertTrue(block(w).exists, "\(w) isn't on the menu; " + readByVision()) }
+        XCTAssertFalse(block("Please tell our staff").exists, "the note's two lines weren't taken as one; " + readByVision())
+
+        tap("travel-photo-original", "no switch to the original")
+        XCTAssertTrue(block("Miso ramen").waitForNonExistence(timeout: 5), "the English still stands on the original")
+        shot("photo-original")
+
+        tap("travel-photo-translation", "no switch back")
+        XCTAssertTrue(block("Miso ramen").waitForExistence(timeout: 5), "the English didn't come back")
+        block("Miso ramen").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(el("travel-block-text").waitForExistence(timeout: 8), "a tapped block doesn't open")
+        XCTAssertTrue(el("travel-block-original").label.contains("ラーメン"), "the card has no original: \(el("travel-block-original").label)")
+        shot("photo-block")
+        tap("travel-block-close", "the card can't be closed")
+        XCTAssertTrue(el("travel-block-text").waitForNonExistence(timeout: 5), "the card stayed")
+        tap("travel-photo-close", "the photo can't be closed")
+        XCTAssertTrue(el("travel-camera-photo-only").waitForExistence(timeout: 8), "closing the photo didn't go back to the camera")
+    }
+
+    func testPhotoOverlayLight() {
+        open()
+        openMenu("camera-light")
+        shot("photo-overlay-light")
     }
 
     func testPhrases() {
