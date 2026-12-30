@@ -2,7 +2,7 @@ import NexusCore
 import SwiftUI
 import UIKit
 
-/// Studio designs and decks shared with him, or by him (nexus docs/studio.md "2D. Together" and "On the iPad and iPhone" › "Designs"):
+/// Studio designs, decks and films shared with him, or by him (nexus docs/studio.md "2D. Together" and "On the iPad and iPhone" › "Designs"):
 /// the rooms of the Messages relay he is in, each opened with a key of its own (NexusCore StudioRooms). A key comes wrapped for this
 /// device from another one of someone in the room, or with the design's link; it stays in the Keychain, beside the Messages account.
 /// This device gives the key on to devices that lack it, as the laptop does (backend msg/room.rs `give_missing`).
@@ -16,6 +16,8 @@ final class StudioRoomsService {
     private(set) var rooms: [StudioRooms.Room] = []
     /// room -> its key, 32 bytes
     private var keys: [String: Data] = [:]
+    /// what a link opened, before the list has it
+    private var linked: [String: StudioRooms.Kind] = [:]
     /// "<room> <device>": devices this one gave a key to since it started, so one is not given again and again
     private var given: Set<String> = []
 
@@ -38,10 +40,17 @@ final class StudioRoomsService {
     /// Signed out of Messages: the keys go with the account.
     func forget() {
         keys = [:]
+        linked = [:]
         rooms = []
         given = []
         found = .looking
         Keychain.set("", for: "rooms", service: MessagesService.keychain)
+    }
+
+    /// What a room is of, as far as this device knows yet.
+    func kind(_ room: String) -> StudioRooms.Kind? {
+        if let r = rooms.first(where: { $0.id == room }), r.title != nil { return r.kind }
+        return linked[room]
     }
 
     private func called(_ id: String) -> String? { MessagesService.shared.people.first { $0.id == id }?.name }
@@ -67,7 +76,7 @@ final class StudioRoomsService {
         guard let f = error as? MessagesService.Failure else { return .offline }
         switch f.status {
         case 0, 502, 503, 504: return .offline
-        case 404: return .failed("The Messages server is older than this Nexus and can't share designs yet. It needs updating on the computer that runs it.")
+        case 404: return .failed("The Messages server is older than this Nexus and can't share designs or films yet. It needs updating on the computer that runs it.")
         default: return .failed(f.words)
         }
     }
@@ -99,7 +108,7 @@ final class StudioRoomsService {
         case .here, .looking: throw MessagesService.Failure(words: Self.noKey, status: 400)
         }
     }
-    static var noKey: String { "This \(Device.name) has no key to it yet. It comes when another device of someone in the design is next on." }
+    static var noKey: String { "This \(Device.name) has no key to it yet. It comes when another device of someone in it is next on." }
 
     /// In by a design's link, as this device's account in Messages. A link that ended still opens a design he is in anyway.
     func enter(_ link: StudioRooms.Link) async throws -> Data {
@@ -110,6 +119,7 @@ final class StudioRoomsService {
                 throw MessagesService.Failure(words: "This link is damaged. Ask for it again.", status: 400)
             }
             keep(link.room, k)
+            linked[link.room] = StudioRooms.kind(room: link.room, head: v["room"]?["head"]?.string ?? "", key: k)
             return k
         } catch {
             if Task.isCancelled { throw error }
@@ -174,6 +184,11 @@ enum StudioDesignBox {
         }
     }
 
+    /// On a button for a link found in some words: the link itself doesn't say what it opens.
+    static func words(_ link: StudioRooms.Link) -> String {
+        StudioRoomsService.shared.kind(link.room).map { "Open the \($0.word)" } ?? "Open the shared design or film"
+    }
+
     /// A design is open, or about to be.
     static var busy: Bool { current != nil }
 
@@ -229,7 +244,7 @@ struct StudioDesignsPage: View {
     }
 }
 
-/// Shared designs and decks: a part of a page (Studio's), with its own heading.
+/// Shared designs, decks and films: a part of a page (Studio's), with its own heading.
 struct StudioDesigns: View {
     @State private var box = StudioRoomsService.shared
     @State private var msg = MessagesService.shared
@@ -241,7 +256,7 @@ struct StudioDesigns: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Shared designs").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                Text("Shared designs and films").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Button { linking.toggle(); wrong = nil } label: { Label("Open a link", systemImage: "link") }
                     .buttonStyle(KitButtonStyle(kind: .tone, small: true))
@@ -271,7 +286,7 @@ struct StudioDesigns: View {
     private var linkBox: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                TextField("Paste a design's link", text: $link)
+                TextField("Paste a link", text: $link)
                     .textFieldStyle(.kit).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).submitLabel(.go)
                     .onSubmit { go() }
                     .accessibilityIdentifier("designs-link-box")
@@ -285,7 +300,7 @@ struct StudioDesigns: View {
 
     private func go() {
         guard let l = StudioRooms.pasted(link) else {
-            wrong = "That isn't a link to a design. Copy the whole of it, with everything after the #."
+            wrong = "That isn't a link to a design or a film. Copy the whole of it, with everything after the #."
             return
         }
         wrong = nil
@@ -296,7 +311,7 @@ struct StudioDesigns: View {
 
     private var signedOut: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Designs are shared through Messages, so set it up on this \(Device.name) to see yours here. A design's link opens without it.")
+            Text("Designs and films are shared through Messages, so set it up on this \(Device.name) to see yours here. A link opens without it.")
                 .font(.nx(.callout)).foregroundStyle(Kit.muted)
             Button("Set up Messages") { joining = true }.buttonStyle(.kitPrimary).accessibilityIdentifier("designs-setup")
         }
@@ -308,11 +323,11 @@ struct StudioDesigns: View {
     private var shared: some View {
         switch box.found {
         case .looking:
-            if box.rooms.isEmpty { LoadingNote(what: "Looking for shared designs", rows: 2) }
+            if box.rooms.isEmpty { LoadingNote(what: "Looking for shared designs and films", rows: 2) }
         case .here:
             EmptyView()
         case .offline:
-            trouble(box.rooms.isEmpty ? "Shared designs can't be reached right now. You may be offline, or the computer that keeps them is."
+            trouble(box.rooms.isEmpty ? "Shared designs and films can't be reached right now. You may be offline, or the computer that keeps them is."
                                       : "Can't be reached right now, so these may be out of date.")
         case .failed(let words):
             trouble(words)
@@ -321,7 +336,7 @@ struct StudioDesigns: View {
             if box.found == .here {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Nothing is shared yet").font(.nx(.callout, .medium)).foregroundStyle(Kit.ink)
-                    Text("Share a design or a deck from Studio on your laptop, and it is here for you too. What friends share with you comes here by itself.")
+                    Text("Share a design, a deck or a film from Studio on your laptop, and it is here for you too. What friends share with you comes here by itself.")
                         .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -348,24 +363,28 @@ struct StudioDesigns: View {
     }
 }
 
-/// One shared design: what it is, whose, what he may do, who is in it now.
+/// One shared design or film: what it is, whose, what he may do, who is in it now.
 private struct StudioDesignRow: View {
     let room: StudioRooms.Room
 
-    private var title: String { room.title ?? (room.mine ? "A design of yours" : "A design from \(room.byName)") }
+    private var title: String { room.title ?? (room.mine ? "A \(room.kind.word) of yours" : "A \(room.kind.word) from \(room.byName)") }
     private var facts: String {
         if !room.hasKey { return StudioRoomsService.noKey }
-        let kind: String = room.deck ? "Deck" : "Design"
+        let kind: String = room.kind == .film ? "Film" : room.kind == .deck ? "Deck" : "Design"
         let whose: String = room.mine ? "yours" : "from \(room.byName)"
-        let may: String = room.role == "edit" ? "you can edit" : room.role == "suggest" ? "you can suggest" : "you can view"
         let when: String = Date(timeIntervalSince1970: room.used / 1000).formatted(.relative(presentation: .named))
-        return room.used > 0 ? "\(kind) \(whose) · \(may) · changed \(when)" : "\(kind) \(whose) · \(may)"
+        return room.used > 0 ? "\(kind) \(whose) · \(room.may) · \(room.kind == .film ? "last used" : "changed") \(when)" : "\(kind) \(whose) · \(room.may)"
+    }
+
+    private var icon: String {
+        guard room.hasKey else { return "key.slash" }
+        return room.kind == .film ? "film" : room.kind == .deck ? "rectangle.on.rectangle" : "photo.artframe"
     }
 
     var body: some View {
         Button { StudioDesignBox.open(.room(room.id)) } label: {
             HStack(spacing: 12) {
-                Image(systemName: room.hasKey ? (room.deck ? "rectangle.on.rectangle" : "photo.artframe") : "key.slash")
+                Image(systemName: icon)
                     .font(.nx(.title3)).foregroundStyle(room.hasKey ? Theme.accent : Kit.faint)
                     .frame(width: 40, height: 40)
                     .background(room.hasKey ? Kit.accentWash : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
