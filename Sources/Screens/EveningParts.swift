@@ -31,7 +31,7 @@ struct EveningSky<Ground: View>: View {
             ground()
                 .padding(.horizontal, space.colPad).padding(.vertical, phone ? 10 : 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(alignment: .top) { SkyGround(colours: colours) }
+                .background { groundLight(colours) }
                 .overlay(alignment: .top) { Rectangle().fill(colours.words.opacity(0.22)).frame(height: 1).allowsHitTesting(false) }
         }
         .coordinateSpace(.named(SkyAir.card))
@@ -41,6 +41,17 @@ struct EveningSky<Ground: View>: View {
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("shutdown-sky")
+    }
+
+    /// SkyGround's 190 points of light, no larger than the card: on the iPhone the ground is lower than that, and what went on past it,
+    /// unseen (the card clips it), lay over "Still open", whose heading couldn't be found by touch in VoiceOver or a test (as HomeSky's glow).
+    private func groundLight(_ colours: SkyColours) -> some View {
+        GeometryReader { g in
+            LinearGradient(colors: [colours.ground.opacity(colours.groundShare), colours.floor], startPoint: .top,
+                           endPoint: UnitPoint(x: 0.5, y: 190 / max(1, g.size.height)))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func up(_ colours: SkyColours) -> some View {
