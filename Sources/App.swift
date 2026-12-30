@@ -229,6 +229,8 @@ enum Screen: Hashable, Codable {
     case browser
     /// Messages: end-to-end encrypted chats with friends on Nexus (Sources/Messages).
     case messages
+    /// Study with friends: the study groups of Messages, a page of its own so the chat stands beside the room (Sources/Messages/StudyFriends.swift)
+    case studyFriends
     /// Clients: everyone he builds an app for, what they say and asked for, and their versions (Sources/Clients; clients/)
     case clients
     /// a client's page on top of where he is, on the iPhone (from its project's page, and from the list of clients)
@@ -253,6 +255,8 @@ enum Screen: Hashable, Codable {
     case courses
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
+    /// A page Exams opened: a subject's cram, mastery or mistakes, or All papers with no subject (ExamGoPage), a page of the path as those above
+    case examPage(String, String)
     /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
     case habits
     /// Sticky notes: the laptop's desktop sticky notes, one sticky/<id>.md each (Sources/Sticky; backend stickies.rs, Dec 21 2026)
@@ -274,6 +278,8 @@ enum Screen: Hashable, Codable {
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// Money › What I pay for: every subscription and free trial (Sources/Money/PayingView.swift; backend paying.rs)
+    case paying
     /// My writing voice: how he writes, a part per tone, and writing in it (Sources/Writing/MyVoiceView.swift; backend writingvoice.rs)
     case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
@@ -296,6 +302,8 @@ enum Screen: Hashable, Codable {
     /// The linked Brain (Sources/Ideas/BrainLinked.swift, BrainMap.swift): a hub's page by its key, a person's or topic's page by its
     /// name, and the map of everything linked, opened on a thing by its key ("" the whole of it)
     case brainHub(String), brainTopic(String), brainMap(String)
+    /// the Brain's people, topics and hubs as a list (BrainRows.swift), where it has no room beside what was kept
+    case brainList
     /// IAs: every Internal Assessment side by side, its feedback, words and dates (Sources/Screens/IAsView.swift)
     case ias
     /// The LaTeX editor on a project folder, a .tex or a .bib (Sources/Writing/LatexView.swift)
@@ -659,6 +667,8 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        // the notice before a trial or a yearly plan charges
+        case "paying": screen = .paying
         case "books": screen = .books
         case "voice": screen = .voice
         // Your tools, or one of them (the toast when Claude has made one)
@@ -1312,7 +1322,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .brainHub, .brainTopic, .brainMap, .book: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .examPage, .brainHub, .brainTopic, .brainMap, .brainList, .book: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1349,6 +1359,7 @@ struct RootView: View {
         case .youtube: return "YouTube (a video, its transcript and description)"
         case .browser: return "Browser (course spaces, bookmarks, Read later: nexus-bookmarks.yaml, Read later/)"
         case .messages: return "Messages (encrypted chats with friends)"
+        case .studyFriends: return "Study with friends (the study groups in Messages)"
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
         case .oralPage(let id): return store.workstream(id).map { "\($0.name)'s Oral practice (\($0.folder)/study/spanish/oral)" } ?? id
@@ -1360,6 +1371,7 @@ struct RootView: View {
         case .bankPaper(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper)"
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
+        case .examPage(let id, let page): return (store.workstream(id).map { "\($0.name)'s \(page)" } ?? "All papers (every question bank's papers)")
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
@@ -1374,6 +1386,7 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .paying: return "Money › What I pay for (subscriptions and free trials, their next charges and what a year costs: income/subscriptions.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
         case .client(let id): return "Clients, the page of \(id) (clients/\(id)/)"
         case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
@@ -1391,6 +1404,7 @@ struct RootView: View {
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
         case .brainHub(let key): return "a hub's page in the Brain (\(key)) and what is linked to it"
         case .brainTopic(let name): return "\(name)'s page in the Brain (brain/topics/\(name).md)"
+        case .brainList: return "the Brain's people, topics and hubs as a list"
         case .brainMap(let key): return "the Brain's map of everything linked" + (key.isEmpty ? "" : ", at \(key)")
         }
     }
@@ -1568,6 +1582,7 @@ struct RootView: View {
             case .youtube: YouTubeView()
             case .browser: BrowserView()
             case .messages: MessagesView()
+            case .studyFriends: StudyFriendsView()
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)
@@ -1580,6 +1595,7 @@ struct RootView: View {
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
+            case .examPage(let id, let page): ExamGoPage(to: page == "papers" ? .papers : .tool(id, page))
             case .habits: HabitsView(go: go)
             case .stickyNotes: StickyNotesView()
             case .printer: PrinterScreen(go: go)
@@ -1590,6 +1606,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .paying: MoneyView(part: .inOut, side: .paying)
             case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()
@@ -1610,6 +1627,7 @@ struct RootView: View {
             case .brainHub(let key): BrainHubPage(key: key, go: go)
             case .brainTopic(let name): BrainTopicScreen(name: name)
             case .brainMap(let key): BrainMapPage(focus: key)
+            case .brainList: BrainListPage()
             }
         }
     }
@@ -1708,8 +1726,8 @@ struct RootView: View {
     /// the pages where the floating + would lie on something of their own (why: in `phoneAdd`)
     private func ownAdd(_ page: Screen?) -> Bool {
         switch page {
-        case .claude?, .browser?, .settings?, .messages?, .wallet?: return true
-        default: return false
+        case .claude?, .browser?, .settings?, .wallet?: return true
+        default: return page?.hasChat == true
         }
     }
 
@@ -1755,7 +1773,7 @@ struct RootView: View {
         let timing = showsTimer(which, path) && !PhoneSideways.on(tall)
         // (nor over the box you write in: Claude's and Messages' are down there)
         // (nor over the Browser's bar: a page there has the whole screen)
-        if (recording || timing) && path.last != .browser && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+        if (recording || timing) && path.last != .browser && path.last != .claude && path.last?.hasChat != true && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
             VStack(alignment: .leading, spacing: 8) {
                 if recording { RecordingPill() }
                 if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -1780,7 +1798,7 @@ struct RootView: View {
         if PhoneSideways.on(tall) {
             let path = phonePath(tab)
             HStack {
-                if showsTimer(tab, path) && path.last != .browser && path.last != .claude && path.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+                if showsTimer(tab, path) && path.last != .browser && path.last != .claude && path.last?.hasChat != true && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                     RunningTimerPill(short: true)
                 }
                 Spacer(minLength: 0)
@@ -1853,7 +1871,7 @@ private struct PhoneFoot: ViewModifier {
 
     private var bare: Bool {
         switch top {
-        case .claude, .calendar, .messages, .browser, .youtube: return true
+        case .claude, .calendar, .messages, .studyFriends, .browser, .youtube: return true
         // (a tool's own page leaves that room itself)
         case .mytools(let id): return !id.isEmpty
         case nil: return tab == .calendar || tab == .go
@@ -1868,6 +1886,11 @@ private struct PhoneFoot: ViewModifier {
             Color.clear.frame(height: bare || low || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
+}
+
+extension Screen {
+    /// a chat's box and send button are at its foot (or on the page it opens): nothing floats over them
+    var hasChat: Bool { self == .messages || self == .studyFriends }
 }
 
 /// The links of a page opened on top (a Study page, the question bank) on the iPad: RootView opens them (openOnTop). A closure

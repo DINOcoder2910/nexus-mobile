@@ -105,8 +105,9 @@ public struct ClientGoing: Equatable, Sendable {
         screens = Self.bars(Self.named(hub["screens"], ActivityWords.screen) { ClientActivity.number($0["mins"]) })
         actions = Self.bars(Self.named(hub["actions"], ActivityWords.action))
         setup = Self.bars(Self.named(hub["setup"], Self.step))
-        versions = Self.bars(Self.named(hub["versions"]) { $0 })
-        errorsByVersion = Self.bars(Self.named(hub["errorsByVersion"]) { $0 })
+        let called = { (v: String) -> String in client?.versionName(v) ?? ClientVersions.short(v) }
+        versions = Self.bars(Self.named(hub["versions"], called))
+        errorsByVersion = Self.bars(Self.named(hub["errorsByVersion"], called))
         ai = Self.bars(Self.named(hub["ai"], ActivityWords.spaced))
         slow = Self.bars(Self.named(hub["slow"], ActivityWords.screen))
         let pulse = ClientActivity.number(totals["pulse"])
@@ -248,7 +249,7 @@ public struct ClientGoing: Equatable, Sendable {
     /// Counts by name in words; two that read the same are one.
     static func named(_ v: JSONValue?, _ words: (String) -> String, _ count: (JSONValue) -> Double = { ClientActivity.number($0) }) -> [(String, Double)] {
         var order: [String] = [], by: [String: Double] = [:]
-        for (k, n) in v?.object ?? [] {
+        for (k, n) in v?.object ?? [] where !ActivityWords.itself.contains(k) {
             let name = words(k)
             if by[name] == nil { order.append(name) }
             by[name, default: 0] += count(n)
@@ -314,8 +315,8 @@ public struct ClientGoingPerson: Equatable, Sendable {
     public var errors: [Failure]
     public var computer: [ClientGoing.Fact]
 
-    /// `when`: a moment in the page's words.
-    public init(hub: JSONValue, when: (Date) -> String) {
+    /// `about`: what each version is called. `when`: a moment in the page's words.
+    public init(hub: JSONValue, about: ClientVersions = ClientVersions(), when: (Date) -> String) {
         let p: JSONValue = hub["profile"] ?? .null
         func said(_ v: JSONValue?, _ k: String) -> String? { v.flatMap { Clients.some($0, k) } }
         func moment(_ k: String) -> String? {
@@ -351,7 +352,7 @@ public struct ClientGoingPerson: Equatable, Sendable {
         errors = (hub["errors"]?.array ?? []).suffix(12).reversed().enumerated().map { i, e in
             let at = String(Clients.str(e, "at").replacingOccurrences(of: "T", with: " ").prefix(16))
             let place = Clients.str(e, "where"), message = Clients.str(e, "message")
-            return Failure(id: i, at: at, version: Clients.str(e, "version"), words: place.isEmpty ? message : "\(place): \(message)")
+            return Failure(id: i, at: at, version: about.name(Clients.str(e, "version")), words: place.isEmpty ? message : "\(place): \(message)")
         }
 
         let device = p["device"]
@@ -365,13 +366,13 @@ public struct ClientGoingPerson: Equatable, Sendable {
         case "windows"?: system = "Windows"
         case let other: system = other ?? ""
         }
-        var version = said(p, "version")
+        var version = said(p, "version").map(about.name)
         if !system.isEmpty { version = version.map { "\($0) on \(system)" } ?? system }
         if let more = said(p, "osVersion") { version = version.map { "\($0) (\(more))" } }
         let start = ClientActivity.number(p["startMs"])
         let modules = (p["modules"]?.object ?? []).filter { $0.1.bool == true }.map(\.0).joined(separator: ", ")
         let update = hub["update"]
-        let sent = said(update, "version").map { $0 + (ClientActivity.number(update?["installed"]) > 0 || update?["installed"]?.bool == true ? ", installed" : ", not yet") }
+        let sent = said(update, "version").map { about.name($0) + (ClientActivity.number(update?["installed"]) > 0 || update?["installed"]?.bool == true ? ", installed" : ", not yet") }
         computer = facts([
             ("Installed", said(p, "installed")), ("Last seen", moment("last")), ("Version", version), ("Screen", said(device, "screen")),
             ("Memory", size("memGb")), ("Free disk", size("diskFreeGb")), ("Time zone", said(p, "tz")), ("AI", said(p, "ai")),

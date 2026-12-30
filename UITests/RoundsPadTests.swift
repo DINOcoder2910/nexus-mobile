@@ -110,6 +110,12 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(row.exists, "no Recordings row")
         row.tap()
         let field = app.searchFields["Find what was said"].firstMatch
+        // (where the bar is full iOS keeps the field behind its glass at the bar's end; the sidebar has one of its own, further left)
+        if !field.waitForExistence(timeout: 5) {
+            let glass = app.navigationBars.buttons.matching(NSPredicate(format: "label == 'Search'")).allElementsBoundByIndex.max { $0.frame.minX < $1.frame.minX }
+            XCTAssertNotNil(glass, "no way to find in Recordings")
+            glass?.tap()
+        }
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Recordings has no find field")
         field.tap()
         field.typeText("activities list friday")

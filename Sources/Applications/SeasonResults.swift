@@ -1,7 +1,7 @@
 import NexusCore
 import SwiftUI
 
-/// A school's result, recorded from its page or from the Tracker's Results: the same writes, through the laptop's backend.
+/// A school's result, recorded from its page or from Applications' Results: the same writes, through the laptop's backend.
 @MainActor
 enum AppsOutcome {
     /// A result's colour everywhere: in is green, still open amber.
@@ -101,7 +101,7 @@ struct ResultSaid: View {
     }
 }
 
-/// The Tracker's Results (the laptop's, under the season): each school sent or answered as a card with its result to record, the
+/// The results and offers (the laptop's, opened from Answered): each school sent or answered as a card with its result to record, the
 /// admitted first, then the ones still waiting with the day their answer comes, then the closed ones.
 struct ResultsRow: View {
     @Environment(NexusStore.self) private var store
@@ -111,7 +111,13 @@ struct ResultsRow: View {
     @State private var canDecide = false
     @State private var canCommit = false
     /// The offers side by side (CompareOffers.swift), asked for when there are two or more.
-    @State private var comparing = false
+    @State private var comparing: Bool
+
+    init(model: AppsModel, comparing: Bool = false, go: @escaping (Screen) -> Void) {
+        self.model = model
+        self.go = go
+        _comparing = State(initialValue: comparing)
+    }
 
     private func result(_ s: School) -> String { AppsResults.decision(s.raw)?.result ?? "" }
 

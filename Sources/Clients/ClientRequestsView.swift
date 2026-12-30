@@ -170,7 +170,7 @@ struct ClientRequestsView: View {
         var parts: [String] = []
         if let p = w.place { parts.append(p) }
         if let d = w.date { parts.append(ClientWords.when(d)) }
-        if let v = w.version { parts.append("version \(v)") }
+        if let v = w.version { parts.append("version \(lib.list?[client]?.versionName(v) ?? ClientVersions.short(v))") }
         return VStack(alignment: .leading, spacing: 8) {
             FlowRow(spacing: 8) {
                 Text(w.name).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)

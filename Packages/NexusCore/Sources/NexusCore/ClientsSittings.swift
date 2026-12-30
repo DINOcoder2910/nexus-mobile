@@ -125,7 +125,7 @@ extension ClientActivity {
             let i = stays.count - 1
             stays[i].to = max(stays[i].to, v.span.to)
             stays[i].minutes += v.span.to - v.span.from
-            for d in v.did where d.n > 0 {
+            for d in v.did where d.n > 0 && !ActivityWords.itself.contains(d.key) {
                 if let had = stays[i].did.firstIndex(where: { $0.key == d.key }) { stays[i].did[had].n += d.n } else { stays[i].did.append(d) }
             }
         }

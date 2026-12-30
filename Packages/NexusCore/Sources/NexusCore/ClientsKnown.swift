@@ -46,7 +46,7 @@ extension ClientActivity {
             func seen(_ c: ClientComputer) -> String { Moment(c.seen, zone).map { "\($0.day) \(10_000 + ($0.minute ?? 0))" } ?? "" }
             guard let c = computers.filter({ !$0.version.isEmpty }).steady({ seen($0) > seen($1) }).first else { return nil }
             let made = Self.made(c.version)
-            let on = made.map { ($0 == today ? "today" : ActivityWords.date($0)) + "'s" } ?? c.version
+            let on = made.map { ($0 == today ? "today" : ActivityWords.date($0)) + "'s" } ?? "version \(ClientVersions.short(c.version))"
             let newer: [ClientUpdate] = updates.filter { u in
                 guard !u.withdrawn, u.state != .waiting, (u.os == .macos) == (c.os == .macos) else { return false }
                 return Clients.compareVersions(u.version, c.version) > 0 && Clients.compareVersions(u.version, needs) >= 0

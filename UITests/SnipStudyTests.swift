@@ -43,21 +43,21 @@ class SnipStudyTests: XCTestCase {
         openRow("sidebar-recordings")
         let lesson = app.buttons["rec-row-Redox: writing half-equations"].firstMatch
         _ = lesson.waitForExistence(timeout: 15)
-        reveal(lesson)
+        app.revealRec(lesson, in: .list)
         XCTAssertTrue(lesson.exists, "the class isn't listed")
         lesson.tap()
-        XCTAssertTrue(app.buttons["rec-accept"].firstMatch.waitForExistence(timeout: 15) || app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons["rec-accept"].firstMatch.waitForExistence(timeout: 15) || app.staticTexts["rec-summary"].firstMatch.waitForExistence(timeout: 5),
                       "the class didn't open")
         // the class page has tabs: its pictures are under Moments, its words under Transcript
         openTab("rec-tab-moments")
         let small = app.buttons["rec-snip"].firstMatch
-        reveal(small, 14)
+        app.revealRec(small, 14)
         XCTAssertTrue(small.exists, "the snip isn't among the pictures")
         XCTAssertEqual(small.label, "Your snip at 0:12")
         shot("recording-pictures")
         openTab("rec-tab-said")
         let there = app.buttons["rec-snip-at"].firstMatch
-        reveal(there, 14)
+        app.revealRec(there, 14)
         XCTAssertTrue(there.exists, "the snip isn't in the transcript")
         let after = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Atoms first, then oxygens'")).firstMatch
         if after.exists { XCTAssertLessThan(there.frame.minY, after.frame.minY, "the snip stands after words said later") }
@@ -170,34 +170,7 @@ class SnipStudyTests: XCTestCase {
         row.tap()
     }
 
-    private func openTab(_ id: String) {
-        let tab = app.buttons[id].firstMatch
-        // the tabs are near the top: swipe down to them first (reveal goes up first, and comes back only as far as it went)
-        var tries = 0
-        while !(tab.exists && tab.isHittable) && tries < 14 { pullDown(); tries += 1 }
-        reveal(tab, 14)
-        XCTAssertTrue(tab.exists && tab.isHittable, "no \(id)")
-        // a tap while the class is still laying out can be lost
-        for _ in 0..<3 where !tab.isSelected { tab.tap(); sleep(1) }
-        XCTAssertTrue(tab.isSelected, "\(id) didn't open")
-    }
-
-    /// Scrolls the page until `e` shows (bounded, both ways).
-    private func reveal(_ e: XCUIElement, _ n: Int = 8) {
-        var tries = 0
-        while !(e.exists && e.isHittable) && tries < n { app.swipeUp(velocity: .slow); tries += 1 }
-        tries = 0
-        while !(e.exists && e.isHittable) && tries < n { pullDown(); tries += 1 }
-    }
-
-    /// Back up the page. On the iPad the class's line is pinned over its top third, and a drag that starts there moves the
-    /// playhead, not the page (as RecordingsTests.pullDown).
-    private func pullDown() {
-        guard !phone else { app.swipeDown(velocity: .slow); return }
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.45))
-        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.85))
-        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0)
-    }
+    private func openTab(_ id: String) { app.openRecTab(id) }
 
     /// A row of the search sheet's list: swiped inside the list only (a swipe down on the sheet would close it).
     private func waitAndReveal(_ e: XCUIElement) -> Bool {

@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskRow.swift, Sources/Screens/{TasksView,TaskDays,TodayView,DropBand,ShutdownSheet,WeeklyReviewSheet,WeekSkies}.swift, Sources/Study/ExamRoadView.swift, Sources/Habits/{HabitsStage,HabitsView}.swift, Sources/Time/{TimeDial,TimeStarter,TimeViews}.swift, Sources/Applications/SeasonView.swift, Sources/Ideas/BrainBandView.swift, Sources/Recordings/RecordingsView.swift, Sources/Kit/{NexusList,KitControls}.swift
+// covers: Sources/Common/TaskRow.swift, Sources/Screens/{TasksView,TaskDays,TodayView,DropBand,ShutdownSheet,WeeklyReviewSheet,WeekSkies}.swift, Sources/Study/ExamRoadView.swift, Sources/Habits/{HabitsStage,HabitsView}.swift, Sources/Time/{TimeDial,TimeStarter,TimeViews}.swift, Sources/Applications/SeasonView.swift, Sources/Ideas/BrainRows.swift, Sources/Recordings/RecordingsView.swift, Sources/Kit/{NexusList,KitControls}.swift
 import XCTest
 
 /// The compact pass of Dec 27 2026: each place it made lower, opened in the dark with one picture ("compact-ipad-tasks",
@@ -73,12 +73,9 @@ class CompactTests: XCTestCase {
     }
 
     func testExamsAndTime() {
-        open("exams", ["-NexusTestExams"], until: "road-calendar")
+        open("exams", ["-NexusTestExams"], until: "exam-row")
         shot("exams")
-        // (the panel's own frame counts the sky behind it, which is far bigger: its months stand for it)
-        low("road-calendar", phone ? 365 : 340)
-        finger("road-paper")
-        finger("road-next")
+        finger("exam-row")
         XCTAssertTrue(app.goStraight(to: "time", until: el("time-hero")), "Time didn't open")
         // sample data may have a timer going: the dial to set is there once it is stopped
         sleep(2)
@@ -121,10 +118,10 @@ class CompactTests: XCTestCase {
     func testSeasonBrainAndRecordings() {
         open("applications", ["-NexusTestSeason"], until: "apps-season")
         shot("season")
-        open("recordings", until: "rec-start-meeting")
+        open("recordings", until: "rec-record")
         shot("recordings")
-        finger("rec-start-meeting")
-        XCTAssertLessThan(el("rec-start-meeting").frame.height, 70, "Meeting is as tall as it was")
+        el("rec-record").tap()
+        XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 5), "Record doesn't offer a meeting")
     }
 
     func testBrain() {

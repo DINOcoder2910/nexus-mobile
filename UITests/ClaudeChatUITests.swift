@@ -1,4 +1,4 @@
-// covers: Sources/Claude/**, Sources/Calendar/CalendarClaude.swift, NC/{ClaudeChat,ClaudeDo,ClaudeParts,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
+// covers: Sources/Claude/**, Sources/Calendar/CalendarClaude.swift, NC/{ChatDays,ClaudeChat,ClaudeDo,ClaudeParts,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
 import XCTest
 
 /// Claude on the iPad (Nov 16 2026): Plan with Claude on Today, the conversation as the column beside a screen and as its own screen,
@@ -13,8 +13,8 @@ final class ClaudeChatUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
     }
 
-    func launch() {
-        app.launchArguments = ["-NexusClaudeDemo"]
+    func launch(_ more: [String] = []) {
+        app.launchArguments = ["-NexusClaudeDemo"] + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
@@ -104,9 +104,7 @@ final class ClaudeChatUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Claude row in the sidebar")
         row.tap()
         // the row opens the Claude place (Dec 21 2026) on Today: the conversation is its Chats tab
-        let chatsTab = app.buttons["claude-tab-chats"].firstMatch
-        XCTAssertTrue(chatsTab.waitForExistence(timeout: 10), "no Chats tab in the Claude place")
-        chatsTab.tap()
+        app.claudeTab("chats")
         let plan = app.buttons["claude-mode-plan"].firstMatch
         let api = app.buttons["claude-mode-api"].firstMatch
         XCTAssertTrue(plan.waitForExistence(timeout: 10), "no Plan side on the slider")
@@ -140,9 +138,7 @@ final class ClaudeChatUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Claude row in the sidebar")
         row.tap()
         // the row opens the Claude place (Dec 21 2026) on Today: the conversation is its Chats tab
-        let chatsTab = app.buttons["claude-tab-chats"].firstMatch
-        XCTAssertTrue(chatsTab.waitForExistence(timeout: 10), "no Chats tab in the Claude place")
-        chatsTab.tap()
+        app.claudeTab("chats")
         let commands = el("command-file-inbox")
         XCTAssertTrue(commands.waitForExistence(timeout: 10), "no commands on an empty conversation")
         sleep(2)
@@ -154,13 +150,9 @@ final class ClaudeChatUITests: XCTestCase {
         app.buttons["change-reject"].firstMatch.tap()
         sleep(1)
         shot("claude-ipad-screen-rejected")
-        el("claude-menu").tap()
-        sleep(1)
-        // the laptop's Claude panel chats (claude/chats, round 4): listed under Earlier conversations, read-only
-        app.buttons["Earlier conversations"].firstMatch.tap()
+        // the laptop's Claude panel chats (claude/chats, round 4) stand in the list beside it, read-only
         let laptopChat = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'laptop-chat-c'")).firstMatch
-        XCTAssertTrue(laptopChat.waitForExistence(timeout: 10), "Earlier conversations has no chat from the laptop")
-        if !laptopChat.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(laptopChat.waitForExistence(timeout: 10), "the list has no chat from the laptop")
         XCTAssertTrue(laptopChat.isHittable, "the laptop's chat row isn't on screen")
         sleep(1)
         shot("claude-ipad-earlier-laptop")
@@ -169,6 +161,33 @@ final class ClaudeChatUITests: XCTestCase {
         XCTAssertTrue(chatText.waitForExistence(timeout: 10), "the laptop chat didn't open")
         XCTAssertTrue(chatText.label.contains("Plan the physics homework"), "the laptop chat reads \(chatText.label)")
         shot("claude-ipad-laptop-chat")
+    }
+
+    /// Dec 28 2026: the chats by day beside the open one; a new chat, and a laptop chat read in its place and closed again.
+    func testTheListBesideTheChat() {
+        launch(["-NexusTestDark"])
+        let row = el("sidebar-claude")
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "no Claude row in the sidebar")
+        row.tap()
+        app.claudeTab("chats")
+        let list = el("claude-chats-list"), box = el("claude-input")
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "no list of chats")
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "the open chat isn't beside the list")
+        XCTAssertLessThanOrEqual(list.frame.maxX, box.frame.minX, "the list and the chat lie over each other")
+        ask("Is the redox worksheet still open?")
+        let now = app.buttons["claude-chat-now"].firstMatch
+        XCTAssertTrue(now.waitForExistence(timeout: 15), "the open chat isn't in the list")
+        XCTAssertTrue(now.label.contains("1 question"), "how many he asked: \(now.label)")
+        XCTAssertTrue(app.buttons["claude-send"].firstMatch.waitForExistence(timeout: 30), "Claude is still busy")
+        sleep(1)
+        shot("claude-ipad-chats-dark")
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'laptop-chat-c'")).firstMatch.tap()
+        XCTAssertTrue(el("laptop-chat-text").waitForExistence(timeout: 10), "the laptop's chat didn't open beside the list")
+        shot("claude-ipad-chats-laptop-dark")
+        now.tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "the open chat didn't come back")
+        app.buttons["claude-new-chat"].firstMatch.tap()
+        XCTAssertTrue(el("command-file-inbox").waitForExistence(timeout: 10), "New chat isn't an empty one")
     }
 
     /// the keyboard was put away by `ask`

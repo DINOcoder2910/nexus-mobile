@@ -1,4 +1,4 @@
-// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary,ClientPersonView,ClientPersonSide}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsPersonSide,ClientsReady,ClientsOverview,ClientsSample,PagePanesPlan}.swift
+// covers: Sources/Clients/{ClientsView,ClientOverviewView,ClientAppSide,ClientReadyCard,ClientFind,ClientsLibrary,ClientPersonView,ClientPersonSide,ClientVersionCard}.swift, Sources/Kit/PagePanes.swift, NC/{ClientsList,ClientsFind,ClientsPersonSide,ClientsReady,ClientsOverview,ClientsSample,ClientsVersions,PagePanesPlan}.swift
 import XCTest
 
 /// Clients as redrawn on the iPhone (Dec 28 2026): the list, and an app's page with its side's content under it. ClientsLayoutTests is its
@@ -105,6 +105,14 @@ final class ClientsLayoutPhoneTests: XCTestCase {
         XCTAssertTrue(app.buttons["client-person-ask"].firstMatch.exists, "what she asked for isn't there")
         XCTAssertTrue(app.el("client-person-used").exists, "how far she is in her course isn't there")
         tableShot("clients-phone-person-side-dark")
+        // her computer has one version and waits for the next: a tap shows both
+        XCTAssertTrue(app.el("client-computer").label.contains("Has version 1.2, 1.3 is offered"), app.el("client-computer").label)
+        app.buttons["client-computer"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Version 1.3"].firstMatch.waitForExistence(timeout: 8), "a tap doesn't show what is in the version")
+        XCTAssertTrue(app.staticTexts["Version 1.2"].firstMatch.exists, "the version she has isn't there")
+        tableShot("clients-phone-version-dark")
+        app.buttons["client-version-done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["client-version-done"].firstMatch.waitForNonExistence(timeout: 8), "the version stayed open")
         app.buttons["client-person-asked"].firstMatch.tap()
         XCTAssertTrue(app.buttons["client-computers-done"].firstMatch.waitForNonExistence(timeout: 8), "the sheet stayed over her requests")
         XCTAssertTrue(app.el("client-talk").waitForNonExistence(timeout: 8), "her requests didn't open")

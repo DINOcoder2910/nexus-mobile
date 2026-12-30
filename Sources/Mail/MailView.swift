@@ -597,12 +597,8 @@ struct MailPendingBar: View {
     private func undo(_ p: MailPending) async {
         withAnimation(Kit.snap) { mail.pending = nil }
         do {
-            let v = try await mail.call("mailUnsend", [("id", .string(p.id))] + p.boxArgs)
-            var back = MailBox.unsent(v)
-            back.box = p.box
-            reopen(back)
+            reopen(try await mail.takeBack(p))
             store.toast = .init(message: p.later ? "Not scheduled: back in the composer" : "Not sent: back in the composer")
-            await mail.refresh()
         } catch { store.toast = .init(message: (error as? MailError)?.words ?? error.localizedDescription) }
     }
 }
@@ -1417,7 +1413,7 @@ struct MailComposer: View {
         defer { busy = false }
         do {
             let thread = draft.threadId
-            var args = withHtml(argsList(draft.args))
+            var args = MailService.withHtml(draft)
             if let t = at { args.append(("at", .number(t))) } else { args.append(("undo", .bool(true))) }
             let v = try await mail.call("mailSend", args)
             if let q = v["queued"]?.string {
@@ -1430,12 +1426,7 @@ struct MailComposer: View {
                 dismiss()
                 return
             }
-            // answered: Duet's label comes off the conversation, as on the laptop
-            if draft.box.isEmpty, !thread.isEmpty, let flag = mail.status.flagId {
-                _ = try? await mail.call("mailModify", [("id", .string(thread)), ("remove", .array([.string(flag)]))])
-            }
-            await mail.refresh()
-            mail.changed()
+            await mail.answered(draft.box.isEmpty ? thread : "")
             sent?()
             store.toast = .init(message: "Sent")
             dismiss()
@@ -1448,7 +1439,7 @@ struct MailComposer: View {
         busy = true
         defer { busy = false }
         do {
-            let v = try await mail.call("mailSaveDraft", withHtml(argsList(draft.args)))
+            let v = try await mail.call("mailSaveDraft", MailService.withHtml(draft))
             if let d = v["draftId"]?.string { draft.draftId = d }
             mail.changed()
             store.toast = .init(message: "Saved in Drafts")
@@ -1457,16 +1448,6 @@ struct MailComposer: View {
         }
     }
 
-    private func argsList(_ v: JSONValue) -> [(String, JSONValue)] { v.object ?? [] }
     /// a project's own mailbox (Queries), for the asks that aren't the message itself
     private var boxArgs: [(String, JSONValue)] { draft.box.isEmpty ? [] : [("box", .string(draft.box))] }
-
-    /// The words as the mail's HTML part beside the plain text (the laptop's mailHtml): bold, lists and tables look as they did in the box.
-    private func withHtml(_ args: [(String, JSONValue)]) -> [(String, JSONValue)] {
-        let html: String = RichWords.shared.mailHtml(draft.body)
-        guard !html.isEmpty else { return args }
-        var out: [(String, JSONValue)] = args.filter { $0.0 != "html" }
-        out.append(("html", .string(html)))
-        return out
-    }
 }

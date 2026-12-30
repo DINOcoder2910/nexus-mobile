@@ -59,12 +59,12 @@ final class ClientsGoingTests: XCTestCase {
     func testBars() throws {
         let g = try going("""
         {"people":[{"install":"a","name":"Ada"}],"screens":{"settings/look":{"mins":4},"planner":{"mins":1200.4},"settings/sync":{"mins":5},"today":{"mins":0}},
-         "actions":{"cardGrade":2,"tick":2},"setup":{"cal":1,"guide":3,"ownThing":1}}
+         "actions":{"cardGrade":2,"boardTextSave":87,"tick":2},"setup":{"cal":1,"guide":3,"ownThing":1}}
         """)
         XCTAssertEqual(g.screens.map(\.name), ["Planner", "Settings"], "two that read the same are one, and nothing is left out")
         XCTAssertEqual(g.screens.map(\.value), ["1,200", "9"])
         XCTAssertEqual(g.screens[0].share, 1)
-        XCTAssertEqual(g.actions.map(\.name), ["Card grade", "Tasks ticked"])
+        XCTAssertEqual(g.actions.map(\.name), ["Cards reviewed", "Tasks ticked"])
         XCTAssertEqual(g.setup.map(\.name), ["Guide opened", "Calendar joined", "Own thing"])
         XCTAssertEqual(ClientGoing.grouped(1_234_567), "1,234,567")
         XCTAssertEqual(ClientGoing.bars((0..<12).map { ("n\($0)", Double($0)) }).count, 8)
@@ -104,11 +104,11 @@ final class ClientsGoingTests: XCTestCase {
         XCTAssertEqual(p.errors.map(\.words), ["second", "board: first"])
         XCTAssertEqual(p.errors.last?.at, "2026-12-07 19:58")
         func fact(_ n: String) -> String? { p.computer.first { $0.name == n }?.value }
-        XCTAssertEqual(fact("Version"), "1.3.0 on Mac (15.3)")
+        XCTAssertEqual(fact("Version"), "1.3 on Mac (15.3)")
         XCTAssertEqual(fact("Free disk"), "41.5 GB")
         XCTAssertEqual(fact("Start time"), "2.6 s")
         XCTAssertEqual(fact("Modules on"), "mail")
-        XCTAssertEqual(fact("Update sent"), "1.4.0, not yet")
+        XCTAssertEqual(fact("Update sent"), "1.4, not yet")
         XCTAssertNil(fact("Installed"), "what isn't known is left out")
         let nobody = ClientGoingPerson(hub: .object([])) { _ in "" }
         XCTAssertEqual(nobody.account.map(\.value), ["not signed in"])

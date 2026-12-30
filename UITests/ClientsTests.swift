@@ -2,7 +2,7 @@
 import XCTest
 import UIKit
 
-// covers: NC/ClientsActivityWords.swift, NC/ClientsSittings.swift, NC/ClientsLessons.swift, NC/ClientsKnown.swift, NC/ClientsPersonSide.swift
+// covers: NC/ClientsActivityWords.swift, NC/ClientsSittings.swift, NC/ClientsLessons.swift, NC/ClientsKnown.swift, NC/ClientsPersonSide.swift, NC/ClientsVersions.swift
 
 /// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
 /// drafts (opened, edited, reverted, put away and put back), a new reply, what two co-developers built (looked at, a change's code, who is starting), a request opened in place and its chat, the updates. Unpaired, nothing here can go to a client: the page
@@ -465,7 +465,8 @@ class ClientsTests: XCTestCase {
     private func openCourse() {
         let name = "10-hour intro to physics"
         let choice = piece("client-activity-choice")
-        for _ in 0..<14 where !(choice.exists && choice.isHittable) { drag(up: false) }
+        // (what lies under the see-through bar at the top counts as hittable, and the tap goes to the bar)
+        for _ in 0..<14 where !(choice.exists && choice.isHittable && choice.frame.minY >= barEnd(over: choice)) { drag(up: false) }
         let segment = app.segmentedControls.buttons[name].firstMatch
         if segment.exists { segment.tap() } else {
             choice.tap()
@@ -518,6 +519,12 @@ class ClientsTests: XCTestCase {
         scroll(to: own)
         XCTAssertTrue(last.firstMatch.label.hasPrefix("Last here yesterday, 5:00 to 5:21 PM"), last.firstMatch.label)
         shot("36-activity-course-day")
+    }
+
+    /// where the bars over it end
+    private func barEnd(over e: XCUIElement) -> CGFloat {
+        let x = e.frame.midX
+        return app.navigationBars.allElementsBoundByIndex.map { $0.frame }.filter { $0.minX <= x && x <= $0.maxX }.map { $0.maxY }.max() ?? 0
     }
 
     private func activityPart(_ id: String, _ words: String) -> XCUIElement {
@@ -732,7 +739,7 @@ class ClientsTests: XCTestCase {
         press("client-ready-send", "no Send on the ready version")
         let title = app.textFields["client-send-title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 8), "the sheet didn't open")
-        XCTAssertEqual(piece("client-send-summary").label, "1.4.0 for Mac and Windows goes to everyone with Northgate Orders.")
+        XCTAssertEqual(piece("client-send-summary").label, "1.4 for Mac and Windows goes to everyone with Northgate Orders.")
         shot("40-send-update")
         press("client-to-everyone", "no Everyone")
         XCTAssertFalse(button("client-send-go").isEnabled, "it can go to nobody")

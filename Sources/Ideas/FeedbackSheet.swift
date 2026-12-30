@@ -236,6 +236,7 @@ extension Screen {
         case .notices: return "Notifications"
         case .history: return "History"
         case .money: return "Money"
+        case .paying: return "Money › What I pay for"
         case .voice: return "My writing voice"
         case .reports: return "Reports"
         case .clients: return "Clients"
@@ -248,16 +249,19 @@ extension Screen {
         case .books: return "Books"
         case .book(let path, _, _): return ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         case .browser: return "Browser"
+        case .studyFriends: return "Study with friends"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"
         case .studyTheme(let w, _), .studyUnit(let w, _): return ws(w) + " › Study"
         case .bankQuestion(let w, _, _), .bank(let w, _), .bankSet(let w, _), .bankPaper(let w, _), .bankTest(let w, _): return ws(w) + " › Question bank"
         case .learn(IntroCourse.id, _): return IntroCourse.name
         case .learn(let w, _): return ws(w) + " › Learn"
+        case .examPage(let w, let page): return page == "papers" ? "All papers" : ws(w) + " › " + page.capitalized
         case .launcher: return "Go"
         case .second: return "Second screen"
         case .brainHub, .brainTopic: return "Brain"
         case .brainMap: return "Brain › Map"
+        case .brainList: return "Brain › People and topics"
         // (screens other branches add, until they name themselves here)
         default: return "Nexus"
         }

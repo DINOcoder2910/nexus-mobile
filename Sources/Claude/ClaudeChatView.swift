@@ -16,6 +16,10 @@ struct ClaudeChatView: View {
     var onClose: (() -> Void)? = nil
     /// The iPad's column beside a screen: its own header row in view, since an inspector's toolbar items join the screen's toolbar.
     var inColumn = false
+    /// Claude › Chats: its title and controls in a row of its own in view (the bar has the place's tabs)
+    var inPlace = false
+    /// the way back to the list, where the list and the chat take turns
+    var onBack: (() -> Void)? = nil
 
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
@@ -36,33 +40,26 @@ struct ClaudeChatView: View {
         let c = convo
         VStack(spacing: 0) {
             if inColumn { columnHeader(c); Divider() }
+            if inPlace { placeHeader(c) }
             messages(c)
             Divider()
             inputBar(c)
         }
         .background(Kit.page)
-        .modifier(ScreenTitle(title: inColumn ? nil : conversation == "apps" ? "Applications · Claude" : "Claude"))
-        .toolbar { if !inColumn { toolbar(c) } }
+        .modifier(ScreenTitle(title: inColumn || inPlace ? nil : conversation == "apps" ? "Applications · Claude" : "Claude"))
+        .toolbar { if !inColumn && !inPlace { toolbar(c) } }
         .sheet(isPresented: $showEarlier) { EarlierConversations(conversation: conversation) }
-        // a laptop chat found in the one box opens over the Claude screen (not the column or the iPhone's sheet)
-        .sheet(isPresented: laptopShown) { LaptopChatSheet(id: ClaudeChatSession.shared.laptopOpen ?? "") }
         .onAppear { if let context { c.context = context } }
         // the conversation closed: talking stops with it (the microphone never stays on unseen)
         .onDisappear { if TalkSession.shared.phase != .off && TalkSession.shared.key == conversation { TalkSession.shared.stop() } }
     }
 
     /// A column has no title of its own: beside a pushed page (a school's), even closed, it took the page's name in the bar.
-    private struct ScreenTitle: ViewModifier {
+    fileprivate struct ScreenTitle: ViewModifier {
         let title: String?
         func body(content: Content) -> some View {
             if let title { content.navigationTitle(title).navigationBarTitleDisplayMode(.inline) } else { content }
         }
-    }
-
-    private var laptopShown: Binding<Bool> {
-        let screen: Bool = onClose == nil && !inColumn
-        return Binding(get: { screen && ClaudeChatSession.shared.laptopOpen != nil },
-                       set: { if !$0 { ClaudeChatSession.shared.laptopOpen = nil } })
     }
 
     // MARK: header
@@ -90,7 +87,8 @@ struct ClaudeChatView: View {
                 }
             }
             Button { c.clear() } label: { Label("New conversation", systemImage: "square.and.pencil") }.disabled(c.busy || c.isEmpty)
-            Button { showEarlier = true } label: { Label("Earlier conversations", systemImage: "clock.arrow.circlepath") }
+            // (in Claude › Chats they are the list itself)
+            if !inPlace { Button { showEarlier = true } label: { Label("Earlier conversations", systemImage: "clock.arrow.circlepath") } }
             if c.pendingCount > 1 {
                 Button { c.acceptAll() } label: { Label("Accept all \(c.pendingCount) changes", systemImage: "checkmark.circle") }
             }
@@ -114,6 +112,14 @@ struct ClaudeChatView: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+
+    private func placeHeader(_ c: ClaudeConversation) -> some View {
+        ClaudeChatHead(title: c.isEmpty ? "New chat" : c.title, onBack: onBack) {
+            if wide { modelMenu(c) }
+            ClaudeModeChip(small: !wide, part: "ask")
+            moreMenu(c)
+        }
     }
 
     struct ModelChoice: Identifiable { let id: String; let name: String }
@@ -615,31 +621,12 @@ struct EarlierConversations: View {
     }
 }
 
-/// A laptop chat found in the one box, by its id: the reader in its own sheet, with Done.
-struct LaptopChatSheet: View {
-    let id: String
-    @Environment(NexusStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if let c = LaptopChats.list(store.folder).first(where: { $0.id == id }) {
-                    LaptopChatReader(chat: c)
-                } else {
-                    Text("This chat isn't in the data folder any more.").foregroundStyle(.secondary).padding()
-                }
-            }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-        .presentationDetents([.large])
-    }
-}
-
 /// A laptop Claude panel chat to read (its claude/chats/<id>.md): read-only, since the laptop's panel keeps the chat itself.
 struct LaptopChatReader: View {
     @Environment(NexusStore.self) private var store
     let chat: LaptopChats.Chat
+    /// in Claude › Chats, whose own row says the title
+    var inPlace = false
     @State private var text: String?
 
     var body: some View {
@@ -651,8 +638,7 @@ struct LaptopChatReader: View {
                 .padding(16)
                 .accessibilityIdentifier("laptop-chat-text")
         }
-        .navigationTitle(chat.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(ClaudeChatView.ScreenTitle(title: inPlace ? nil : chat.title))
         .task(id: chat.id) {
             let md = DataFolder.text(store.folder, chat.mdPath)
             text = md.map { LaptopChats.readable($0) } ?? "This chat's readable copy hasn't come from the laptop yet."

@@ -168,7 +168,7 @@ struct ClientGoingCard: View {
 
     private func read() async {
         do {
-            let got = ClientGoingPerson(hub: try await ClientUse.one(who.id), when: ClientWords.when)
+            let got = ClientGoingPerson(hub: try await ClientUse.one(who.id), about: ClientsLibrary.shared.list?[client]?.about ?? ClientVersions(), when: ClientWords.when)
             guard !Task.isCancelled else { return }
             (person, problem) = (got, nil)
         } catch {

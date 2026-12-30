@@ -48,7 +48,8 @@ final class MailService {
         pending = p
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(Self.barSeconds(p)))
-            guard pending?.id == p.id else { return }
+            // (all of it, not its id alone: sent, taken back and sent again, the first one's wait must not end the second's)
+            guard pending == p else { return }
             pending = nil
             // from a project's mailbox: look at its Sent, so its page can say he followed up (Queries)
             if !p.box.isEmpty {
@@ -56,12 +57,35 @@ final class MailService {
                 changed()
                 return
             }
-            if !p.later && !p.thread.isEmpty, let flag = status.flagId {
-                _ = try? await call("mailModify", [("id", .string(p.thread)), ("remove", .array([.string(flag)]))])
-            }
-            await refresh()
-            changed()
+            await answered(p.later ? "" : p.thread)
         }
+    }
+
+    /// a reply has gone: Duet's label comes off its conversation, as on the laptop, and the lists look again
+    func answered(_ thread: String) async {
+        if !thread.isEmpty, let flag = status.flagId {
+            _ = try? await call("mailModify", [("id", .string(thread)), ("remove", .array([.string(flag)]))])
+        }
+        await refresh()
+        changed()
+    }
+
+    /// Undo on a mail in its waiting seconds: it doesn't go, and its words come back for the composer
+    func takeBack(_ p: MailPending) async throws -> MailBox.Draft {
+        pending = nil
+        let v = try await call("mailUnsend", [("id", .string(p.id))] + p.boxArgs)
+        var back = MailBox.unsent(v)
+        back.box = p.box
+        await refresh()
+        return back
+    }
+
+    /// The words as the mail's HTML part beside the plain text (the laptop's mailHtml): bold, lists and tables look as they did in the box.
+    static func withHtml(_ d: MailBox.Draft) -> [(String, JSONValue)] {
+        let args: [(String, JSONValue)] = d.args.object ?? []
+        let html: String = RichWords.shared.mailHtml(d.body)
+        guard !html.isEmpty else { return args }
+        return args.filter { $0.0 != "html" } + [("html", .string(html))]
     }
 
     /// how long the bar stays: Undo send's wait and a moment more, or 8 s for Send later's note
@@ -138,6 +162,7 @@ final class MailFake {
     private var nudges: [String: Double] = [:]
     struct Out { var id: String; var at: Double; var later: Bool; var args: JSONValue }
     private var outbox: [Out] = []
+    private var queuedSoFar = 0
     /// what the last rule run moved (mailRulesUndo puts it back)
     private var ruled: [String] = []
 
@@ -358,6 +383,7 @@ final class MailFake {
         return .object([("id", .string(msg.id)), ("threadId", .string(into))])
     }
 
+    private var payingReads = 0
     private var admitGone: Set<String> = []
     private var admitAdded: [String: String] = [:]
     func admissions(_ cmd: String, _ a: JSONValue) -> JSONValue {
@@ -494,7 +520,8 @@ final class MailFake {
                 var fields = a.object ?? []
                 fields.removeAll { $0.0 == "undo" || $0.0 == "at" }
                 // (8 s: a slow CI Mac takes a few seconds between seeing Undo and tapping it)
-                let out = Out(id: "out\(outbox.count + sent.count + 1)", at: later ?? now + 8000, later: later != nil, args: .object(fields))
+                queuedSoFar += 1 // (an id taken back isn't given again, as on the G14)
+                let out = Out(id: "out\(queuedSoFar)", at: later ?? now + 8000, later: later != nil, args: .object(fields))
                 outbox.append(out)
                 return .object([("ok", .bool(true)), ("queued", .string(out.id)), ("at", .number(out.at)), ("later", .bool(out.later))])
             }
@@ -652,6 +679,10 @@ final class MailFake {
                 [("unit", .number(9)), ("name", .string("Unit 9 Guide- Employment and Inflation")), ("title", .string("Employment and Inflation")), ("link", .string("https://docs.google.com/document/d/g9"))],
             ]
             return .object([("connected", .bool(true)), ("guides", .array(rows.map { .object($0) }))])
+        // What I pay for (the G14's paying.rs through the hub): two batches, nothing new in them
+        case "payingRead":
+            payingReads += 1
+            return .object([("ok", .bool(true)), ("read", .number(2)), ("changed", .number(0)), ("waiting", .bool(payingReads % 2 == 1))])
         default: throw MailError(words: "Not here: \(cmd)")
         }
     }

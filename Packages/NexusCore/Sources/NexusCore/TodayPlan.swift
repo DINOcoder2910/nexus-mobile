@@ -230,6 +230,7 @@ public enum WeekPlan {
     public struct Lane: Equatable {
         public var workstream: String?
         public var days: [[NexusTask]]
+        public init(workstream: String?, days: [[NexusTask]]) { self.workstream = workstream; self.days = days }
         public var count: Int { days.reduce(0) { $0 + $1.count } }
         public var minutes: Int { days.reduce(0) { $0 + $1.reduce(0) { $0 + TodayPlan.minutes($1) } } }
     }

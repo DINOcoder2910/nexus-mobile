@@ -51,8 +51,11 @@ final class DataTablePhoneTests: XCTestCase {
     func testRecordingsDark() {
         app.launchForTables(["-NexusTestRecordings", "-NexusTestDark"])
         app.openPlace("recordings", "go-p-recordings")
-        XCTAssertTrue(app.el("table-views").waitForExistence(timeout: 15), "Recordings has no views")
+        // its views stand behind the lines at the top (Dec 28's layout)
+        XCTAssertTrue(app.buttons["table-open"].firstMatch.waitForExistence(timeout: 15), "Recordings has no View")
         shot("recordings-dark")
+        app.openTableView()
+        shot("recordings-view-dark")
     }
 
     private func shot(_ name: String) { tableShot("table-phone-" + name) }

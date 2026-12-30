@@ -1,8 +1,8 @@
-// covers: Sources/Applications/{SeasonView,SeasonResults,CompareOffers,ApplicationsView}.swift, NC/{Season,Apps,AppsModel,AppsResults,OfferTable}.swift, Sources/Common/TestHooks+Season.swift
+// covers: Sources/Applications/{SeasonView,SeasonDayDetail,SeasonResults,CompareOffers,ApplicationsView}.swift, NC/{Season,SeasonFit,Apps,AppsModel,AppsResults,OfferTable}.swift, Sources/Common/TestHooks+Season.swift
 import XCTest
 
-/// The Tracker's season (Dec 23 2026) on the iPhone, on a full one with invented schools (`-NexusTestSeason`): the line upright, a date a
-/// row, the next deadline's work open under it, another opened by a tap. The screenshots are "season-phone-…". Skips itself on the iPad.
+/// The season over Applications (Dec 23 2026) on the iPhone, on a full one with invented schools (`-NexusTestSeason`): one short line
+/// that slides sideways and starts at today, and the offers side by side. The screenshots are "season-phone-…". Skips itself on the iPad.
 final class SeasonPhoneTests: XCTestCase {
     let app = XCUIApplication()
 
@@ -38,39 +38,42 @@ final class SeasonPhoneTests: XCTestCase {
         }
         sleep(1)
         row.tap()
-        XCTAssertTrue(el("apps-season").waitForExistence(timeout: 15), "the Tracker has no season")
+        XCTAssertTrue(el("apps-season").waitForExistence(timeout: 15), "Applications has no season")
         sleep(2)
     }
 
-    func testTheSeasonUpright() {
+    func testTheSeasonSlides() {
         tracker()
         shot("season-phone")
-        XCTAssertTrue(app.buttons.matching(identifier: "season-gate").firstMatch.waitForExistence(timeout: 5), "the next deadline isn't open")
-        // another date opens its own work and closes the first
-        let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'season-day-'"))
-        XCTAssertGreaterThan(days.count, 2, "the deadlines aren't on the line")
-        let next = days.element(boundBy: 1)
+        XCTAssertTrue(el("season-today").isHittable, "the line doesn't start at today")
+        let line = el("apps-season")
+        XCTAssertLessThan(line.frame.height, 190, "the line isn't short")
+        // it slides sideways to 1 May
         var n = 0
-        while !next.isHittable && n < 4 { app.swipeUp(); sleep(1); n += 1 }
-        next.tap()
+        // (by where it stands: XCTest fails the test when asked whether a point off the screen can be pressed)
+        let screen = app.windows.firstMatch.frame, reply = el("season-reply")
+        func inSight() -> Bool { reply.exists && reply.frame.width > 0 && reply.frame.minX >= 0 && reply.frame.maxX <= screen.maxX }
+        while !inSight() && n < 8 { line.swipeLeft(); sleep(1); n += 1 }
+        XCTAssertTrue(inSight(), "1 May isn't on the line")
+        shot("season-phone-slid")
+    }
+
+    /// the results and offers, from the three dots
+    func results() {
+        app.buttons["apps-more"].firstMatch.tap()
+        let row = app.buttons["Results and offers"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the menu has no Results and offers")
+        row.tap()
+        XCTAssertTrue(el("apps-results").waitForExistence(timeout: 10), "the results didn't open")
         sleep(1)
-        XCTAssertEqual(app.buttons.matching(identifier: "season-gate").count, 1, "two deadlines are open at once")
-        shot("season-phone-picked")
-        app.swipeUp()
-        sleep(1)
-        shot("season-phone-lower")
-        XCTAssertTrue(el("season-reply").exists, "1 May isn't on the line")
-        XCTAssertTrue(el("apps-results").exists, "no Results under the season")
     }
 
     /// Compare offers: two schools said yes, side by side with the cheapest marked, and "I'm going here" with its Undo
     func testCompareOffers() {
         tracker()
-        let open = app.buttons["results-compare"].firstMatch
+        // two said yes: Answered opens them side by side
+        results()
         var n = 0
-        while !(open.exists && open.isHittable) && n < 6 { app.swipeUp(); sleep(1); n += 1 }
-        XCTAssertTrue(open.waitForExistence(timeout: 5), "two offers and no Compare offers")
-        open.tap()
         XCTAssertTrue(el("compare-net").waitForExistence(timeout: 10), "the comparison didn't open")
         XCTAssertTrue(el("compare-reply").exists, "no reply day")
         // its top near the top of the page, for the picture

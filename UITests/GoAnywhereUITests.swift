@@ -445,16 +445,14 @@ extension GoAnywherePadTests {
         let read = app.descendants(matching: .any)["laptop-chat-text"].firstMatch
         XCTAssertTrue(read.waitForExistence(timeout: 8), "the chat didn't open to read")
         shot("claude-chat-opened")
-        let done = app.buttons["Done"].firstMatch
-        if done.exists { done.tap() }
     }
 
-    /// Exams, from the box: the road, with each class subject to place or its day (ExamRoadTests places one).
+    /// Exams, from the box: the road over each class subject with its day or none (ExamRoadTests places one).
     func testExamsFromTheBox() {
         open("exams")
         shot("exams-find")
         pick("go-p-exams", "Exams")
-        XCTAssertTrue(app.buttons["road-paper"].firstMatch.waitForExistence(timeout: 8), "Exams shows no subject on the road")
+        XCTAssertTrue(app.descendants(matching: .any)["exam-road"].firstMatch.waitForExistence(timeout: 8), "Exams has no road")
         shot("exams")
     }
 

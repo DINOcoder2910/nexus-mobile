@@ -66,6 +66,7 @@ class PlannerLookTests: XCTestCase {
         XCTAssertTrue(el("plan-card").exists, "no planned card")
         shot("look-planner-\(mode)")
         let bank = el("bank")
+        if !bank.exists { el("bank-toggle").tap(); sleep(1) }
         var tries = 0
         while !(bank.exists && el("bank-card").isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(el("bank-card").exists, "no task in the bank")
@@ -151,8 +152,9 @@ class PlannerLookTests: XCTestCase {
         }
         openPlanner(dark: false, with: ["-NexusTestPlanWeek", "-NexusTestEvenWeek"])
         let sum = el("week-sum")
-        XCTAssertTrue(sum.label.contains("over the free time"), "no day is over: \(sum.label)")
+        XCTAssertTrue(sum.label.hasSuffix(" over"), "no day is over: \(sum.label)")
         shot("planner-over")
+        el("plan-tools").tap()
         let flag = app.buttons["week-goals-button"].firstMatch
         XCTAssertTrue(flag.waitForExistence(timeout: 10), "a week without goals has no way to set one")
         flag.tap()
@@ -199,6 +201,42 @@ class PlannerLookTests: XCTestCase {
         app.terminate()
         openPlanner(dark: true, with: ["-NexusTestPlanWeek", "-NexusTestEvenWeek"])
         shot("planner-over-dark")
+    }
+
+    /// The new layout (Dec 28 2026) on the iPad: the days fill the page, their heads stay while the lanes go by, the bank is a column that
+    /// closes from its cross and its button, and Compact is the same, tighter.
+    func testTheLayout() throws {
+        try XCTSkipIf(phone, "iPad only")
+        for (args, name) in [([String](), "normal"), (["-NexusTestLayoutCompact"], "compact")] {
+            openPlanner(dark: true, with: args)
+            let bank = el("bank"), toggle = el("bank-toggle")
+            if !bank.exists { toggle.tap() }
+            XCTAssertTrue(bank.waitForExistence(timeout: 5), "the bank didn't open")
+            sleep(1)
+            XCTAssertTrue(el("bank-card").isHittable, "no task in sight in the open bank")
+            XCTAssertGreaterThan(bank.frame.minX, el("day-head").frame.minX, "the bank isn't at the right of the days")
+            shot("planner-layout-bank-\(name)")
+            el("bank-close").tap()
+            XCTAssertTrue(bank.waitForNonExistence(timeout: 5), "its cross left the bank open")
+            sleep(1)
+            shot("planner-layout-\(name)")
+            let head = el("day-head").frame.minY
+            el("lane").swipeUp(velocity: .slow)
+            sleep(1)
+            XCTAssertEqual(el("day-head").frame.minY, head, accuracy: 2, "the days' heads went with the lanes")
+            app.terminate()
+        }
+        openPlanner(dark: false)
+        shot("planner-layout-light")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        shot("planner-layout-portrait")
+        if !el("bank").exists { el("bank-toggle").tap() }
+        XCTAssertTrue(el("bank").waitForExistence(timeout: 5), "no bank over the days in portrait")
+        sleep(1)
+        shot("planner-layout-portrait-bank")
+        el("bank-close").tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
     }
 
     /// The Planner's tools from the laptop: Find time (free stretches with this device's calendars) and the Weekly review
@@ -267,6 +305,8 @@ class PlannerLookTests: XCTestCase {
         openPlanner(dark: false)
         let toggle = el("bank-toggle")
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Task bank button")
+        // (it stays as the test before left it)
+        if !phone && !el("bank").exists { toggle.tap(); XCTAssertTrue(el("bank").waitForExistence(timeout: 5), "the bank didn't open") }
         let noDate = el("bank-filter-No date"), all = el("bank-filter-All")
         var tries = 0
         while !(all.exists && all.isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }

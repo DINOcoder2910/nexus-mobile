@@ -39,7 +39,7 @@ final class ClientsActivityTests: XCTestCase {
         XCTAssertEqual(a.days.map(\.day), ["2026-12-01", "2026-12-20", "2026-12-24"], "a day with nothing in it is none")
         XCTAssertEqual(a.days.map(\.minutes), [500, 30.4, 43], "its spans, at least 1 each, else what it says")
         XCTAssertEqual(groups(a.days[2].groups),
-                       ["Screens", "A class, Study: 25m, opened 2 times", "Planner: 12m, opened 3 times", "What they did", "Card grade: 9", "Tasks added: 4"])
+                       ["Screens", "A class, Study: 25m, opened 2 times", "Planner: 12m, opened 3 times", "What they did", "Cards reviewed: 9", "Tasks added: 4"])
         let look = ClientActivityLook(a, now: now, device: utc)
         XCTAssertFalse(look.empty)
         XCTAssertEqual(look.last, "Last here today, 8:00 to 8:42 PM")

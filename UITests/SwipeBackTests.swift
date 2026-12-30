@@ -38,8 +38,30 @@ class SwipeBackTests: XCTestCase {
             DispatchQueue.global().asyncAfter(deadline: .now() + 1.6) { seen = XCUIScreen.main.screenshot(); done.signal() }
         }
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: by, dy: 0)), withVelocity: .default, thenHoldForDuration: name == nil ? 0.1 : 2.5)
-        if let name, done.wait(timeout: .now() + 10) == .success, let seen { keep(seen, name) }
+        if let name, done.wait(timeout: .now() + 10) == .success, let seen {
+            keep(seen, name)
+            during = seen
+        }
         sleep(1)
+    }
+
+    /// The last picture taken with the finger down.
+    var during: XCUIScreenshot?
+
+    /// The darkest point (0 black, 1 white) in a small square of a picture, at a share of its width and height.
+    func darkest(_ s: XCUIScreenshot, x: CGFloat, y: CGFloat) -> CGFloat {
+        guard let c = s.image.cgImage else { return 0 }
+        let side = 40
+        let at = CGRect(x: x * CGFloat(c.width) - CGFloat(side) / 2, y: y * CGFloat(c.height) - CGFloat(side) / 2, width: CGFloat(side), height: CGFloat(side))
+        guard let piece = c.cropping(to: at) else { return 0 }
+        var grey = [UInt8](repeating: 0, count: side * side)
+        let drawn: Bool = grey.withUnsafeMutableBytes { b in
+            guard let g = CGContext(data: b.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            g.draw(piece, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        return drawn ? CGFloat(grey.min() ?? 0) / 255 : 0
     }
 
     func waitFor(_ e: XCUIElement, _ why: String) {
@@ -82,9 +104,8 @@ class SwipeBackTests: XCTestCase {
         waitFor(el("today-bar"), "the swipe didn't go from the board to Today")
         XCTAssertTrue(el("board-title").waitForNonExistence(timeout: 8), "the board is still open")
         keep(XCUIScreen.main.screenshot(), "board-after")
-        // and the swipe left no line on it
-        openBoard()
-        keep(XCUIScreen.main.screenshot(), "board-again")
+        // and it drew no line on the iPhone, where the finger is the pen (the board's paper is white between the arrow and the finger)
+        if Self.forPhone, let during { XCTAssertGreaterThan(darkest(during, x: 0.35, y: 0.8), 0.7, "the swipe drew a line") }
     }
 }
 

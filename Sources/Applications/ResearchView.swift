@@ -2,18 +2,24 @@ import SwiftUI
 import NexusCore
 
 /// Research (the laptop's grid): every school of the universities database plus yours, as All, Considering or Applying, searched, sorted
-/// and filtered. The iPad shows a table of figures; the iPhone a list with the key figures under each name. A row of yours opens its
-/// page; a database school opens its record, where Consider puts it on your list.
+/// and filtered from one button in the bar. A wide iPad shows a table of figures; with less room each school has its key figures under
+/// its name. The picked one stands beside it: one of yours as in Schools (SchoolSide), a database school with its record, where
+/// Consider puts it on your list (UniRecord.swift).
 struct ResearchView: View {
     @Environment(NexusStore.self) private var store
-    @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.space) private var space
+    let page: AppsPage
+    @Binding var query: String
+    let slim: Bool
+    /// the whole screen's, for the bar
+    let width: CGFloat
     var go: (Screen) -> Void
     @AppStorage("apps.list") private var list = "considering"
     @AppStorage("apps.sort") private var sort = "name"
     @AppStorage("apps.dir") private var dir = 1
     @AppStorage("apps.filters") private var filtersText = ""
-    @State private var query = ""
-    @State private var record: UniRow?
+    @State private var picked: String?
+    @State private var wide = !Device.isPhone
     @State private var filtering = false
     @State private var compare: Set<String> = []
     @State private var comparing = false
@@ -27,75 +33,111 @@ struct ResearchView: View {
     }
 
     var body: some View {
+        let all = page.rows
+        Panes(picked: $picked) {
+            main(all, shown(all))
+        } side: { key in
+            if let r = all.first(where: { $0.key == key }) { side(r) }
+        }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { view } }
+        .sheet(isPresented: $filtering) { FiltersSheet(filters: Binding(get: { filters }, set: { filters = $0 })) }
+        .sheet(isPresented: $comparing) { CompareSheet(rows: all.filter { compare.contains($0.key) }) }
+        // (removed from the folder: nothing to stand beside the list any more)
+        .onChange(of: store.snapshot.loadedAt) { _, _ in
+            if let picked, !AppsData.shared.model(store).rows(AppsData.shared.db).contains(where: { $0.key == picked }) { self.picked = nil }
+        }
+    }
+
+    private func main(_ all: [UniRow], _ rows: [UniRow]) -> some View {
         let data = AppsData.shared
-        let m = data.model(store)
-        let all = m.rows(data.db)
-        let rows = shown(all)
-        VStack(spacing: 0) {
-            header(all: all, rows: rows)
+        return VStack(spacing: 0) {
+            line(all: all, rows: rows)
             if data.dbState == .loading && data.db == nil {
                 LoadingNote(what: "Reading the universities database", page: true)
             } else if rows.isEmpty {
                 EmptyNote(title: list == "all" ? "No school matches" : "No school in \(list == "applying" ? "Applying" : "Considering")",
                           detail: list == "all" ? "Clear the search or a filter." : "Find schools in All and choose Consider.", icon: "magnifyingglass")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if size == .regular {
+            } else if wide && !slim {
                 table(rows)
             } else {
                 phoneList(rows)
             }
         }
-        .background(Kit.page)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search schools or cities")
-        .sheet(item: $record) { r in UniRecordSheet(row: r, go: go) }
-        .sheet(isPresented: $filtering) { FiltersSheet(filters: Binding(get: { filters }, set: { filters = $0 })) }
-        .sheet(isPresented: $comparing) { CompareSheet(rows: all.filter { compare.contains($0.key) }) }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 700 } action: { wide = $0 }
     }
 
-    // MARK: header: the list, the active filters, sort and compare
-
-    private func header(all: [UniRow], rows: [UniRow]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Picker("List", selection: $list) {
-                    Text("All").tag("all")
-                    Text("Considering").tag("considering")
-                    Text("Applying").tag("applying")
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 360)
-                Spacer(minLength: 0)
-                Menu {
-                    Picker("Sort by", selection: $sort) { ForEach(Self.sorts, id: \.0) { Text($0.1).tag($0.0) } }
-                    Button { dir = -dir } label: { Label(dir > 0 ? "Descending" : "Ascending", systemImage: "arrow.up.arrow.down") }
-                } label: { Label("Sort", systemImage: "arrow.up.arrow.down").labelStyle(.iconOnly) }
-                Button { filtering = true } label: {
-                    Label("Filters", systemImage: filters.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill").labelStyle(.iconOnly)
-                }
-                if !compare.isEmpty {
-                    Button { comparing = true } label: { Label("Compare \(compare.count)", systemImage: "square.split.3x1") }
-                        .softButton()
-                }
-            }
-            let chips = Unis.activeFilters(filters)
-            if !chips.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(chips, id: \.key) { c in
-                            Button { var f = filters; Unis.clearFilter(&f, c.key); filters = f } label: {
-                                HStack(spacing: 3) { Text(c.label); Image(systemName: "xmark").imageScale(.small) }
-                                    .font(.nx(.caption)).padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Theme.accent.opacity(0.12), in: Capsule()).foregroundStyle(Theme.accent)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            Text("\(rows.count) of \(listRows(all).count) schools\(AppsData.shared.db == nil ? "" : list == "all" ? " in the universities database and yours" : "")")
-                .font(.nx(.caption)).foregroundStyle(.secondary)
+    @ViewBuilder private func side(_ r: UniRow) -> some View {
+        if let s = r.s {
+            SchoolSide(school: s, page: page, pick: { p in if case .school(let id) = p { pick(school: id) } }, close: { picked = nil }, go: go)
+        } else {
+            UniRecordSide(row: r, added: { pick(school: $0) }) { picked = nil }
         }
-        .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+
+    /// a school of his, by its folder (its row's key may be another once it is on the list)
+    private func pick(school id: String) {
+        picked = AppsData.shared.model(store).rows(AppsData.shared.db).first { $0.s?.id == id }?.key
+    }
+
+    // MARK: the bar's button, and the line over the list
+
+    private static let lists = [("all", "All"), ("considering", "Considering"), ("applying", "Applying")]
+
+    /// which list, its order and its filters, behind one button
+    private var view: some View {
+        let on = !filters.isEmpty
+        return Menu {
+            Picker("List", selection: $list) { ForEach(Self.lists, id: \.0) { Text($0.1).tag($0.0) } }
+            Menu {
+                Picker("Sort by", selection: $sort) { ForEach(Self.sorts, id: \.0) { Text($0.1).tag($0.0) } }
+                Button { dir = -dir } label: { Label(dir > 0 ? "Descending" : "Ascending", systemImage: "arrow.up.arrow.down") }
+            } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }
+            Button { filtering = true } label: { Label("Filters", systemImage: on ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") }
+        } label: {
+            if width >= 760 {
+                HStack(spacing: 4) {
+                    Text(Self.lists.first { $0.0 == list }?.1 ?? "All").font(.nx(.subheadline, .medium))
+                    Image(systemName: "chevron.down").font(.nx(.caption2, .semibold))
+                }
+                .fixedSize()
+                .foregroundStyle(on ? Theme.accent : Kit.ink)
+            } else {
+                Image(systemName: on ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle").foregroundStyle(on ? Theme.accent : Kit.ink)
+            }
+        }
+        .accessibilityLabel("View")
+        .accessibilityIdentifier("research-view")
+    }
+
+    /// how many there are, the filters that are on, and the ones ticked to compare
+    private func line(all: [UniRow], rows: [UniRow]) -> some View {
+        let chips = Unis.activeFilters(filters), name = Self.lists.first { $0.0 == list }?.1 ?? ""
+        return HStack(spacing: 8) {
+            Text("\(name), \(rows.count) of \(listRows(all).count)").font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1).fixedSize()
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) { ForEach(chips, id: \.key) { c in chip(c.key, c.label) } }
+            }
+            if !compare.isEmpty {
+                Button { comparing = true } label: { Text("Compare \(compare.count)") }
+                    .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                    .accessibilityIdentifier("research-compare")
+            }
+        }
+        .padding(.horizontal, space.colPad)
+        .frame(minHeight: space.row)
+    }
+
+    private func chip(_ key: String, _ label: String) -> some View {
+        Button { var f = filters; Unis.clearFilter(&f, key); filters = f } label: {
+            HStack(spacing: 4) { Text(label); Image(systemName: "xmark").imageScale(.small) }
+                .font(.nx(.footnote)).padding(.horizontal, 10).frame(height: 28)
+                .background(Kit.accentWash, in: Capsule()).foregroundStyle(Theme.accent)
+                .frame(minHeight: space.tap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label), take this filter off")
     }
 
     // MARK: which rows, in which order
@@ -128,14 +170,11 @@ struct ResearchView: View {
         }
     }
 
-    private func open(_ r: UniRow) {
-        if let s = r.s { go(.school(s.id)) } else { record = r }
-    }
 
     // MARK: the iPad's table
 
     private func table(_ rows: [UniRow]) -> some View {
-        Table(rows) {
+        Table(rows, selection: $picked) {
             TableColumn("School") { r in
                 HStack(spacing: 8) {
                     compareBox(r)
@@ -147,8 +186,6 @@ struct ResearchView: View {
                         if r.full != r.label { Text(r.full).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1) }
                     }
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { open(r) }
                 .contextMenu { RowMenu(row: r, go: go) }
             }
             .width(min: 200, ideal: 260)
@@ -171,12 +208,12 @@ struct ResearchView: View {
         .accessibilityLabel("Compare")
     }
 
-    // MARK: the iPhone's list
+    // MARK: the list, where a table has no room
 
     private func phoneList(_ rows: [UniRow]) -> some View {
         List(plain: true) {
             ForEach(rows.prefix(400)) { r in
-                Button { open(r) } label: {
+                Button { picked = r.key } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
                             if r.mine { Circle().fill(store.schoolColor(r.s?.id)).frame(width: 8, height: 8) }
@@ -192,7 +229,12 @@ struct ResearchView: View {
                         }
                         StatusCell(row: r)
                     }
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .listRowBackground(picked == r.key && !Device.isPhone ? Kit.accentWash : Color.clear)
+                .accessibilityIdentifier("research-row-\(r.key)")
                 .contextMenu { RowMenu(row: r, go: go) }
                 .swipeActions(edge: .leading) {
                     if !r.mine {
@@ -301,258 +343,5 @@ struct RowMenu: View {
             }
         }
         if let u = row.u?.url, let url = URL(string: u) { Link(destination: url) { Label("Website", systemImage: "safari") } }
-    }
-}
-
-// MARK: - a database school's record
-
-struct UniRecordSheet: View {
-    @Environment(NexusStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let row: UniRow
-    var go: (Screen) -> Void
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if let u = row.u {
-                    Section {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(u.full).font(.nx(.headline))
-                            Text([u.city, u.st.flatMap { Unis.states[$0] }].compactMap { $0 }.joined(separator: ", ") + (u.ctrl.flatMap { Unis.ctrlNames[$0] }.map { " · " + $0 } ?? ""))
-                                .font(.nx(.subheadline)).foregroundStyle(.secondary)
-                        }
-                        HStack { Text("Tier"); Spacer(); TierChip(row: row) }
-                    }
-                    Section("Admissions") {
-                        fact("Admit rate", u.acc.map(pct))
-                        ForEach(Apps.roundKeys, id: \.self) { k in
-                            if let r = u.rounds[k] {
-                                fact("\(Apps.roundLong[k] ?? k) admit rate", r.rate.map(pct).map { $0 + (r.year.map { " (fall \($0))" } ?? "") })
-                            }
-                        }
-                        fact("SAT", u.sat.map { $0.map { String(Int($0)) }.joined(separator: "–") })
-                        fact("ACT", u.act.map { $0.map { String(Int($0)) }.joined(separator: "–") })
-                    }
-                    Section("Rankings") {
-                        fact("US News", Unis.rankText(row, "usnNational"))
-                        fact("US News Engineering", Unis.rankText(row, Unis.anyEng))
-                        fact("QS World", Unis.rankText(row, "qs"))
-                    }
-                    Section("Money and outcomes") {
-                        fact("Tuition", (u.tout ?? u.tin).map { "$" + Int($0).formatted() })
-                        fact("Average net price", u.net.map { "$" + Int($0).formatted() })
-                        fact("Graduation rate", u.grad.map(pct))
-                        fact("Median earnings", u.earn.map { "$" + Int($0).formatted() })
-                        fact("Undergraduates", u.ug.map { $0.formatted() })
-                    }
-                    if u.offersEng || u.offersCS {
-                        Section("Engineering") {
-                            fact("Engineering", Unis.engSizeOf(u.offersEng, u.engN).flatMap { Unis.engNames[$0] }.map { $0 + (u.engN.map { ", \($0) degrees a year" } ?? "") })
-                            if !u.engFields.isEmpty { Text(u.engFields.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.secondary) }
-                            fact("Computer science", u.offersCS ? (u.csN.map { "\($0) degrees a year" } ?? "Offered") : nil)
-                        }
-                    }
-                    Section {
-                        if let a = u.admissionsUrl, let url = URL(string: a) { Link("Admissions site", destination: url) }
-                        if let n = u.npcUrl, let url = URL(string: n) { Link("Net price calculator", destination: url) }
-                    }
-                }
-            }
-            .navigationTitle(row.label)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Menu {
-                        Button("Consider") { consider(start: false, round: nil) }
-                        Menu("Consider and start applying") {
-                            ForEach(Apps.roundKeys, id: \.self) { k in Button(Apps.roundLong[k] ?? k) { consider(start: true, round: k) } }
-                        }
-                    } label: { Text(row.dropped != nil ? "Put back" : "Consider").bold() } primaryAction: { consider(start: false, round: nil) }
-                    .disabled(store.snapshot.readOnlyReason != nil)
-                }
-            }
-        }
-    }
-
-    private func consider(start: Bool, round: String?) {
-        var id: String?
-        let ok = AppsData.shared.edit(store) { e, m in
-            let (c, i) = try e.consider(row, model: m, rows: m.rows(AppsData.shared.db), start: start, round: round, snapshot: store.snapshot, today: store.today)
-            id = i
-            return c
-        }
-        dismiss()
-        if ok, let id { go(.school(id)) }
-    }
-
-    @ViewBuilder
-    private func fact(_ l: String, _ v: String?) -> some View {
-        if let v { HStack { Text(l); Spacer(); Text(v).foregroundStyle(.secondary) } }
-    }
-}
-
-// MARK: - filters and compare
-
-struct FiltersSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Binding var filters: Unis.Filters
-    @State private var f = Unis.Filters()
-    @State private var state = ""
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Type") { toggles(["pub", "pri"], names: Unis.ctrlNames, in: $f.type) }
-                Section("Size") { toggles(["small", "medium", "large"], names: Unis.sizeNames, in: $f.size) }
-                Section("Tier") { toggles(Unis.tiers + ["none"], names: Unis.tierNames.merging(["none": "No tier"]) { a, _ in a }, in: $f.tier) }
-                Section("Admit rate") {
-                    HStack { TextField("From %", text: $f.accMin).keyboardType(.decimalPad); Text("to"); TextField("To %", text: $f.accMax).keyboardType(.decimalPad) }
-                }
-                Section("Programs") {
-                    Toggle("Engineering offered", isOn: $f.eng)
-                    Toggle("Computer science offered", isOn: $f.cs)
-                }
-                Section("Ranked within") {
-                    TextField("Top… (US News Engineering)", text: $f.rankTop).keyboardType(.numberPad)
-                }
-                Section("States") {
-                    if !f.states.isEmpty { Text(f.states.joined(separator: ", ")) }
-                    HStack {
-                        TextField("Add a state (CA or California)", text: $state)
-                        Button("Add") { if let c = Unis.stateCode(state), !f.states.contains(c) { f.states.append(c) }; state = "" }
-                    }
-                    if !f.states.isEmpty { Button("Clear states", role: .destructive) { f.states = [] } }
-                }
-            }
-            .navigationTitle("Filters")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Clear all") { f = Unis.Filters() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { filters = f; dismiss() } }
-            }
-            .onAppear { f = filters }
-        }
-    }
-
-    private func toggles(_ keys: [String], names: [String: String], in set: Binding<[String]>) -> some View {
-        ForEach(keys, id: \.self) { k in
-            Toggle(names[k] ?? k, isOn: Binding(get: { set.wrappedValue.contains(k) }, set: { on in
-                if on { if !set.wrappedValue.contains(k) { set.wrappedValue.append(k) } } else { set.wrappedValue.removeAll { $0 == k } }
-            }))
-        }
-    }
-}
-
-/// Up to three schools side by side.
-struct CompareSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let rows: [UniRow]
-
-    var body: some View {
-        let lines: [(String, (UniRow) -> String?)] = [
-            ("Tier", { r in Unis.tierOf(r).map { Unis.tierText($0, Unis.levelOf(r)) } }),
-            ("Admit rate", { r in Unis.accOf(r).map(pct) }),
-            ("Best early rate", { r in Apps.bestEarly(r.s, r.u).map(pct) }),
-            ("US News", { r in Unis.rankText(r, "usnNational") }),
-            ("US News Engineering", { r in Unis.rankText(r, Unis.anyEng) }),
-            ("QS World", { r in Unis.rankText(r, "qs") }),
-            ("Where", { r in [r.u?.city, r.u?.st].compactMap { $0 }.joined(separator: ", ") }),
-            ("Undergraduates", { r in r.u?.ug.map { $0.formatted() } }),
-            ("Net price", { r in r.u?.net.map { "$" + Int($0).formatted() } }),
-            ("Graduation", { r in r.u?.grad.map(pct) }),
-            ("Earnings", { r in r.u?.earn.map { "$" + Int($0).formatted() } }),
-            ("Next deadline", { r in r.s?.nextDeadline.map { SiteFacts.fmtDate($0) } }),
-        ]
-        NavigationStack {
-            ScrollView([.horizontal, .vertical]) {
-                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 10) {
-                    GridRow {
-                        Text("")
-                        ForEach(rows) { r in Text(r.label).font(.nx(.headline)) }
-                    }
-                    Divider()
-                    ForEach(lines, id: \.0) { l in
-                        GridRow {
-                            Text(l.0).foregroundStyle(.secondary)
-                            ForEach(rows) { r in Text(l.1(r) ?? "–") }
-                        }
-                    }
-                }
-                .padding()
-            }
-            .navigationTitle("Compare")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-    }
-}
-
-// MARK: - add a school
-
-struct AddSchoolSheet: View {
-    @Environment(NexusStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    var go: (Screen) -> Void
-    @State private var name = ""
-    @State private var round = ""
-    @State private var start = false
-
-    var body: some View {
-        let db = AppsData.shared.db
-        let q = name.trimmingCharacters(in: .whitespaces)
-        let matches: [UniSchool] = q.count < 2 ? [] : (db?.list ?? []).filter { u in
-            let h = (u.name + " " + u.short + " " + u.aliases.joined(separator: " ")).lowercased()
-            return q.lowercased().split(separator: " ").allSatisfy { h.contains($0) }
-        }.prefix(8).map { $0 }
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("School name", text: $name).accessibilityIdentifier("apps-add-name")
-                } footer: { Text("Pick it from the universities database when it is there: its figures and deadlines come with it.") }
-                if !matches.isEmpty {
-                    Section("In the database") {
-                        ForEach(matches) { u in
-                            Button { add(u) } label: {
-                                VStack(alignment: .leading) {
-                                    Text(u.short).foregroundStyle(.primary)
-                                    Text([u.full, u.city, u.st].compactMap { $0 }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-                Section {
-                    Picker("Round", selection: $round) {
-                        Text("Not yet").tag("")
-                        ForEach(Apps.roundKeys, id: \.self) { Text(Apps.roundLong[$0] ?? $0).tag($0) }
-                    }
-                    Toggle("Start applying now", isOn: $start)
-                }
-            }
-            .navigationTitle("Add a school")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add") { add(nil) }.disabled(q.isEmpty) }
-            }
-        }
-    }
-
-    private func add(_ u: UniSchool?) {
-        var id: String?
-        let ok = AppsData.shared.edit(store) { e, m in
-            if let u {
-                let row = m.rows(AppsData.shared.db).first { $0.u?.id == u.id } ?? UniRow(key: "u\(u.id)", u: u, s: nil, dropped: nil, t: nil)
-                if let s = row.s { id = s.id; throw AppsEditor.Failure.cannot("\(s.name) is already in the list.") }
-                let (c, i) = try e.consider(row, model: m, rows: m.rows(AppsData.shared.db), start: start, round: round.isEmpty ? nil : round, snapshot: store.snapshot, today: store.today)
-                id = i; return c
-            }
-            let (c, i) = try e.addSchool(name, model: m, round: round.isEmpty ? nil : round, start: start, snapshot: store.snapshot, today: store.today)
-            id = i; return c
-        }
-        dismiss()
-        if ok, let id { go(.school(id)) }
     }
 }

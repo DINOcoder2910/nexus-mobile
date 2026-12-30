@@ -6,13 +6,18 @@ import NexusCore
 /// or start a new topic, each with Undo. A new fact goes in through the backend's `claudeRemember` (the index and Claude's memory
 /// log stay right); a change or a removal rewrites the topic file with that one line changed, so it keeps its place.
 /// `only`: one topic as a Brain page (Brain › What Claude knows), else every topic (Settings › Claude › What Claude remembers).
-/// Where each fact came from (Dec 14 2026, the laptop's MemoryCard.tsx): a chip beside a fact says where it was learned or how often
-/// it was seen again, and opens its sources under it (ClaudeMemory.Source), a web link opening in the browser.
+/// Where each fact came from (Dec 14 2026, the laptop's MemoryCard.tsx): a quiet line under a fact says where it was learned or how often
+/// it was seen again, and when, and opens its sources under it (ClaudeMemory.Source), a web link opening in the browser.
 struct ClaudeMemoryView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     var only: String?
-    /// the Claude place's Memory tab: Claude's rules (NEXUS.md) on top, as the laptop's Memory
-    var rules = false
+    /// the Claude place's Memory tab (ClaudeMemoryTab), which has the topics and Claude's rules beside it
+    var place = false
+    /// the one topic picked there
+    var topic: String?
+    /// told the topics each time they are read
+    var onRead: ([ClaudeMemory.Topic]) -> Void = { _ in }
     @State private var topics: [ClaudeMemory.Topic] = []
     @State private var loaded = false
     @State private var editing: String?
@@ -26,7 +31,7 @@ struct ClaudeMemoryView: View {
     @State private var opened: String?
     @Environment(\.openURL) private var openURL
 
-    private var shown: [ClaudeMemory.Topic] { only.map { o in topics.filter { $0.name == o } } ?? topics }
+    private var shown: [ClaudeMemory.Topic] { (only ?? topic).map { o in topics.filter { $0.name == o } } ?? topics }
 
     var body: some View {
         List {
@@ -39,17 +44,6 @@ struct ClaudeMemoryView: View {
                         .accessibilityIdentifier("mem-new-topic")
                 }
                 if adding == "" { addForm("") }
-            }
-            if rules {
-                Section {
-                    NavigationLink { ClaudeRulesView() } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Claude’s rules")
-                            Text("NEXUS.md: how this Nexus works, what every Claude here is told first").font(.nx(.caption)).foregroundStyle(Kit.muted)
-                        }
-                    }
-                    .accessibilityIdentifier("claude-rules")
-                }
             }
             if loaded && shown.isEmpty {
                 Text(only == nil ? "Nothing yet. Claude keeps lasting facts here when you tell it something worth remembering, or press New topic."
@@ -77,7 +71,9 @@ struct ClaudeMemoryView: View {
                 .accessibilityIdentifier("mem-topic")
             }
         }
-        .navigationTitle(only.flatMap { o in topics.first { $0.name == o }?.title } ?? "What Claude remembers")
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(place ? .hidden : .automatic)
+        .navigationTitle(place ? "Claude" : only.flatMap { o in topics.first { $0.name == o }?.title } ?? "What Claude remembers")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier(only == nil ? "set-claude-memory" : "brain-memory-page")
         .task(id: store.snapshot.loadedAt) { load() }
@@ -89,18 +85,21 @@ struct ClaudeMemoryView: View {
         if editing == key {
             WrittenField(text: $draft, placeholder: "What Claude should remember", id: "mem-fact-input", focus: $editFocus) { saveEdit(t, f) }
         } else {
-            HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 0) {
                 Button { editing = key; draft = f.text; editFocus = true } label: {
                     Text(written: f.text, links: false).font(.nx(.body)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("mem-fact")
-                Button { opened = opened == key ? nil : key } label: { seenChip(f) }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Self.seenWords(f))
-                    .accessibilityIdentifier("mem-seen")
-                if let d = f.day { Text(d).font(.nx(.caption)).foregroundStyle(Kit.faint) }
+                Button { opened = opened == key ? nil : key } label: {
+                    Text(Self.seenWords(f)).font(.nx(.footnote)).foregroundStyle(Kit.muted).multilineTextAlignment(.leading)
+                        .frame(minHeight: space.tap)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("mem-seen")
             }
             .swipeActions {
                 Button(role: .destructive) { put(t, ClaudeMemory.without(t.text, at: f.at, upto: f.upto), words: "Claude forgot that") } label: { Label("Forget", systemImage: "trash") }
@@ -118,26 +117,15 @@ struct ClaudeMemoryView: View {
     ]
     static func kindOf(_ k: String) -> (symbol: String, label: String, from: String) { kind[k] ?? kind["other"]! }
 
-    /// the chip's words: where it came from when once, how often it was seen when more, or that nobody noted it
+    /// the quiet line's words: where it came from when once, how often it was seen when more, or that nobody noted it, and the day
     static func seenWords(_ f: ClaudeMemory.Fact) -> String {
+        let day = f.sources.last?.day ?? f.day ?? ""
+        let when = day.isEmpty ? "" : ", \(f.seen > 1 ? "last " : "")\(Days.label(day))"
         switch f.seen {
-        case 0: return "source not noted"
-        case 1: return "from \(kindOf(f.sources[0].kind).from)"
-        default: return "seen \(f.seen) times"
+        case 0: return "Source not noted" + when
+        case 1: return "From \(kindOf(f.sources[0].kind).from)" + when
+        default: return "Seen \(f.seen) times" + when
         }
-    }
-
-    @ViewBuilder
-    private func seenChip(_ f: ClaudeMemory.Fact) -> some View {
-        let many = f.seen > 1
-        HStack(spacing: 4) {
-            if f.seen > 0 { Image(systemName: many ? "clock.arrow.circlepath" : Self.kindOf(f.sources[0].kind).symbol).font(.system(size: 10, weight: .semibold)) }
-            Text(Self.seenWords(f)).font(.nx(.caption)).italic(f.seen == 0)
-        }
-        .foregroundStyle(many ? Theme.accent : (f.seen == 0 ? Kit.faint : Kit.muted))
-        .padding(.horizontal, f.seen == 0 ? 0 : 8).padding(.vertical, 3)
-        .background(f.seen == 0 ? Color.clear : (many ? Theme.accent.opacity(0.12) : Kit.muted.opacity(0.12)), in: Capsule())
-        .fixedSize()
     }
 
     /// a fact opened up: every source, the first where Claude learned it, each later one a time it saw it again
@@ -191,6 +179,7 @@ struct ClaudeMemoryView: View {
 
     private func load() {
         topics = ClaudeMemory.topics(in: store.folder)
+        onRead(topics)
         loaded = true
     }
 

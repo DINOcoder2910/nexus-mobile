@@ -1,7 +1,7 @@
 import SwiftUI
 import NexusCore
 
-// What a row of Claude › On its own opens to on the iPad and iPhone (Dec 22 2026, the laptop's desktop/src/claude/{Jobs,Auto}.tsx; his
+// What a row of Claude › On its own opens to at the side, a page on the iPhone (Dec 22 2026, the laptop's desktop/src/claude/{Jobs,Auto}.tsx; his
 // "all of the prompts and all of the details … can be viewed and edited inside that view"): one automation with its runs and Undo, one
 // background job with its times, model, his words and the prompt it last sent, and one cloud job, whose change waits for the daily run.
 // All of it is synced files (NexusCore Automations and ClaudeJobs), so the G14 and the laptop follow what is set here.
@@ -102,47 +102,40 @@ struct AutomationPage: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
     let id: String
+    let close: () -> Void
     private var now: ClaudeNow { .shared }
     @State private var note: String?
 
     var body: some View {
-        List {
-            if let a = now.autos.first(where: { $0.id == id }) {
+        let a = now.autos.first { $0.id == id }
+        Detail(a?.name ?? "Automation", id: id, onClose: close) {
+            if let a {
                 about(a)
                 runs(a)
             } else {
                 Text("This automation isn’t here any more.").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
+        } head: {
+            JobGroupName(name: "Yours")
         }
-        .navigationTitle(now.autos.first { $0.id == id }?.name ?? "Automation")
-        .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await now.load(store) }
     }
 
     @ViewBuilder
     private func about(_ a: Automations.Item) -> some View {
-        Section {
-            Toggle("On", isOn: Binding(get: { a.on }, set: { v in turn(a, v) }))
-                .accessibilityIdentifier("auto-page-on")
-            fact("When", AutoWords.when(a))
-            if let n = a.next { fact("Next", AutoWords.next(n, today: store.today)) }
-            fact("Model", a.model.map { ClaudeJobs.modelName($0) } ?? "Nexus picks")
-            if let note { Text(note).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("auto-page-note") }
+        Toggle("On", isOn: Binding(get: { a.on }, set: { v in turn(a, v) })).font(.nx(.subheadline))
+            .accessibilityIdentifier("auto-page-on")
+        if let note { Text(note).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("auto-page-note") }
+        DetailFacts([DetailFact("When", AutoWords.when(a)), DetailFact("Next", a.next.map { AutoWords.next($0, today: store.today) }),
+                     DetailFact("Model", a.model.map { ClaudeJobs.modelName($0) } ?? "Nexus picks")])
+        DetailPart("Then") {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(a.steps.enumerated()), id: \.offset) { i, s in step(i + 1, s) }
+            }
         }
-        Section("Then") {
-            ForEach(Array(a.steps.enumerated()), id: \.offset) { i, s in step(i + 1, s) }
+        DetailPart("Your words") {
+            Text(a.words).textSelection(.enabled).accessibilityIdentifier("auto-page-words")
+            Text("Change what starts it, its steps or your words on the laptop, Claude › On its own.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
         }
-        Section {
-            Text(a.words).font(.nx(.body)).textSelection(.enabled).accessibilityIdentifier("auto-page-words")
-        } header: {
-            Text("Your words")
-        } footer: {
-            Text("Change what starts it, its steps or your words on the laptop, Claude › On its own.")
-        }
-    }
-
-    private func fact(_ name: String, _ words: String) -> some View {
-        LabeledContent(name) { Text(words).multilineTextAlignment(.trailing).foregroundStyle(Kit.muted) }
     }
 
     private func step(_ n: Int, _ s: Automations.Step) -> some View {
@@ -158,18 +151,21 @@ struct AutomationPage: View {
     }
 
     private func runs(_ a: Automations.Item) -> some View {
-        Section("Runs") {
+        DetailPart("Runs") {
             if a.runs.isEmpty {
                 Text(a.on ? "Not yet. Its first run shows here, with Undo." : "None.").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
-            ForEach(a.runs) { r in run(r) }
+            ForEach(a.runs) { r in
+                run(r)
+                if r.id != a.runs.last?.id { Kit.line.frame(height: 1).accessibilityHidden(true) }
+            }
         }
     }
 
     private func run(_ r: Automations.Run) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(r.label.isEmpty ? "A run" : r.label).font(.nx(.body, .medium)).strikethrough(r.undone)
+                Text(r.label.isEmpty ? "A run" : r.label).font(.nx(.subheadline, .medium)).strikethrough(r.undone)
                 Spacer(minLength: 8)
                 Text(AutoWords.time(r.at, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
             }
@@ -179,7 +175,6 @@ struct AutomationPage: View {
                 Text(r.why.isEmpty ? "Left alone" : "Left alone: \(r.why)").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
             ForEach(Array(r.did.enumerated()), id: \.offset) { _, d in
-                // (not Labels: in a List their icon takes the row's whole icon column)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "checkmark").foregroundStyle(Kit.muted).accessibilityHidden(true)
                     Text(d.words).strikethrough(r.undone)
@@ -220,7 +215,11 @@ struct AutomationPage: View {
 /// One of Nexus's own jobs: its switch, the brief's times, the model, his words for it, and the prompt it last sent.
 struct ClaudeJobPage: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
     let job: ClaudeJob
+    /// the list's group it stands in
+    let group: String
+    let close: () -> Void
     private var now: ClaudeNow { .shared }
     @State private var words = ""
     @State private var times: [Date] = []
@@ -228,29 +227,45 @@ struct ClaudeJobPage: View {
     @State private var note: String?
 
     var body: some View {
-        List {
-            Section {
-                Text(job.what.prefix(1).uppercased() + String(job.what.dropFirst())).font(.nx(.callout)).foregroundStyle(Kit.muted)
-                if let key = job.key {
-                    Toggle("On", isOn: Binding(get: { ClaudeJobs.isOn(now.settings, key) }, set: { v in save(key, .bool(v), v ? "On" : "Off") }))
-                        .accessibilityIdentifier("job-page-on")
-                }
-                if job.bg != "sweep" { LabeledContent("When", value: job.when) }
-                if let bg = job.bg {
-                    LabeledContent("Runs on") { ClaudeModeChips(job: bg) { note = $0 } }
-                    if ClaudeJobs.writing.contains(bg) { model(bg) }
-                }
-                if let note { Text(note).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("job-page-note") }
-            } footer: {
-                Text(foot)
+        Detail(job.name, id: job.name, onClose: close) {
+            Text(job.what.prefix(1).uppercased() + String(job.what.dropFirst())).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            if let key = job.key {
+                Toggle("On", isOn: Binding(get: { ClaudeJobs.isOn(now.settings, key) }, set: { v in save(key, .bool(v), v ? "On" : "Off") })).font(.nx(.subheadline))
+                    .accessibilityIdentifier("job-page-on")
             }
+            if let note { Text(note).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("job-page-note") }
             if job.bg == "sweep" { briefTimes }
+            facts
+            if !foot.isEmpty { Text(foot).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
             if let bg = job.bg { yourWords(bg) }
             lastSent
+        } head: {
+            JobGroupName(name: group)
         }
-        .navigationTitle(job.name)
-        .navigationBarTitleDisplayMode(.inline)
         .task { read() }
+    }
+
+    private var facts: some View {
+        DetailFacts([
+            DetailFact("When", job.bg == "sweep" ? nil : job.when),
+            DetailFact("Runs on", when: job.bg != nil) { if let bg = job.bg { runsOn(bg) } },
+            DetailFact("Model", when: job.bg.map { ClaudeJobs.writing.contains($0) } ?? false) { if let bg = job.bg { model(bg) } },
+            DetailFact("Model", job.bg.map { ClaudeJobs.writing.contains($0) } ?? false ? nil : job.model),
+        ])
+    }
+
+    private func runsOn(_ bg: String) -> some View {
+        let s = now.settings
+        return VStack(alignment: .leading, spacing: 2) {
+            ClaudeModeChips(job: bg) { note = $0 }
+            if bg == "links" && ClaudeJobs.wanted(s, bg) == .local {
+                Text("G14 model first").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            } else if let why = ClaudeJobs.why(s, bg, spent: now.spent) {
+                Text(why).font(.nx(.caption)).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("job-why-\(bg)")
+            }
+        }
     }
 
     private var foot: String {
@@ -276,6 +291,9 @@ struct ClaudeJobPage: View {
         return Picker("Model", selection: Binding(get: { ClaudeJobs.model(now.settings, bg) }, set: { v in save(key, .string(v), "\(ClaudeJobs.modelName(v)) from its next run") })) {
             ForEach(ClaudeJobs.models, id: \.id) { m in Text(m.name).tag(m.id) }
         }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .accessibilityLabel("Model")
         .accessibilityIdentifier("job-page-model")
     }
 
@@ -293,7 +311,7 @@ struct ClaudeJobPage: View {
     private var picked: [String] { ClaudeJobs.cleanTimes(times.map(Self.words)) }
 
     private var briefTimes: some View {
-        Section("Times") {
+        DetailPart("When") {
             ForEach(Array(times.enumerated()), id: \.offset) { i, _ in
                 HStack {
                     DatePicker("Brief \(i + 1)", selection: Binding(get: { i < times.count ? times[i] : Date() }, set: { v in if i < times.count { times[i] = v } }),
@@ -302,6 +320,8 @@ struct ClaudeJobPage: View {
                     if times.count > 1 {
                         Button { times.remove(at: i) } label: { Image(systemName: "minus.circle") }
                             .buttonStyle(.borderless).foregroundStyle(Kit.muted)
+                            .frame(width: space.tap, height: space.tap)
+                            .contentShape(Rectangle())
                             .accessibilityLabel("Take out brief \(i + 1)")
                     }
                 }
@@ -325,9 +345,10 @@ struct ClaudeJobPage: View {
     // MARK: his words and the prompt
 
     private func yourWords(_ bg: String) -> some View {
-        Section {
+        DetailPart("Your words for it") {
             TextField("Anything to add to its prompt, e.g. Skip newsletters. Always mention chemistry.", text: $words, axis: .vertical)
                 .lineLimit(2...8)
+                .textFieldStyle(KitFieldStyle())
                 .accessibilityIdentifier("job-note")
             if words.trimmingCharacters(in: .whitespacesAndNewlines) != now.settings.notes[bg] ?? "" {
                 Button("Save") {
@@ -337,15 +358,12 @@ struct ClaudeJobPage: View {
                 .fontWeight(.semibold)
                 .accessibilityIdentifier("job-note-save")
             }
-        } header: {
-            Text("Your words")
-        } footer: {
-            Text("Added to the end of its prompt, on every computer.")
+            Text("Added to the end of its prompt, on every computer.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
         }
     }
 
     private var lastSent: some View {
-        Section("Prompt") {
+        DetailPart("Prompt") {
             if let why = job.noPrompt {
                 Text(why).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("job-prompt-none")
             } else if let p = prompt {
@@ -367,6 +385,7 @@ struct ClaudeJobPage: View {
 struct CloudJobPage: View {
     @Environment(NexusStore.self) private var store
     let name: String
+    let close: () -> Void
     private var now: ClaudeNow { .shared }
     @State private var when = ""
     @State private var prompt = ""
@@ -375,15 +394,15 @@ struct CloudJobPage: View {
     private var job: ClaudeJobs.CloudJob? { now.cloud?.jobs.first { $0.name == name } }
 
     var body: some View {
-        List {
+        Detail(name, id: name, onClose: close) {
             if let x = job {
                 if x.key == nil { onlyShown(x) } else { edit(x) }
             } else {
                 Text("The daily run doesn’t list this job any more.").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
+        } head: {
+            JobGroupName(name: "In the cloud")
         }
-        .navigationTitle(name)
-        .navigationBarTitleDisplayMode(.inline)
         .task { read() }
     }
 
@@ -392,52 +411,49 @@ struct CloudJobPage: View {
         prompt = job?.promptNow ?? ""
     }
 
+    @ViewBuilder
     private func onlyShown(_ x: ClaudeJobs.CloudJob) -> some View {
-        Section {
-            if let w = x.what { Text(w).foregroundStyle(Kit.muted) }
-            LabeledContent("When", value: x.when)
-            LabeledContent("Model", value: x.model)
-        } footer: {
-            Text("Its prompt and time can be changed here once the daily run has listed it again.")
-        }
+        if let w = x.what { Text(w).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+        DetailFacts([DetailFact("When", x.when), DetailFact("Model", x.model)])
+        Text("Its prompt and time can be changed here once the daily run has listed it again.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
     }
 
     @ViewBuilder
     private func edit(_ x: ClaudeJobs.CloudJob) -> some View {
-        Section {
-            if x.edit != nil {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Your change is kept here. The next daily run applies it on claude.ai, because Nexus can’t reach those schedules itself.", systemImage: "clock")
-                        .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                        .accessibilityIdentifier("cloud-pending")
-                    Button("Drop the change") { put(x, when: x.when, prompt: x.prompt, on: x.enabled, "Left as it was") }
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("cloud-drop")
-                }
+        if x.edit != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Your change is kept here. The next daily run applies it on claude.ai, because Nexus can’t reach those schedules itself.", systemImage: "clock")
+                    .font(.nx(.callout)).foregroundStyle(Kit.muted)
+                    .accessibilityIdentifier("cloud-pending")
+                Button("Drop the change") { put(x, when: x.when, prompt: x.prompt, on: x.enabled, "Left as it was") }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("cloud-drop")
             }
-            if let w = x.what { Text(w).font(.nx(.callout)).foregroundStyle(Kit.muted) }
-            Toggle("On", isOn: Binding(get: { x.onNow }, set: { v in put(x, when: x.whenNow, prompt: x.edit?.prompt ?? x.prompt, on: v, "\(v ? "On" : "Off") from the next daily run") }))
-                .accessibilityIdentifier("cloud-on")
-            LabeledContent("Model", value: x.model)
-            if let last = x.last { LabeledContent("Last run", value: x.ok == false ? "\(last), failed" : last) }
-            if let note { Text(note).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("cloud-note") }
         }
-        Section("When") {
-            TextField("Every day at 7:30 AM", text: $when).accessibilityIdentifier("cloud-when")
+        if let w = x.what { Text(w).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+        Toggle("On", isOn: Binding(get: { x.onNow }, set: { v in put(x, when: x.whenNow, prompt: x.edit?.prompt ?? x.prompt, on: v, "\(v ? "On" : "Off") from the next daily run") }))
+            .font(.nx(.subheadline))
+            .accessibilityIdentifier("cloud-on")
+        if let note { Text(note).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("cloud-note") }
+        DetailFacts([DetailFact("Model", x.model), DetailFact("Last run", x.last.map { x.ok == false ? "\($0), failed" : $0 })])
+        DetailPart("When") {
+            TextField("Every day at 7:30 AM", text: $when).textFieldStyle(KitFieldStyle()).accessibilityIdentifier("cloud-when")
         }
-        Section("Prompt") {
+        DetailPart("Prompt") {
             if x.prompt == nil {
-                Text("The daily run hasn’t listed its prompt.").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                Text("The daily run hasn’t listed its prompt.").foregroundStyle(Kit.muted)
             } else {
-                TextEditor(text: $prompt).font(.system(.footnote, design: .monospaced)).frame(minHeight: 220).accessibilityIdentifier("cloud-prompt")
+                TextEditor(text: $prompt).font(.system(.footnote, design: .monospaced)).frame(minHeight: 220)
+                    .scrollContentBackground(.hidden)
+                    .padding(8)
+                    .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                    .accessibilityIdentifier("cloud-prompt")
             }
         }
         if changed(x) {
-            Section {
-                Button("Save for the next daily run") { put(x, when: when, prompt: x.prompt == nil ? nil : prompt, on: x.onNow, "Kept: the next daily run applies it") }
-                    .fontWeight(.semibold)
-                    .accessibilityIdentifier("cloud-save")
-            }
+            Button("Save for the next daily run") { put(x, when: when, prompt: x.prompt == nil ? nil : prompt, on: x.onNow, "Kept: the next daily run applies it") }
+                .softButton()
+                .accessibilityIdentifier("cloud-save")
         }
     }
 
@@ -455,4 +471,36 @@ struct CloudJobPage: View {
         note = said
         read()
     }
+}
+
+// MARK: Windows' tasks
+
+/// The computers' own scheduled tasks, only to read.
+struct WindowsTasksPage: View {
+    @Environment(NexusStore.self) private var store
+    let close: () -> Void
+    private var now: ClaudeNow { .shared }
+
+    var body: some View {
+        Detail("Windows’ scheduled tasks", id: "windows", onClose: close) {
+            Text("Only shown: Windows runs them, so change one in Task Scheduler on that computer.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            ForEach(now.windows) { w in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(w.name.replacingOccurrences(of: "\\", with: " › ")).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                    Text("\(w.device) · \(w.runs) run\(w.runs == 1 ? "" : "s") this month · last \(ClaudeDay.dayName(String(w.last.prefix(10)), today: store.today))")
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    if let f = w.failed { Text(f).font(.nx(.footnote)).foregroundStyle(.orange) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("windows-task")
+            }
+        }
+    }
+}
+
+/// the list's group a job stands in, over its name at the side
+private struct JobGroupName: View {
+    let name: String
+    var body: some View { Text(name).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
 }

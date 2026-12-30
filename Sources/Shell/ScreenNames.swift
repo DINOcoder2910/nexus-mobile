@@ -48,6 +48,7 @@ extension Screen {
         case "history": return .history
         case "notices": return .notices
         case "money": return .money
+        case "paying": return .paying
         case "books": return .books
         case "library": return .library
         case "voice": return .voice
@@ -55,6 +56,7 @@ extension Screen {
         case "second": return .second
         case "mytools": return .mytools("")
         case "brainMap": return .brainMap("")
+        case "brainList": return .brainList
         case "subject": return aClass.map { .subject($0) }
         case "project": return aProject.map { .subject($0) }
         case "studyPage": return aClass.map { .studyPage($0) }

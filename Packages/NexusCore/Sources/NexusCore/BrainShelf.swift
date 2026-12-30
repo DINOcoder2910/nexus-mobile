@@ -19,6 +19,8 @@ public extension Brain {
         public var topics: [String]
         public var place: String?
         public var body: String
+        /// Claude has given it its title and its people and topics (brain.rs `sorted`)
+        public var isSorted: Bool = false
         /// the day it was kept (the first ten of `added`)
         public var day: String { String(added.prefix(10)) }
         /// the words in one line, cut (brain.rs summary's excerpt)
@@ -95,7 +97,7 @@ public extension Brain {
         let dated: Bool = stem.count > 11 && Days.isIso(String(stem.prefix(10)))
         let fallback: String = dated ? String(stem.dropFirst(11)) : stem
         return Item(id: one("id") ?? path, path: path, title: one("title") ?? fallback, added: one("added") ?? "", from: one("from") ?? "",
-                    kind: one("kind") ?? "note", url: one("url"), file: one("file"), topics: m["topics"] ?? [], place: one("place"), body: body)
+                    kind: one("kind") ?? "note", url: one("url"), file: one("file"), topics: m["topics"] ?? [], place: one("place"), body: body, isSorted: one("sorted") == "true")
     }
 
     /// Newest first: by `added`, then by path (brain.rs items).
@@ -233,6 +235,40 @@ public extension Brain {
     /// The days anything was kept or added to the library, newest first; "" (no day) last.
     static func days(_ items: [Item], _ papers: [LibraryPaper]) -> [String] {
         Set(items.map(\.day) + papers.map(\.day)).sorted(by: >)
+    }
+
+    /// The heading a day stands under in the list (the laptop's byWhen): Today, Yesterday, This week, then its month.
+    static func heading(_ day: String, today: String) -> String {
+        guard Days.isIso(day) else { return "Earlier" }
+        if day == today { return "Today" }
+        if day == Days.add(today, -1) { return "Yesterday" }
+        if day >= Days.add(today, -6) { return "This week" }
+        let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        let month = months[max(0, min(11, (Int(day.dropFirst(5).prefix(2)) ?? 1) - 1))]
+        return day.prefix(4) == today.prefix(4) ? month : "\(month) \(day.prefix(4))"
+    }
+
+    struct When: Equatable, Sendable, Identifiable {
+        public var head: String, days: [String]
+        public var id: String { head }
+    }
+
+    /// Those headings in turn, each with its days (`days`: newest first).
+    static func byWhen(_ days: [String], today: String) -> [When] {
+        var out: [When] = []
+        for d in days {
+            let head = heading(d, today: today)
+            if out.last?.head == head { out[out.count - 1].days.append(d) } else { out.append(When(head: head, days: [d])) }
+        }
+        return out
+    }
+
+    /// What a page says under its name: "12 things kept, last one today".
+    static func keptLine(_ items: [Item], today: String) -> String {
+        guard let last = items.map(\.day).max() else { return "Nothing kept yet" }
+        let n = items.count == 1 ? "1 thing kept" : "\(items.count) things kept"
+        if last.isEmpty { return n }
+        return "\(n), last one \(last == today ? "today" : last == Days.add(today, -1) ? "yesterday" : Days.label(last))"
     }
 
     /// A source's second line: "Research · to read · Chemistry IA · #IA".

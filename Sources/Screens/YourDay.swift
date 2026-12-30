@@ -339,7 +339,10 @@ struct FinalsStrip: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 if r["days"]?.int == 0 { PaperDayCard(r: r, now: DayLibrary.shared.now) }
             }
-            ForEach(Array(DayLibrary.shared.asks.enumerated()), id: \.offset) { _, a in ask(a) }
+            ForEach(Array(DayLibrary.shared.asks.enumerated()), id: \.offset) { _, a in
+                let id: String = a["id"]?.string ?? ""
+                FinalsAsk(a: a, note: Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 }), hard: Binding(get: { hard[id] ?? [] }, set: { hard[id] = $0 }))
+            }
             if !rows.isEmpty {
                 if rows.count == 1, let only = rows.first {
                     // one exam has the width: a small card left the rest of the line empty
@@ -359,72 +362,6 @@ struct FinalsStrip: View {
         .sheet(isPresented: $editing) { ExamsSheet() }
         .workstreamPrompts(wsActions, store: store)
         .onAppear { wsActions.made = { id in go(.subject(id)) } }
-    }
-
-    /// A paper that is over: how did it go? Well, okay or badly ticks it (`examSat`), and its subject stops pushing that paper.
-    private func ask(_ a: JSONValue) -> some View {
-        let id = a["id"]?.string ?? ""
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "checkmark.seal").foregroundStyle(store.color(workstream: a["ws"]?["id"]?.string))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("How did \(a["ws"]?["name"]?.str ?? "") \(a["paper"]?.string ?? "the paper") go?").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
-                    Text(DayWords.day(a["date"]?.string ?? "")).font(.nx(.caption)).foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            // a line on it and the topics that felt hard (optional), saved with how it went into the subject's Finals notes
-            WrittenField(text: Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 }), placeholder: "One line on it, if you like", size: 15, boxed: true, id: "exam-note")
-                .padding(.leading, 26)
-            let units: [String] = (a["units"]?.array ?? []).compactMap { $0.string }
-            if !units.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        Text("Felt hard").font(.nx(.caption)).foregroundStyle(.secondary)
-                        ForEach(units, id: \.self) { u in hardChip(id, u) }
-                    }
-                }
-                .padding(.leading, 26)
-            }
-            HStack(spacing: 8) {
-                ForEach(["well", "okay", "badly"], id: \.self) { f in
-                    Button(f.capitalized) { Task { await sat(id, f) } }
-                        .softButton().font(.nx(.subheadline))
-                        .accessibilityIdentifier("exam-felt-\(f)")
-                }
-            }
-            .padding(.leading, 26)
-        }
-        .padding(12)
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("finals-ask")
-    }
-
-    private func hardChip(_ id: String, _ u: String) -> some View {
-        let on: Bool = (hard[id] ?? []).contains(u)
-        return Button {
-            var list: [String] = hard[id] ?? []
-            if on { list.removeAll { $0 == u } } else { list.append(u) }
-            hard[id] = list
-        } label: {
-            Text(u).font(.nx(.caption)).padding(.horizontal, 8).padding(.vertical, 4)
-                .background(on ? Theme.accent.opacity(0.22) : Kit.hover, in: Capsule())
-                .foregroundStyle(Kit.ink)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("exam-hard-chip")
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    /// saves how it went with the line and hard topics; the backend keeps them in the subject's Finals notes.md and reshapes
-    /// the next paper's revision onto the days left (an older core takes only how it went)
-    private func sat(_ id: String, _ felt: String) async {
-        let line: String = (notes[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let topics: [JSONValue] = (hard[id] ?? []).map { .string($0) }
-        _ = await DayLibrary.shared.write("examSat", [("id", .string(id)), ("felt", .string(felt)), ("note", .string(line)), ("hard", .array(topics))], store: store)
-        notes[id] = nil
-        hard[id] = nil
     }
 
     /// An exam to come: how far off it is, what and when, that subject's practice due, and Plan revision. `width` nil fills the line.
@@ -476,22 +413,122 @@ struct FinalsStrip: View {
             .accessibilityIdentifier("finals-exam")
             InviteWaitLine(exam: examId, compact: true)
             if width != nil { Spacer(minLength: 0) }
-            revision(r, examId)
+            PlanRevision(r: r, added: $added)
         }
         .padding(16)
         .frame(width: width, alignment: .leading)
         .frame(maxWidth: width == nil ? .infinity : nil, maxHeight: width == nil ? nil : .infinity, alignment: .topLeading)
         .kitSurface(Kit.rests, radius: 16)
     }
+}
 
-    /// Plan revision (the laptop's FinalCard): one revision block a day on the free days before it, with Undo
-    private func revision(_ r: JSONValue, _ examId: String) -> some View {
+/// A paper that is over: how did it go? Well, okay or badly ticks it (`examSat`), and its subject stops pushing that paper. The finals
+/// strip's, and the side of Exams (which says the paper itself: `bare`).
+struct FinalsAsk: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
+    let a: JSONValue
+    /// the line typed and the topics tapped, until Well, Okay or Badly saves them
+    @Binding var note: String
+    @Binding var hard: [String]
+    var bare = false
+    /// once it is saved
+    var after: () async -> Void = {}
+
+    private var id: String { a["id"]?.string ?? "" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if bare {
+                Text("How did it go?").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+            } else { heading }
+            // a line on it and the topics that felt hard (optional), saved with how it went into the subject's Finals notes
+            WrittenField(text: $note, placeholder: "One line on it, if you like", size: 15, boxed: true, id: "exam-note")
+                .padding(.leading, bare ? 0 : 26)
+            let units: [String] = (a["units"]?.array ?? []).compactMap { $0.string }
+            if !units.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        Text("Felt hard").font(.nx(.caption)).foregroundStyle(.secondary)
+                        ForEach(units, id: \.self) { u in hardChip(u) }
+                    }
+                }
+                .padding(.leading, bare ? 0 : 26)
+            }
+            HStack(spacing: 8) {
+                ForEach(["well", "okay", "badly"], id: \.self) { f in
+                    Button(f.capitalized) { Task { await sat(f) } }
+                        .softButton().font(.nx(.subheadline))
+                        .accessibilityIdentifier("exam-felt-\(f)")
+                }
+            }
+            .padding(.leading, bare ? 0 : 26)
+        }
+        .padding(bare ? 0 : 12)
+        .background(bare ? .clear : Kit.rests, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("finals-ask")
+    }
+
+    private var heading: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "checkmark.seal").foregroundStyle(store.color(workstream: a["ws"]?["id"]?.string))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("How did \(a["ws"]?["name"]?.str ?? "") \(a["paper"]?.string ?? "the paper") go?").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                Text(DayWords.day(a["date"]?.string ?? "")).font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+    }
+
+    private func hardChip(_ u: String) -> some View {
+        let on: Bool = hard.contains(u)
+        return Button {
+            if on { hard.removeAll { $0 == u } } else { hard.append(u) }
+        } label: {
+            Text(u).font(.nx(bare ? .footnote : .caption)).padding(.horizontal, 8).padding(.vertical, 4)
+                .frame(minHeight: bare ? space.tap : nil)
+                .background(on ? Theme.accent.opacity(0.22) : Kit.hover, in: Capsule())
+                .foregroundStyle(Kit.ink)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("exam-hard-chip")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// saves how it went with the line and hard topics; the backend keeps them in the subject's Finals notes.md and reshapes
+    /// the next paper's revision onto the days left (an older core takes only how it went)
+    private func sat(_ felt: String) async {
+        let line: String = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let topics: [JSONValue] = hard.map { .string($0) }
+        let saved = await DayLibrary.shared.write("examSat", [("id", .string(id)), ("felt", .string(felt)), ("note", .string(line)), ("hard", .array(topics))], store: store)
+        guard saved != nil else { return }
+        note = ""
+        hard = []
+        await after()
+    }
+}
+
+/// Plan revision (the laptop's FinalCard): one revision block a day on the free days before it, with Undo. On its card in the finals
+/// strip, and in the side of Exams.
+struct PlanRevision: View {
+    @Environment(NexusStore.self) private var store
+    let r: JSONValue
+    /// the revision days just added, per exam id, for its Undo (examsUnplan)
+    @Binding var added: [String: [String]]
+    /// beside other buttons, their size
+    var side = false
+    var after: () async -> Void = {}
+
+    private var examId: String { r["id"]?.string ?? "" }
+
+    var body: some View {
         let planned = r["planned"]?.int ?? 0
-        return HStack(spacing: 10) {
+        HStack(spacing: 10) {
             Button { Task { await planRevision(examId, name: r["ws"]?["name"]?.str ?? "") } } label: {
                 Label("Plan revision", systemImage: "calendar.badge.plus").labelStyle(.titleAndIcon)
             }
-            .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+            .modifier(PlanLook(side: side))
             .disabled((r["free"]?.int ?? 0) == 0 || !store.snapshot.isDataFolder)
             .accessibilityIdentifier("final-plan")
             if let ids = added[examId] {
@@ -512,6 +549,7 @@ struct FinalsStrip: View {
             store.didWrite(listChanged: true)
             store.reload()
             await DayLibrary.shared.load(store)
+            await after()
             if ids.isEmpty { store.toast = .init(message: "No free day left before it"); return }
             added[id] = ids
             store.toast = .init(message: "Planned \(ids.count) revision day\(ids.count == 1 ? "" : "s") for \(name)")
@@ -527,10 +565,18 @@ struct FinalsStrip: View {
             store.didWrite(listChanged: true)
             store.reload()
             await DayLibrary.shared.load(store)
+            await after()
             store.toast = .init(message: "Took the revision days away")
         } catch {
             store.toast = .init(message: "Could not undo it: \((error as? SharedBackend.Failure)?.description ?? error.localizedDescription)")
         }
+    }
+}
+
+private struct PlanLook: ViewModifier {
+    let side: Bool
+    func body(content: Content) -> some View {
+        if side { content.softButton() } else { content.buttonStyle(KitButtonStyle(kind: .tone, small: true)) }
     }
 }
 

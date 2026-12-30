@@ -13,7 +13,7 @@ extension Client {
     public var fact: String {
         let n = here.count
         let newest = [newestMac, newestWindows].compactMap { $0?.version }.max { Clients.compareVersions($0, $1) < 0 }
-        if let newest, n <= Self.many { return "version \(newest)" }
+        if let newest, n <= Self.many { return "version \(versionName(newest))" }
         return n == 0 ? "Nobody here yet" : n == 1 ? "1 person" : "\(n) people"
     }
 
@@ -57,7 +57,7 @@ extension Client {
         let order = by.keys.sorted { Clients.compareVersions($0, $1) > 0 }.prefix(3)
         return order.map { v in
             let lines = by[v] ?? []
-            return ClientVersionSent(version: v, title: lines.first { !$0.title.isEmpty }?.title ?? "", at: lines.first?.date, words: have(lines))
+            return ClientVersionSent(version: v, name: versionName(v), title: lines.first { !$0.title.isEmpty }?.title ?? "", at: lines.first?.date, words: have(lines))
         }
     }
 
@@ -80,9 +80,9 @@ extension Client {
             let coded = access.invites.contains { $0.person == p.id && $0.used.isEmpty }
             return ClientStanding(words: coded ? "Code not used yet" : "No computer yet")
         }
-        if let old = p.computers.first(where: \.behind) { return ClientStanding(words: "has \(old.version), behind") }
+        if let old = p.computers.first(where: \.behind) { return ClientStanding(words: "has \(versionName(old.version)), behind") }
         let newest = p.computers.map(\.version).max { Clients.compareVersions($0, $1) < 0 } ?? ""
-        return ClientStanding(words: "has \(newest)")
+        return ClientStanding(words: "has \(versionName(newest))")
     }
 }
 
@@ -102,6 +102,8 @@ public struct ClientStanding: Equatable, Sendable {
 public struct ClientVersionSent: Equatable, Sendable, Identifiable {
     public var id: String { version }
     public var version: String
+    /// "0.6"
+    public var name: String
     public var title: String
     public var at: Date?
     public var words: String

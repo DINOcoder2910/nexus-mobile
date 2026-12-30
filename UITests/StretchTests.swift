@@ -80,10 +80,13 @@ class StretchTests: XCTestCase {
 
     // MARK: the days as the app says them
 
+    /// (its day starts at 4 in the morning: a run past midnight is still on the day before)
+    let now = Date().addingTimeInterval(-4 * 3600)
+
     /// "25 Dec": the day `n` days from today.
     func day(_ n: Int) -> String {
         let c = Calendar(identifier: .gregorian)
-        let d = c.date(byAdding: .day, value: n, to: Date()) ?? Date()
+        let d = c.date(byAdding: .day, value: n, to: now) ?? now
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "d MMM"
@@ -93,7 +96,7 @@ class StretchTests: XCTestCase {
     /// The end of the week of the day `n` days from today, or the week after's when that day is a Sunday.
     func weekEnd(_ n: Int) -> Int {
         let c = Calendar(identifier: .gregorian)
-        let d = c.date(byAdding: .day, value: n, to: Date()) ?? Date()
+        let d = c.date(byAdding: .day, value: n, to: now) ?? now
         let sinceSunday: Int = c.component(.weekday, from: d) - 1
         return sinceSunday == 0 ? n + 6 : n + 7 - sinceSunday
     }
@@ -111,14 +114,33 @@ class StretchTests: XCTestCase {
     }
 
     /// A place on the row of days: the column's middle, near its top.
-    func column(_ n: Int, y: CGFloat = 18) -> XCUICoordinate {
-        let days = el("stretch-days")
+    /// On the iPad each class has its own row of days (Dec 28's lanes): this is the one with Math IA in it, which it leaves free later on.
+    func column(_ n: Int) -> XCUICoordinate {
+        let math = all("stretch").matching(NSPredicate(format: "label BEGINSWITH 'Math IA,'")).firstMatch
+        bring(math)
+        let y: CGFloat = math.frame.midY
+        let days = all("stretch-days").allElementsBoundByIndex.first { $0.frame.minY <= y && $0.frame.maxY >= y } ?? el("stretch-days")
         let each: CGFloat = days.frame.width / 7
         let x: CGFloat = each * (CGFloat(n) + 0.5)
-        return days.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+        return days.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y - days.frame.minY))
+    }
+
+    /// Scrolls the days until a bar is clear of the heads over them and the line at their foot.
+    func bring(_ bar: XCUIElement) {
+        let page = app.windows.firstMatch.frame
+        for _ in 0..<8 {
+            guard !phone, bar.exists else { return }
+            let y = bar.frame.midY
+            let low = y > page.maxY - 130, high = y < 320
+            if !low && !high { return }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: low ? 0.8 : 0.55))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: low ? 0.55 : 0.8)))
+            sleep(1)
+        }
     }
 
     func tapBar(_ label: String) {
+        bring(bar(label))
         bar(label).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(el("stretch-title").waitForExistence(timeout: 6), "a tap on “\(label)” didn't open it")
     }
@@ -141,6 +163,9 @@ class StretchTests: XCTestCase {
         go("Planner")
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
         if el("show-all").exists { el("show-all").tap(); sleep(1) }
+        // (on the iPad the open bank stands over the last days, and a press on them ticks its task)
+        if !phone && el("bank").exists { el("bank-toggle").tap(); sleep(1) }
+        defer { if !phone && !el("bank").exists { el("bank-toggle").tap() } }
         span("Week")
         see(name("Math IA", -1, 3), "the Planner doesn't show the bar that began yesterday")
         see(name("Physics IA", 2, 9), "the Planner doesn't show the bar that runs past the week")
@@ -161,6 +186,7 @@ class StretchTests: XCTestCase {
 
         // hold it and drag it a day on
         let math = bar(name("Math IA", -1, 3))
+        bring(math)
         let middle = math.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
         let each: CGFloat = el("stretch-days").frame.width / 7
         middle.press(forDuration: 0.7, thenDragTo: middle.withOffset(CGVector(dx: each, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.4)

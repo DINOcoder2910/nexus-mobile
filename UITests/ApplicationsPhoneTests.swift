@@ -1,7 +1,7 @@
 // covers: Sources/Applications/**, NC/{Apps,Season,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
-/// Applications on the iPhone (Nov 16 2026): from More, the Tracker (season, essays, write order), a school's page with its menu and
+/// Applications on the iPhone (Nov 16 2026): from More, the schools and the essays, a school's page with its menu and
 /// the site check, and Research. The screenshots ("phone-apps-…") are printed in the phone-check log. Skips itself on the iPad.
 final class ApplicationsPhoneTests: XCTestCase {
     let app = XCUIApplication()
@@ -43,34 +43,29 @@ final class ApplicationsPhoneTests: XCTestCase {
         let tracker = app.descendants(matching: .any)["apps-tab"]
         if !tracker.waitForExistence(timeout: 10) && row.exists && row.isHittable { row.tap() }
 
-        // the tracker
         XCTAssertTrue(tracker.waitForExistence(timeout: 15), "Applications didn't open")
         sleep(2)
-        shot("phone-apps-tracker")
-        // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc; its prompts on the board in violet
-        let sent = app.descendants(matching: .any)["apps-sent"].firstMatch
-        var looks = 0
-        while !(sent.exists && sent.isHittable) && looks < 9 { app.swipeUp(); sleep(1); looks += 1 }
-        XCTAssertTrue(sent.waitForExistence(timeout: 5), "the tracker has no Submitted essays")
-        XCTAssertTrue(app.descendants(matching: .any)["sent-doc-open"].firstMatch.exists, "the UC's final essays doc isn't there")
-        shot("phone-apps-submitted-essays")
-        app.swipeUp()
-        sleep(1)
-        XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
-        shot("phone-apps-tracker-lower")
+        shot("phone-apps-schools")
         // Your picks (Dec 22): a row for every school that lets you choose, and a set still to pick as one card on the board
-        XCTAssertTrue(app.buttons["apps-pick-columbia:long"].firstMatch.waitForExistence(timeout: 5), "Your picks has no row for Columbia")
+        app.appsTab("Essays")
+        XCTAssertTrue(app.buttons["apps-pick-columbia:long"].firstMatch.waitForExistence(timeout: 10), "Your picks has no row for Columbia")
         XCTAssertTrue(app.buttons["board-pick"].firstMatch.exists, "the set still to pick isn't one card on the board")
-        app.swipeDown()
-        app.swipeDown()
-        sleep(1)
+        XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
+        // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc, at the foot of the board
+        let sent = app.descendants(matching: .any)["apps-sent"].firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 5), "Essays has no Submitted essays")
+        XCTAssertTrue(app.descendants(matching: .any)["sent-doc-open"].firstMatch.exists, "the UC's final essays doc isn't there")
+        app.buttons["apps-more"].firstMatch.tap()
+        let toSent = app.buttons["Submitted essays"].firstMatch
+        XCTAssertTrue(toSent.waitForExistence(timeout: 5), "the menu has no Submitted essays")
+        toSent.tap()
+        sleep(2)
+        XCTAssertTrue(sent.isHittable, "the menu didn't go to the submitted essays")
+        shot("phone-apps-submitted-essays")
 
         // a school's page, its menu and the site check
-        let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
-        XCTAssertTrue(nw.waitForExistence(timeout: 10), "the tracker has no Northwestern")
-        looks = 0
-        while !nw.isHittable && looks < 12 { app.swipeDown(); sleep(1); looks += 1 }
-        nw.tap()
+        app.appsTab("Schools")
+        app.openSchoolPage("northwestern")
         let menu = app.descendants(matching: .any)["school-more"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")
         sleep(2)
@@ -197,15 +192,14 @@ final class ApplicationsPhoneTests: XCTestCase {
         shot("phone-apps-sitecheck")
         app.buttons["Cancel"].firstMatch.tap()
         sleep(1)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        sleep(1)
+        // back from its page, then from the school
+        for _ in 0..<2 { app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
 
         // Research: every school of the database and the list
-        let research = app.buttons["Research"].firstMatch
-        XCTAssertTrue(research.waitForExistence(timeout: 10), "no Research switch")
-        research.tap()
+        app.appsTab("Research")
         sleep(5)
         shot("phone-apps-research")
+        app.el("research-view").tap()
         let filters = app.buttons["Filters"].firstMatch
         if filters.waitForExistence(timeout: 3) {
             filters.tap()

@@ -391,12 +391,14 @@ struct StretchStrip: View {
     var look: StretchLook = .strip
     /// The lines between the days and today's wash (off where the screen has its own).
     var ruled = true
+    /// In a lane of the Planner: the cards come right under the bars.
+    var laned = false
 
     var body: some View {
         let from: String = days.first ?? "", to: String = days.last ?? ""
         let depth: Int = Stretches.depth(Stretches.lanes(board.rows(show), from: from, to: to))
         // a little room is left under the bars, to plan a new one
-        let under: CGFloat = depth > 0 ? 16 : 6
+        let under: CGFloat = laned ? 2 : depth > 0 ? 16 : 6
         let height: CGFloat = 4 + look.room(max(1, depth)) + under
         GeometryReader { g in
             ZStack(alignment: .topLeading) {
@@ -482,6 +484,16 @@ struct StretchRoom: View {
                 .frame(maxWidth: .infinity)
                 .anchorPreference(key: StretchRoomKey.self, value: .bounds) { $0 }
         }
+    }
+
+    /// The classes and projects with a bar over these days (PlannerShow's keys), in the bars' order.
+    static func places(_ board: StretchBoard, _ days: [String], _ show: PlannerShow) -> [String] {
+        var out: [String] = []
+        for r in Stretches.lanes(board.rows(show), from: days.first ?? "", to: days.last ?? "") {
+            let k = PlannerShow.key(r.row.place?.id)
+            if !out.contains(k) { out.append(k) }
+        }
+        return out
     }
 
     static func depth(_ board: StretchBoard, _ week: [String], _ show: PlannerShow = PlannerShow()) -> Int {

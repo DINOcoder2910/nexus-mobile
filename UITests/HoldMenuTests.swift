@@ -27,7 +27,7 @@ class HoldMenuTests: DayLoadTests {
         XCTAssertTrue(el("ev-linked-add").waitForNonExistence(timeout: 5), "the tasks page stayed")
 
         // in the list: deleted, and back with Undo
-        view("List")
+        view("Agenda")
         let line = callEvent()
         guard line.waitForExistence(timeout: 8) else { return XCTFail("the call isn't in the list") }
         reach(line)
