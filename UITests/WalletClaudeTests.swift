@@ -51,6 +51,11 @@ class WalletClaudeTests: XCTestCase {
         app.openPlace("claude", "go-p-claude")
         // (on the iPhone the tabs are a menu under the title)
         app.claudeTab("chats")
+        // (where there is room for one column, Chats is the list first: back to the talk going on, or a new one)
+        if !app.el("claude-input").waitForExistence(timeout: 3) {
+            let going = app.buttons["claude-chat-now"].firstMatch
+            if going.exists { going.tap() } else { app.buttons["claude-new-chat"].firstMatch.tap() }
+        }
         XCTAssertTrue(app.el("claude-input").waitForExistence(timeout: 10), "no conversation")
     }
     private func ask(_ words: String) {
