@@ -12,15 +12,19 @@ final class ClassHomePhoneTests: XCTestCase {
     }
 
     private func open(_ more: [String] = []) {
-        app.launchForTables(more)
+        app.launchForTables(["-NexusTestFresh", UUID().uuidString] + more)
         XCTAssertTrue(app.goStraight(to: "subject?class=chemistry-hl", until: app.el("home-tools")), "Chemistry HL's Home didn't open")
-        XCTAssertTrue(app.el("band-on").waitForExistence(timeout: 15), "the band doesn't say where the course is")
+        XCTAssertTrue(app.el("line-units").waitForExistence(timeout: 15), "no line says where the course is")
         sleep(1)
     }
 
     func testBandAndSections() {
         open(["-NexusTestDark"])
-        for id in ["class-start", "ws-menu", "band-now", "band-all-tools"] { XCTAssertTrue(app.el(id).isHittable, "no \(id)") }
+        for id in ["class-start", "ws-menu", "band-now"] { XCTAssertTrue(app.el(id).isHittable, "no \(id)") }
+        XCTAssertLessThan(app.el("fold-next").frame.minY, app.windows.firstMatch.frame.height * 0.4, "Next up starts too low")
+        tableShot("class-home-phone-shut-dark")
+        XCTAssertTrue(app.unfold("line-units"), "the units didn't open")
+        for id in ["band-all-tools"] { XCTAssertTrue(app.el(id).isHittable, "no \(id)") }
         let screen = app.windows.firstMatch.frame
         let themes = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'theme-blocks-'")).allElementsBoundByIndex
         XCTAssertGreaterThan(themes.count, 1, "no themes")
@@ -41,6 +45,7 @@ final class ClassHomePhoneTests: XCTestCase {
 
     func testAThemeListsItsUnits() {
         open(["-NexusTestDark"])
+        XCTAssertTrue(app.unfold("line-units"), "the units didn't open")
         let theme = app.el("theme-blocks-R3")
         app.slide(to: theme)
         theme.tap()

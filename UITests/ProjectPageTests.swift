@@ -163,10 +163,13 @@ class ProjectPageTests: XCTestCase {
 
         let standing = el("project-standing")
         XCTAssertTrue(standing.waitForExistence(timeout: 15), "the project's page has no stage")
+        // (the iPhone's stage line and How it's moving are shut)
+        XCTAssertTrue(app.unfold("line-stage"), "the stage line didn't open")
         XCTAssertTrue(el("project-stage").label.contains("Building"), "the stage: \(el("project-stage").label)")
         XCTAssertTrue(el("project-next-line").label.contains("Project pages on the iPad"), "the next milestone: \(el("project-next-line").label)")
         XCTAssertTrue(app.staticTexts["Show the log on the iPhone too?"].firstMatch.waitForExistence(timeout: 5), "the question waits")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "from Nexus Claude")).firstMatch.exists, "with who asked")
+        XCTAssertTrue(app.unfold("fold-moving"), "How it's moving didn't open")
         let pulse = el("project-pulse")
         XCTAssertTrue(pulse.waitForExistence(timeout: 5), "no How it's moving")
         XCTAssertTrue(pulse.label.contains("steps in two weeks"), "how it moves: \(pulse.label)")
@@ -179,6 +182,7 @@ class ProjectPageTests: XCTestCase {
         XCTAssertTrue(entry.exists, "no log")
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "days late")).firstMatch.exists, "a log entry's day is no deadline")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Widget slow", "problem, by its Claude")).firstMatch.exists, "the problem in the log")
+        openDays()
         let notebookEntry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Sync bench", "engineering notebook")).firstMatch
         reveal(notebookEntry)
         XCTAssertTrue(notebookEntry.exists, "the notebook entry says what it is")
@@ -295,9 +299,9 @@ class ProjectPageTests: XCTestCase {
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         if hide.exists && hide.isHittable { hide.tap() }
         inside = "project-log"
+        if phone { let filter = el("log-filter"); bringNear(filter, at: 0.4); reveal(filter); filter.tap() }
         let pages = app.buttons["Engineering notebook"].firstMatch
-        bringNear(pages, at: 0.4)
-        reveal(pages)
+        if phone { _ = pages.waitForExistence(timeout: 5) } else { bringNear(pages, at: 0.4); reveal(pages) }
         XCTAssertTrue(pages.exists, "no Engineering notebook tab")
         pages.tap()
         let newEntry = el("project-notebook-new")
@@ -319,15 +323,22 @@ class ProjectPageTests: XCTestCase {
         shot("project-notebook-added")
     }
 
+    /// Every day of the iPhone's log open (the iPad's don't fold).
+    func openDays() {
+        guard phone else { return }
+        let days = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'fold-log-'"))
+        for id in days.allElementsBoundByIndex.map(\.identifier) { app.unfold(id) }
+    }
+
     private func openPage(_ more: [String]) {
-        app.launchArguments = ["-NexusTestProject", "-NexusTestSlowToast"] + more
+        app.launchArguments = ["-NexusTestProject", "-NexusTestSlowToast", "-NexusTestFresh", UUID().uuidString] + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         ask.answerIfAsked()
         app.open(URL(string: "nexus://project/nexus")!)
-        XCTAssertTrue(el("project-stage").waitForExistence(timeout: 30), "nexus://project/nexus didn't open the project's page")
+        XCTAssertTrue(el(phone ? "line-stage" : "project-stage").waitForExistence(timeout: 30), "nexus://project/nexus didn't open the project's page")
         sleep(1)
     }
 
@@ -335,6 +346,7 @@ class ProjectPageTests: XCTestCase {
     func testTheRedrawnPage() {
         openPage(["-NexusTestDark"])
         shot("project-normal-dark")
+        XCTAssertTrue(app.unfold("line-stage"), "the stage line didn't open")
         // the line keeps the day each stage began
         XCTAssertTrue(el("project-stage").label.hasPrefix("Building, since "), "the stage and its day: \(el("project-stage").label)")
         let testing = el("project-step-testing")
@@ -355,17 +367,28 @@ class ProjectPageTests: XCTestCase {
         el("detail-close").tap()
         XCTAssertTrue(el("detail-close").waitForNonExistence(timeout: 8), "the brief didn't close")
 
-        let problems = app.buttons["Problems"].firstMatch
-        reveal(problems)
-        problems.tap()
+        logShows("Problems")
         let entries = app.descendants(matching: .any).matching(identifier: "project-log-entry")
         let only = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: entries)
         XCTAssertEqual(XCTWaiter().wait(for: [only], timeout: 8), .completed, "Problems shows \(entries.count) entries")
         XCTAssertFalse(el("decision").exists, "a decision under Problems")
-        app.buttons["Everything"].firstMatch.tap()
+        logShows("Everything")
+        openDays()
         XCTAssertTrue(el("decision").waitForExistence(timeout: 8), "the brief's decision isn't in the stream")
         reveal(el("project-photo"))
         shot("project-log-dark")
+    }
+
+    /// The log's kind: a tab on the iPad, in the heading's menu on the iPhone.
+    private func logShows(_ kind: String) {
+        if phone {
+            let filter = el("log-filter")
+            reveal(filter)
+            filter.tap()
+        }
+        let b = app.buttons[kind].firstMatch
+        if phone { XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(kind) in the menu") } else { reveal(b) }
+        b.tap()
     }
 
     func testCompact() {
@@ -408,6 +431,7 @@ class ProjectPageTests: XCTestCase {
         let standing = el("project-standing")
         XCTAssertTrue(standing.waitForExistence(timeout: 15), "the course's page has no stage")
         XCTAssertTrue(standing.label.contains("A PLC course on Coursera"), "the goal: \(standing.label)")
+        XCTAssertTrue(app.unfold("fold-log"), "the course's log didn't open")
         let entry = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Week 1")).firstMatch
         reveal(entry)
         XCTAssertTrue(entry.exists, "the log's entry")
