@@ -65,10 +65,12 @@ public enum ClaudeDo {
         public var closeTab: String?
         public var showTab: String?
         public var openAgain: [String]?
+        /// a change in the Wallet: only the name of what takes it back, which the app holds while the Wallet is open (WalletClaude.Back)
+        public var wallet: String?
         public init(duet: String? = nil, brain: String? = nil, path: String? = nil, before: String? = nil, after: String? = nil,
-                    calendar: [CalendarStep]? = nil, closeTab: String? = nil, showTab: String? = nil, openAgain: [String]? = nil) {
+                    calendar: [CalendarStep]? = nil, closeTab: String? = nil, showTab: String? = nil, openAgain: [String]? = nil, wallet: String? = nil) {
             self.duet = duet; self.brain = brain; self.path = path; self.before = before; self.after = after
-            self.calendar = calendar; self.closeTab = closeTab; self.showTab = showTab; self.openAgain = openAgain
+            self.calendar = calendar; self.closeTab = closeTab; self.showTab = showTab; self.openAgain = openAgain; self.wallet = wallet
         }
     }
 
@@ -107,6 +109,7 @@ public enum ClaudeDo {
 
     /// What the conversation shows while a tool runs, and for one that only reads.
     public static func line(_ tool: String, _ json: String) -> String {
+        if let l = WalletClaude.line(tool) { return l }
         let i = (try? input(json)) ?? .object([])
         switch tool {
         case "task_find": return "Finding the tasks"
@@ -482,8 +485,8 @@ public enum ClaudeDo {
 
     // MARK: what Claude is told
 
-    /// The prompt's part about doing things. `tabs`: this window has web tabs to arrange (the iPad).
-    public static func prompt(tabs: Bool) -> String {
+    /// The prompt's part about doing things. `tabs`: this window has web tabs to arrange (the iPad). `wallet`: there is a Wallet on this device.
+    public static func prompt(tabs: Bool, wallet: Bool = false) -> String {
         let web = tabs
             ? #"- web_tabs {}: the web pages open in his tabs, by number. web_tabs_do {"action": "open" ("url"), "show" ("tab") or "close" ("tabs": [numbers])}."#
             : "- web_tabs {}: the web page open in the Browser."
@@ -501,6 +504,6 @@ public enum ClaudeDo {
         Changes to tasks go through task_change, never through an edit of a tasks.yaml or inbox.yaml. The one exception: when his message asks you to propose task changes for him to look over (as the commands do), use edits, which wait for his Accept. Notes and other files still change with <edit> and <write>.
         Apart from the calendar, a do change runs at once and shows under your answer with Undo. So don't ask first for something he asked for: do it, then say in a few words what you changed. Don't make changes he didn't ask for.
         You can't send anything from here: no email, no WhatsApp or other message, no invitation. When he wants one, write its words in your reply for him to copy and send.
-        """
+        """ + (wallet ? "\n" + WalletClaude.prompt : "")
     }
 }

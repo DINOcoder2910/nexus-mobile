@@ -23,6 +23,7 @@ final class EconPhoneTests: XCTestCase {
 
     /// Taps a row of a list, scrolling it into the top 70% of the screen (BankPhoneTests' way).
     func tap(_ id: String, _ why: String) {
+        if app.studyTap(id) { return }
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // (Go, where Study is a tile, is a scroll view, not a list)
@@ -47,6 +48,7 @@ final class EconPhoneTests: XCTestCase {
 
     /// Scrolls the page until the element is on screen, clear of the foot (a drag also puts the keyboard away).
     func reveal(_ e: XCUIElement, _ why: String) {
+        if app.studyShow(e) { return }
         XCTAssertTrue(e.waitForExistence(timeout: 10), why)
         if app.keyboards.count > 0 { scrollPage(); sleep(1) }
         var swipes = 0

@@ -147,7 +147,7 @@ class BrowserTests: XCTestCase {
         let add = app.buttons["Add a note…"].firstMatch
         // (on a slow Mac the hold can end as a tap, which opens the site: back to the start page and hold again, PR 183 run 2)
         if !add.waitForExistence(timeout: 5) {
-            if !pin.exists { el("browser-start").tap() }
+            if !pin.exists { app.browserTool("browser-start").tap() }
             XCTAssertTrue(pin.waitForExistence(timeout: 10), "no way back to the Chemguide pin")
             pin.press(forDuration: 1.8)
         }
@@ -201,7 +201,7 @@ class BrowserTests: XCTestCase {
         app.buttons["Unit 9 · Employment and Inflation"].firstMatch.tap()
         let guideBar = el("browser-address")
         XCTAssertTrue(waitValue(guideBar, "docs.google.com/document/d/g9"), "the guide didn't open in the tab: \(guideBar.value as? String ?? "")")
-        el("browser-start").tap()
+        app.browserTool("browser-start").tap()
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 10), "the start page didn't come back after a guide")
         // another space has its own sites
         el("browser-space-physics-hl").tap()
@@ -222,11 +222,11 @@ class BrowserTests: XCTestCase {
         shot("browser-read-later")
         el("browser-reader-open").tap()
         // the page, then the star and ⋯ › Read later
-        let star = el("browser-star")
-        XCTAssertTrue(star.waitForExistence(timeout: 10), "the page didn't open")
+        XCTAssertTrue(waitValue(el("browser-address"), "http"), "the page didn't open")
         XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 30), "the page isn't shown")
-        star.tap()
-        XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
+        app.browserTool("browser-star").tap()
+        XCTAssertTrue(waitLabel(app.browserTool("browser-star"), "Remove bookmark"), "the star didn't bookmark the page")
+        app.closeBrowserMenu()
         shot("browser-page")
         // a link to an app (a sign-in going back to it) asks first; Cancel leaves the page as it is
         app.webViews.links["Back to the app"].firstMatch.tap()
@@ -237,7 +237,7 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 5), "the page went away with the question")
         reader()
         // ⋯ › Translate › Spanish: Google's copy at the page's own address; Show original goes back
-        el("browser-menu").tap()
+        if Self.forPhone { _ = app.browserTool("browser-voice-menu") /* under More */ } else { el("browser-menu").tap() }
         let translate = app.buttons["Translate"].firstMatch
         XCTAssertTrue(translate.waitForExistence(timeout: 5), "no Translate in ⋯")
         translate.tap()
@@ -247,13 +247,13 @@ class BrowserTests: XCTestCase {
         let address = el("browser-address")
         XCTAssertTrue(waitValue(address, "translate.goog"), "the page didn't go to its translation: \(address.value as? String ?? "")")
         shot("browser-translated")
-        el("browser-menu").tap()
+        if Self.forPhone { _ = app.browserTool("browser-voice-menu") /* under More */ } else { el("browser-menu").tap() }
         let original = app.buttons["Show original"].firstMatch
         XCTAssertTrue(original.waitForExistence(timeout: 5), "no Show original on a translated page")
         original.tap()
         sleep(2)
         XCTAssertFalse((address.value as? String ?? "").contains("translate.goog"), "Show original didn't go back to the page")
-        el("browser-start").tap()
+        app.browserTool("browser-start").tap()
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 5), "the start page didn't come back")
         // (Dec 23 2026) the bookmarks by folder are in the library, behind the start page's door
         let door = el("browser-door-bookmarks")
@@ -287,9 +287,7 @@ class BrowserTests: XCTestCase {
     /// test page), Contents going to a heading, how far through, the Look menu, Listen marking the part it reads at a speed that is
     /// kept, and opening again where he stopped (From the start goes back).
     func reader() {
-        let open = el("browser-reader-btn")
-        XCTAssertTrue(open.exists, "no Reader button on the page")
-        open.tap()
+        app.browserTool("browser-reader-btn").tap()
         XCTAssertTrue(el("browser-reader").waitForExistence(timeout: 10), "Reader didn't open on the page")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Raising the pressure (part 1)'")).firstMatch.waitForExistence(timeout: 5), "Reader doesn't show the page's words")
         let left = el("reader-left")
@@ -326,14 +324,14 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(app0.waitForExistence(timeout: 5), "the Look menu has no Like the app")
         app0.tap()
         el("reader-close").tap()
-        XCTAssertTrue(open.waitForExistence(timeout: 10), "Back to the page didn't close Reader")
-        open.tap()
+        XCTAssertTrue(el("browser-reader").waitForNonExistence(timeout: 10), "Back to the page didn't close Reader")
+        app.browserTool("browser-reader-btn").tap()
         let resume = el("reader-resume")
         XCTAssertTrue(resume.waitForExistence(timeout: 10), "Reader didn't open where he stopped")
         shot("browser-reader-resume")
         resume.tap()
         el("reader-close").tap()
-        XCTAssertTrue(open.waitForExistence(timeout: 10), "Reader didn't close")
+        XCTAssertTrue(el("browser-address").waitForExistence(timeout: 10), "Reader didn't close")
     }
 
     /// Browser round 9 (Dec 12 2026): the start page shows "On your laptop", the page the laptop sent here first ("Sent from your
@@ -378,7 +376,7 @@ class BrowserTests: XCTestCase {
         more.tap()
         XCTAssertTrue(el("browser-laptop-tab-4").waitForExistence(timeout: 5), "the laptop's other tabs didn't show")
         el("browser-laptop-tab-1").tap()
-        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the laptop's tab didn't open here")
+        XCTAssertTrue(waitValue(el("browser-address"), "http"), "the laptop's tab didn't open here")
         el("browser-menu").tap()
         let send = el("browser-send-laptop")
         XCTAssertTrue(send.waitForExistence(timeout: 5), "no Send to your laptop in ⋯")
@@ -394,6 +392,8 @@ class BrowserTests: XCTestCase {
         launch(dark: false)
         openBrowser()
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 15), "the Browser's start page didn't show")
+        // (on the iPhone the laptop's are the other side of the tabs page)
+        if phone { el("browser-tabs").tap() }
         let list = el("browser-laptop-tabs")
         XCTAssertTrue(list.waitForExistence(timeout: 10), "no laptop tabs button in the bar")
         list.tap()
@@ -404,7 +404,7 @@ class BrowserTests: XCTestCase {
         XCTAssertFalse(el("browser-laptop-list-3").exists, "the closed tab is still listed")
         shot("browser-laptop-tab-closed")
         el("browser-laptop-list-0").tap()
-        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the laptop's tab didn't open here")
+        XCTAssertTrue(waitValue(el("browser-address"), "http"), "the laptop's tab didn't open here")
         el("browser-menu").tap()
         let find = el("browser-find")
         XCTAssertTrue(find.waitForExistence(timeout: 5), "no Find on page in ⋯")
@@ -420,8 +420,7 @@ class BrowserTests: XCTestCase {
         openBrowser()
         let address = el("browser-address")
         XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
-        address.tap()
-        address.typeText("https://www.youtube.com/watch?v=abc123XYZ\n")
+        app.typeAddress("https://www.youtube.com/watch?v=abc123XYZ\n")
         let close = el("browser-video-close")
         XCTAssertTrue(close.waitForExistence(timeout: 15), "the video didn't open with its pane")
         XCTAssertTrue(waitLabel(el("yt-title"), "Vectors in 3D", 20), "the video's title isn't beside it")
@@ -438,14 +437,13 @@ class BrowserTests: XCTestCase {
         openBrowser()
         let address = el("browser-address")
         XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
-        address.tap()
-        address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
+        app.typeAddress("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
         let copy = el("browser-quizlet")
-        XCTAssertTrue(copy.waitForExistence(timeout: 15), "no Copy to flashcards on a Quizlet set's page")
+        if !phone { XCTAssertTrue(copy.waitForExistence(timeout: 15), "no Copy to flashcards on a Quizlet set's page") }
         XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 30), "the set's page isn't shown")
         shot("browser-quizlet")
         let into = { () -> XCUIElement in
-            copy.tap()
+            self.app.browserTool("browser-quizlet").tap()
             let byId = self.el("browser-quizlet-to-chemistry-hl")
             if byId.waitForExistence(timeout: 5) { return byId }
             return self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).element(boundBy: max(0, self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).count - 1))

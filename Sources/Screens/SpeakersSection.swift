@@ -1,100 +1,273 @@
 import SwiftUI
 import NexusCore
 
-/// Speakers on the iPad and iPhone (Settings › Smart home, the last section; NC/Speakers.swift; the laptop's Speakers section):
-/// his HomePod Cast app inside Nexus. The laptop plays its sound, or Spotify's, on his HomePods, the Beosound A5 and the Echo; here
-/// each speaker plays or stops with a tap, a slider sets its volume, and Play on all / Stop do them all. Asked through the hub
-/// (POST /v2/ask, kind "speakers"), answered by Nexus on the laptop while it is open. Study music (Dec 22) picks the speakers his
-/// study playlist plays on when a study timer starts, as on the laptop. `-NexusTestSmartHome` answers from
-/// SpeakersDemo, without a hub.
+/// Speakers on Smart home (NC/Speakers.swift; the laptop's desktop/src/smarthome/Speakers.tsx): his HomePod Cast app inside Nexus. The
+/// laptop plays its sound, or one app's, on his HomePods, the Beosound A5 and the Echo. A speaker's icon or Play here starts it, and
+/// its volume stands there while it plays; All speakers has the volume of all and opens what plays and the Bluetooth delay; Study music
+/// (Dec 22) has its switch and opens the speakers his study playlist plays on. Asked through the hub (POST /v2/ask, kind "speakers"),
+/// answered by Nexus on the laptop while it is open. `-NexusTestSmartHome` answers from SpeakersDemo, without a hub.
 @MainActor
 struct SpeakersSection: View {
+    /// goes up when the page is pulled down: the laptop is asked again
+    let pulls: Int
+    @Environment(\.dynamicTypeSize) private var type
     @State private var state: Speakers.State?
+    /// the laptop can't be asked: said in place of the rows
     @State private var problem: String?
+    /// a press that didn't go through: said above them
+    @State private var wrong: String?
+    @State private var apps: [Speakers.App] = []
     @State private var study: Speakers.Study?
     @State private var studyProblem: String?
     /// what the last pick did, and the picks before it (its Undo)
     @State private var studyDid: String?
     @State private var studyBefore: [String]?
+    /// Study music's switch just pressed, until the laptop has answered
+    @State private var studyPressed: Bool?
+    /// "all", "study" or a quiet speaker's id
+    @State private var open: String?
+    /// the Bluetooth delay he is setting, until it is sent
+    @State private var delay: Double?
+    @State private var width: CGFloat = 0
+    /// goes up with every press: an answer asked for before it is old news
+    @State private var acts = 0
+
+    private var beside: CGFloat? { Speakers.sliderWidth(column: width, large: type.isAccessibilitySize).map { CGFloat($0) } }
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 0) {
+            head
             if let p = problem {
-                Text(p).foregroundStyle(.secondary).accessibilityIdentifier("speakers-error")
+                said(p, bad: true).accessibilityIdentifier("speakers-error")
             } else if let s = state {
-                if let o = s.other {
-                    Text("\(o) is still open on the laptop and plays to the same speakers: quit it there, and Nexus takes over.")
-                        .foregroundStyle(.orange)
-                }
-                if !s.nowPlaying.isEmpty {
-                    Label(s.nowPlaying, systemImage: "music.note").accessibilityIdentifier("speakers-now")
-                }
-                if s.speakers.isEmpty {
-                    Text("No speakers found yet. Are they on the same Wi-Fi as the laptop?").foregroundStyle(.secondary)
-                }
-                ForEach(s.speakers) { p in
-                    SpeakerRow(speaker: p) { args in Task { await act(args) } }
-                }
-                HStack {
-                    if s.speakers.count > 1 {
-                        Button("Play on all") { Task { await act([("call", .string("play")), ("speakers", .string("all"))]) } }
-                            .softButton()
-                            .accessibilityIdentifier("speakers-all")
-                    }
-                    if !s.playing.isEmpty {
-                        Button("Stop") { Task { await act([("call", .string("stopAll"))]) } }
-                            .softButton()
-                            .accessibilityIdentifier("speakers-stop")
-                    }
-                    Spacer()
-                }
-                .accessibilityElement(children: .contain)
-                if !s.speakers.isEmpty { studyRow(s.speakers) }
+                rows(s)
             } else {
-                LoadingNote(what: "Looking for speakers")
+                LoadingNote(what: "Looking for speakers").padding(.vertical, 10)
             }
-        } header: {
-            Text("Speakers")
-        } footer: {
-            Text("The laptop's sound on your AirPlay and Bluetooth speakers. What plays is picked on the laptop (Smart home › Speakers).")
         }
-        .task { await load() }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .task(id: pulls) { await load() }
+        .task(id: state?.busy == true) { await follow() }
+        .task(id: delay) { await sendDelay() }
+    }
+
+    private func said(_ words: String, bad: Bool = false) -> some View {
+        Text(words).font(.nx(.subheadline)).foregroundStyle(bad ? Theme.soon : Kit.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 10)
+    }
+
+    @ViewBuilder private func rows(_ s: Speakers.State) -> some View {
+        if let w = wrong { said(w, bad: true).accessibilityIdentifier("speakers-error") }
+        if let o = s.other {
+            said("\(o) is still open on the laptop and plays to the same speakers: quit it there, and Nexus takes over.", bad: true)
+                .accessibilityIdentifier("speakers-other")
+        }
+        if s.speakers.isEmpty {
+            said(s.scanning ? "Looking for your speakers on the network…" : "No speakers found yet. Are they on the same Wi-Fi as the laptop?")
+                .accessibilityIdentifier("speakers-none")
+        } else {
+            ForEach(s.speakers) { p in SpeakerRow(speaker: p, beside: beside, open: opens(p.id), act: act) }
+            all(s)
+            studyRow(s.speakers)
+        }
+    }
+
+    private func opens(_ id: String) -> Binding<Bool> {
+        Binding(get: { open == id }, set: { open = $0 ? id : nil })
+    }
+
+    // ---- the head
+
+    private var head: some View {
+        HStack(spacing: 8) {
+            Text("Speakers").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            // whole words, then shorter ones, then a menu: whichever fits beside the name
+            ViewThatFits(in: .horizontal) {
+                buttons(short: false)
+                buttons(short: true)
+                HStack(spacing: 0) {
+                    if anyPlays { stop(short: true) }
+                    menu
+                }
+            }
+            .layoutPriority(1) // (beside a Spacer it would be offered half the room, and shorten too soon)
+        }
+        .frame(minHeight: 44)
+    }
+
+    private var anyPlays: Bool { problem == nil && state?.playing.isEmpty == false }
+    private var canPlayAll: Bool {
+        guard problem == nil, let s = state else { return false }
+        return s.speakers.count > 1 && s.playing.count < s.speakers.count
+    }
+
+    private func buttons(short: Bool) -> some View {
+        HStack(spacing: short ? 4 : 12) {
+            if canPlayAll {
+                Button(action: playAll) { word(short ? "Play all" : "Play on all") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Play on all")
+                    .accessibilityIdentifier("speakers-all")
+            }
+            if anyPlays { stop(short: short) }
+            Button(action: again) {
+                Image(systemName: "arrow.clockwise").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(state?.scanning == true)
+            .accessibilityLabel("Look for more speakers")
+            .accessibilityIdentifier("speakers-scan")
+        }
+    }
+
+    private func word(_ s: String) -> some View {
+        Text(s).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1).fixedSize()
+            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+    }
+
+    private func stop(short: Bool) -> some View {
+        Button { Task { await act([("call", .string("stopAll"))]) } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "stop.fill").font(.nx(.caption))
+                if !short { Text("Stop").font(.nx(.subheadline)).lineLimit(1).fixedSize() }
+            }
+            .foregroundStyle(Kit.ink)
+            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Stop")
+        .accessibilityIdentifier("speakers-stop")
+    }
+
+    private var menu: some View {
+        Menu {
+            if canPlayAll {
+                Button(action: playAll) { Label("Play on all", systemImage: "play") }.accessibilityIdentifier("speakers-all")
+            }
+            Button(action: again) { Label("Look for more speakers", systemImage: "arrow.clockwise") }
+                .disabled(state?.scanning == true)
+                .accessibilityIdentifier("speakers-scan")
+        } label: {
+            Image(systemName: "ellipsis").font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("More for speakers")
+        .accessibilityIdentifier("speakers-more")
+    }
+
+    private func playAll() { Task { await act([("call", .string("play")), ("speakers", .string("all"))]) } }
+
+    /// asks the laptop again, or, when it answers, has it look for more speakers
+    private func again() {
+        Task {
+            if state == nil { await load() } else { await act([("call", .string("scan"))]) }
+        }
+    }
+
+    // ---- all of them
+
+    @ViewBuilder private func all(_ s: Speakers.State) -> some View {
+        let name = s.speakers.count > 1 ? "All speakers" : "What plays"
+        let level = SpeakerLevel(value: s.master, name: "Volume of all the speakers", id: "speakers-master", dim: s.playing.isEmpty) { n in
+            await act([("call", .string("master")), ("value", .number(Double(n)))])
+        }
+        if let w = beside {
+            HomeItem(icon: "music.note", lit: !s.nowPlaying.isEmpty, name: name, words: Speakers.allWords(s), id: "speakers-now", open: opens("all")) {
+                level.frame(width: w)
+            } fold: { source(s) }
+        } else {
+            HomeItem(icon: "music.note", lit: !s.nowPlaying.isEmpty, name: name, words: Speakers.allWords(s), id: "speakers-now", open: opens("all")) {
+                EmptyView()
+            } fold: { source(s) }
+            level.padding(.leading, HomeItem<EmptyView, EmptyView>.indent)
+        }
+    }
+
+    /// what plays, and how the speakers keep together
+    private func source(_ s: Speakers.State) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text("Plays").font(.nx(.subheadline)).foregroundStyle(Kit.muted).accessibilityHidden(true)
+                Spacer(minLength: 0)
+                Picker("Plays", selection: Binding(get: { s.app ?? "" }, set: { id in
+                    Task { await act([("call", .string("app")), ("id", .string(id))]) }
+                })) {
+                    Text("Everything on the laptop").tag("")
+                    ForEach(Speakers.choices(apps, s)) { a in Text(a.active ? "\(a.name) (playing)" : a.name).tag(a.id) }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("speakers-app")
+            }
+            .frame(minHeight: 44)
+            if s.speakers.contains(where: { $0.kind == "bluetooth" }) {
+                Stepper(value: Binding(get: { delay ?? s.delay }, set: { delay = ($0 * 10).rounded() / 10 }), in: 0...5, step: 0.1) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Bluetooth delay").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                        Text(String(format: "%.1f seconds", delay ?? s.delay)).font(.nx(.footnote)).monospacedDigit().foregroundStyle(Kit.muted)
+                            .accessibilityIdentifier("speakers-delay-words")
+                    }
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("speakers-delay")
+            }
+            if s.app?.isEmpty == false, s.cable {
+                Toggle(isOn: Binding(get: { s.appLocal }, set: { on in Task { await act([("call", .string("appLocal")), ("value", .bool(on))]) } })) {
+                    Text("Also on the laptop").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                }
+                .tint(Theme.accent)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("speakers-local")
+            }
+            let place = Speakers.whereWords(s)
+            if !place.isEmpty { Text(place).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("speakers-where") }
+        }
+        .task { await loadApps() }
+    }
+
+    /// once he has left the delay alone for a moment
+    private func sendDelay() async {
+        guard let d = delay else { return }
+        try? await Task.sleep(for: .milliseconds(800))
+        guard !Task.isCancelled else { return }
+        // (a task of its own: the next press ends this one, and must not cut the ask off halfway)
+        await Task { await act([("call", .string("delay")), ("value", .number(d))]) }.value
+        if delay == d { delay = nil }
     }
 
     // ---- study music
 
     @ViewBuilder private func studyRow(_ speakers: [Speakers.Speaker]) -> some View {
         if let m = study {
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Study music", systemImage: "music.note.list")
-                FlowRow(spacing: 8) {
-                    ForEach(speakers) { p in studyChip(p, m) }
-                }
-                Text(studyDid ?? Speakers.studyWords(m))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("speakers-study-words")
-                if !m.error.isEmpty {
-                    Text("Last time: \(m.error)").font(.caption).foregroundStyle(.orange)
-                }
-                if let p = studyProblem {
-                    Text(p).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("speakers-study-error")
-                }
-                if let before = studyBefore {
-                    Button("Undo") { Task { await pick(before, undoing: true) } }
-                        .softButton()
-                        .accessibilityIdentifier("speakers-study-undo")
-                } else if !m.on {
-                    Button("Turn on study music") { Task { await setStudy([("on", .bool(true))]) } }
-                        .softButton()
-                        .accessibilityIdentifier("speakers-study-on")
+            HomeItem(icon: "leaf", name: "Study music", words: Speakers.studyLine(m, of: speakers), bad: !m.error.isEmpty, id: "speakers-study", open: opens("study")) {
+                Toggle("Study music", isOn: Binding(get: { studyPressed ?? m.on }, set: { on in
+                    studyPressed = on
+                    Task {
+                        await setStudy([("on", .bool(on))])
+                        studyPressed = nil
+                    }
+                }))
+                .labelsHidden()
+                .tint(Theme.accent)
+                .accessibilityIdentifier("speakers-study-on")
+            } fold: {
+                VStack(alignment: .leading, spacing: 10) {
+                    FlowRow(spacing: 8) {
+                        ForEach(speakers) { p in studyChip(p, m) }
+                    }
+                    Text(studyDid ?? Speakers.studyWords(m)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        .accessibilityIdentifier("speakers-study-words")
+                    if let before = studyBefore {
+                        Button("Undo") { Task { await pick(before, undoing: true) } }
+                            .softButton()
+                            .accessibilityIdentifier("speakers-study-undo")
+                    }
                 }
             }
-            .padding(.vertical, 4)
-            .accessibilityElement(children: .contain)
-        } else if let p = studyProblem {
-            Text(p).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("speakers-study-error")
         }
+        if let p = studyProblem { said(p, bad: true).accessibilityIdentifier("speakers-study-error") }
     }
 
     private func studyChip(_ p: Speakers.Speaker, _ m: Speakers.Study) -> some View {
@@ -102,7 +275,7 @@ struct SpeakersSection: View {
         return Button { Task { await pick(m.toggled(p)) } } label: {
             Text(p.name).modifier(BankChipLook(on: on))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .accessibilityLabel(p.name)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("speakers-study-" + p.id)
@@ -115,7 +288,7 @@ struct SpeakersSection: View {
         studyBefore = undoing ? nil : before
     }
 
-    /// asks the laptop to change study music; false when it couldn't (its words are shown under the speakers)
+    /// asks the laptop to change study music; false when it couldn't (its words are shown under Study music)
     @discardableResult
     private func setStudy(_ args: [(String, JSONValue)] = []) async -> Bool {
         let r: Result<Speakers.Study, SpeakersError>
@@ -159,7 +332,10 @@ struct SpeakersSection: View {
     }
 
     private func load() async {
-        switch await ask("speakersState") {
+        let asked = acts
+        let r = await ask("speakersState")
+        guard asked == acts else { return }
+        switch r {
         case .success(let s):
             if !s.ready {
                 state = nil
@@ -170,57 +346,120 @@ struct SpeakersSection: View {
             problem = nil
             if !s.speakers.isEmpty { await setStudy() }
         case .failure(let e):
-            problem = e.words
+            if !Task.isCancelled { problem = e.words }
         }
     }
 
+    /// while a speaker connects or the laptop looks for some, asks again every few seconds, for two minutes at most
+    private func follow() async {
+        for _ in 0..<40 {
+            guard state?.busy == true else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if Task.isCancelled { return }
+            let asked = acts
+            if case .success(let s) = await ask("speakersState"), asked == acts, s.ready { state = s }
+        }
+    }
+
+    private func loadApps() async {
+        if case .success(let text) = await send("speakersApps", []), case .success(let a) = Speakers.apps(text) { apps = a }
+    }
+
     private func act(_ args: [(String, JSONValue)]) async {
-        switch await ask("speakersDo", args) {
+        acts += 1
+        let mine = acts
+        let r = await ask("speakersDo", args)
+        switch r {
         case .success(let s):
-            state = s
-            problem = nil
+            // (pressed again since: that press's answer is the newer one)
+            if mine == acts { state = s }
+            wrong = nil
         case .failure(let e):
-            problem = e.words
+            wrong = e.words
         }
     }
 }
 
-/// one speaker: tap to play or stop it, drag for its volume
-struct SpeakerRow: View {
+/// One speaker: its icon or Play here starts it; while it plays its volume stands there (under the name where there is no room), and a
+/// press on the icon stops it. A quiet one opens to its volume.
+private struct SpeakerRow: View {
     let speaker: Speakers.Speaker
-    let act: ([(String, JSONValue)]) -> Void
-    @State private var level: Double = 50
+    /// how wide its slider stands beside the name; nil: under it
+    let beside: CGFloat?
+    let open: Binding<Bool>
+    let act: ([(String, JSONValue)]) async -> Void
+
+    private var icon: String { speaker.kind == "airplay" ? (speaker.on ? "hifispeaker.fill" : "hifispeaker") : "speaker.wave.2" }
+    private var press: HomePress {
+        HomePress(title: speaker.on ? "Stop \(speaker.name)" : "Play on \(speaker.name)", id: "speakers-toggle-" + speaker.id, run: flip)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Button {
-                    act([("call", .string(speaker.on ? "off" : "on")), ("id", .string(speaker.id))])
-                } label: {
-                    Image(systemName: speaker.kind == "airplay" ? (speaker.on ? "hifispeaker.fill" : "hifispeaker") : "speaker.wave.2")
-                        .font(.title2)
-                        .foregroundStyle(speaker.on ? Color.accentColor : Color.secondary)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(speaker.on ? "Stop \(speaker.name)" : "Play on \(speaker.name)")
-                .accessibilityIdentifier("speakers-toggle-" + speaker.id)
-                VStack(alignment: .leading) {
-                    Text(speaker.name)
-                    Text(Speakers.words(speaker))
-                        .font(.caption)
-                        .foregroundStyle(speaker.error.isEmpty || speaker.status == "playing" ? Color.secondary : Color.orange)
-                        .accessibilityIdentifier("speakers-state-" + speaker.id)
-                }
-                Spacer()
+        if !speaker.on {
+            HomeItem(icon: icon, press: press, name: speaker.name, words: Speakers.words(speaker), bad: Speakers.wrong(speaker),
+                     id: "speakers-state-" + speaker.id, open: open) {
+                Button("Play here", action: flip)
+                    .softButton()
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityLabel("Play here, \(speaker.name)")
+                    .accessibilityIdentifier("speakers-play-" + speaker.id)
+            } fold: { level }
+        } else if let w = beside {
+            playing { level.frame(width: w) }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                playing { EmptyView() }
+                level.padding(.leading, HomeItem<EmptyView, EmptyView>.indent)
             }
-            Slider(value: $level, in: 0...100, step: 1, onEditingChanged: { editing in
-                if !editing { act([("call", .string("volume")), ("id", .string(speaker.id)), ("value", .number(level.rounded()))]) }
-            })
-            .accessibilityLabel("\(speaker.name) volume")
         }
-        .padding(.vertical, 4)
-        .onAppear { level = Double(speaker.volume) }
-        .onChange(of: speaker.volume) { _, v in level = Double(v) }
+    }
+
+    private func playing<End: View>(@ViewBuilder _ end: @escaping () -> End) -> some View {
+        HomeItem(icon: icon, lit: true, press: press, name: speaker.name, words: Speakers.words(speaker), bad: Speakers.wrong(speaker),
+                 id: "speakers-name-" + speaker.id, wordsID: "speakers-state-" + speaker.id, end: end)
+    }
+
+    private var level: some View {
+        SpeakerLevel(value: speaker.volume, name: "\(speaker.name) volume", id: "speakers-volume-" + speaker.id) { n in
+            await act([("call", .string("volume")), ("id", .string(speaker.id)), ("value", .number(Double(n)))])
+        }
+    }
+
+    private func flip() {
+        open.wrappedValue = false
+        Task { await act([("call", .string(speaker.on ? "off" : "on")), ("id", .string(speaker.id))]) }
+    }
+}
+
+/// A volume: it follows the finger and is sent once, when let go. It then shows what the laptop says again.
+private struct SpeakerLevel: View {
+    let value: Int
+    let name: String
+    let id: String
+    /// nothing plays: drawn quiet
+    var dim = false
+    let send: (Int) async -> Void
+    /// where the finger left it, until the laptop has answered
+    @State private var held: Double?
+    /// goes up with each drag: an answer to the one before lets go of nothing
+    @State private var drags = 0
+
+    var body: some View {
+        Slider(value: Binding(get: { held ?? Double(value) }, set: { held = $0 }), in: 0...100) { editing in
+            if editing { drags += 1; return }
+            guard let to = held else { return }
+            let mine = drags
+            Task {
+                await send(Int(to.rounded()))
+                if mine == drags { held = nil }
+            }
+        }
+        .tint(dim ? Kit.faint : Theme.accent)
+        .frame(minHeight: 44)
+        .accessibilityLabel(name)
+        .accessibilityValue("\(Int((held ?? Double(value)).rounded()))%")
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -238,6 +477,12 @@ final class SpeakersDemo {
         One(id: "bt:echo", name: "Echo Show", kind: "bluetooth", on: false, volume: 50),
     ]
 
+    var master = 100
+    var app = "spotify.exe"
+    var delay = 1.8
+    var appLocal = false
+    static let apps = [("spotify.exe", "Spotify", true), ("chrome.exe", "Google Chrome", false)]
+
     var studyOn = false
     var studyNames: [String] = []
 
@@ -254,9 +499,11 @@ final class SpeakersDemo {
             list.append(.object([("id", .string(o.id)), ("name", .string(o.name)), ("kind", .string(o.kind)), ("on", .bool(o.on)),
                                  ("volume", .number(Double(o.volume))), ("status", .string(o.on ? "playing" : "idle")), ("error", .string("")), ("retries", .number(0))]))
         }
+        let name = Self.apps.first { $0.0 == app }?.1
         let r: JSONValue = .object([
-            ("ready", .bool(true)), ("speakers", .array(list)), ("master", .number(100)), ("app", .string("spotify.exe")), ("appName", .string("Spotify")),
-            ("nowPlaying", .object([("app", .string("Spotify")), ("title", .string("Khruangbin - Maria También"))])),
+            ("ready", .bool(true)), ("speakers", .array(list)), ("master", .number(Double(master))), ("app", .string(app)), ("appName", .string(name ?? "")),
+            ("delay", .number(delay)), ("cable", .bool(true)), ("appLocal", .bool(appLocal)), ("appStatus", .string(app.isEmpty ? "" : appLocal ? "local" : "parked")),
+            ("nowPlaying", .object([("app", .string(name ?? "All apps")), ("title", .string(app == "spotify.exe" ? "Khruangbin - Maria También" : ""))])),
         ])
         return JSONValue.object([("result", r)]).text
     }
@@ -264,6 +511,10 @@ final class SpeakersDemo {
     func answer(_ body: JSONValue) -> String {
         let a = body["args"]
         if body["what"]?.string == "studySpeakers" { return study(a) }
+        if body["what"]?.string == "speakersApps" {
+            let list: [JSONValue] = Self.apps.map { .object([("id", .string($0.0)), ("name", .string($0.1)), ("active", .bool($0.2))]) }
+            return JSONValue.object([("result", .array(list))]).text
+        }
         let id = a?["id"]?.string ?? ""
         switch a?["call"]?.string ?? "" {
         case "on": for i in all.indices where all[i].id == id { all[i].on = true }
@@ -271,6 +522,10 @@ final class SpeakersDemo {
         case "volume": for i in all.indices where all[i].id == id { all[i].volume = Int(a?["value"]?.number ?? 50) }
         case "play": for i in all.indices { all[i].on = true }
         case "stopAll": for i in all.indices { all[i].on = false }
+        case "master": master = Int(a?["value"]?.number ?? 100)
+        case "app": app = id
+        case "delay": delay = a?["value"]?.number ?? 1.8
+        case "appLocal": appLocal = a?["value"]?.bool ?? false
         default: break
         }
         return result()

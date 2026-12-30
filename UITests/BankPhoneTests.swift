@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,BankViewsMenu,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Run}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan,QuestionRun}.swift
+// covers: Sources/Study/{BankLibrary,BankTabs,BankSide,BankQuestions,BankPapersTable,BankPaperSide,BankStem,BankQuestionView,BankView,BankViewsMenu,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar, Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Run}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan,QuestionRun}.swift, UITests/Support/BankMoves.swift
 import XCTest
 
 /// The question bank on the iPhone (Nov 23 2026): the same as BankTests on the iPad, laid out for the phone (the markscheme in a sheet,
@@ -33,43 +33,11 @@ final class BankPhoneTests: XCTestCase {
     /// Study's units, below the subject's tools (StudyShelf.swift)
     func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
 
-    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
-    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
-    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
-        let row = el(id)
-        let shelf = el("shelf-learn")
-        let start = Date()
-        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
-        let top = el("start-studying")
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
-            if top.exists && Date().timeIntervalSince(start) > 6 { break }
-            sleep(1)
-        }
-        var index: Int?
-        var n = 0
-        while !(row.exists && row.isHittable) && n < 14 {
-            if index == nil {
-                let probe = shelf.exists ? shelf : row.exists ? row : top
-                if probe.exists {
-                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
-                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
-                }
-            }
-            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
-            if row.exists {
-                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
-            } else if n < 6 {
-                list.swipeUp()
-            } else {
-                list.swipeDown()
-            }
-            sleep(1)
-            n += 1
-        }
-        return row.waitForExistence(timeout: 2)
-    }
+    /// A row of the Study page, scrolled onto the screen
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool { app.studyReach(id, timeout: timeout) }
 
     func tap(_ id: String, _ why: String) {
+        if app.studyTap(id) { return }
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
@@ -121,8 +89,7 @@ final class BankPhoneTests: XCTestCase {
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         // the bank's row is below the units: swipe up to it (tap() looks up first, and its query timed out at the page's top, Dec 8)
-        var toBank = 0
-        while !el("study-bank").exists && toBank < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sleep(1); toBank += 1 }
+        XCTAssertTrue(reachRow("study-bank", timeout: 20), "no Question bank on the Study page")
 
         tap("study-bank", "no Question bank on the Study page")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
@@ -132,62 +99,57 @@ final class BankPhoneTests: XCTestCase {
         shot("phone-bank-papers")
         bankTab("questions")
         shot("phone-bank-questions")
-        // the questions' filters right on the page (Dec 8, no sheet): a quick pick sets Marked, Clear takes it off
-        tap("bank-f-quick-left", "no Not done yet quick pick on the page")
-        sleep(1)
-        XCTAssertTrue(el("bank-f-mark").label.contains("Not"), "the Marked pill doesn't say Not marked yet: \(el("bank-f-mark").label)")
-        XCTAssertTrue(el("bank-f-added").exists, "no Added pill on the iPhone")
-        shot("phone-bank-filtered")
-        // All filters (Dec 14): every filter in one sheet, each opening down (the iPhone shows them one under another)
-        tap("bank-f-all", "no All filters on the iPhone")
-        XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 5), "All filters has no Show button")
+        // the questions' filters come up as a sheet; All filters (Dec 14) has every one, each opening down, and the quick picks
+        app.openBankFilters()
+        XCTAssertTrue(el("bank-fold-q-added").exists, "no Added on the iPhone")
+        app.reachInFilters("bank-f-all", press: true)
+        XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 10), "All filters has no Show button")
+        let left = el("bank-fm-quick-left")
+        XCTAssertTrue(left.waitForExistence(timeout: 8), "no Not done yet quick pick")
+        left.tap()
         shot("phone-bank-all-filters")
-        // (pressed straight: `tap` scrolls the list behind until the element sits below the top bar, and those swipes can pull the
-        // sheet down; Done lives in the sheet's own bar)
+        // (pressed straight: `tap` scrolls the list behind, and those swipes can pull the sheet down)
         let fmDone = el("bank-fm-done")
         XCTAssertTrue(fmDone.waitForExistence(timeout: 8), "All filters has no Done")
         fmDone.tap()
         sleep(1)
-        tap("bank-f-clear", "no Clear beside the questions' filters")
-        sleep(1)
+        XCTAssertTrue(app.buttons["bank-filters"].firstMatch.label.contains("1 on"), "Filters doesn't say one is on: \(app.buttons["bank-filters"].firstMatch.label)")
+        app.openBankFilters()
+        XCTAssertTrue(app.bankFold("q-mark").contains("Not"), "Marked doesn't say Not marked yet: \(app.bankFold("q-mark"))")
+        shot("phone-bank-filtered")
+        app.reachInFilters("bank-f-clear", press: true)
+        app.closeBankFilters()
 
         // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
-        func order(_ name: String) {
-            let o = el("bank-order")
-            XCTAssertTrue(o.waitForExistence(timeout: 5), "no Order menu")
-            o.tap()
-            let b = app.buttons[name].firstMatch
-            XCTAssertTrue(b.waitForExistence(timeout: 5), "the Order menu has no \(name)")
-            b.tap()
-            sleep(2)
-        }
         func heading(_ text: String) -> XCUIElement {
             app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
         }
         // one line a question, so the headings are near each other
-        tap("bank-fold-all", "no Collapse all")
-        order("Question number")
+        app.foldBank(true)
+        app.orderBank("Question number")
         XCTAssertTrue(heading("Question 1").waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return heading("Question 1").waitForExistence(timeout: 5) }(), "no Question 1 heading")
         shot("phone-bank-by-number")
         XCTAssertTrue(heading("Question 2").waitForExistence(timeout: 2) || { app.collectionViews.firstMatch.swipeUp(); return heading("Question 2").waitForExistence(timeout: 5) }(), "no Question 2 heading")
         shot("phone-bank-by-number-2")
-        order("Unit")
+        app.orderBank("Unit")
         let unit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Electron configurations'")).firstMatch
         XCTAssertTrue(unit.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
         shot("phone-bank-by-unit")
         // Newest added: a heading per day the paper went into the bank (Dec 12)
-        order("Newest added")
+        app.orderBank("Newest added")
         let byAdded = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
         XCTAssertTrue(byAdded.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return byAdded.waitForExistence(timeout: 5) }(), "the questions' Newest added shows no day headings")
         shot("phone-bank-by-added")
-        order("Paper order")
-        tap("bank-fold-all", "no Show all in full")
+        app.orderBank("Paper order")
+        app.foldBank(false)
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         sleep(1)
 
         bankTab("papers")
-        tap("bank-paper-continue", "no Go on at for the bookmarked paper")
+        app.pickPaper("Acids")
+        XCTAssertTrue(el("bank-paper-continue").waitForExistence(timeout: 10), "no Go on at for the bookmarked paper")
+        app.reachInFilters("bank-paper-continue", press: true)
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 10), "the question's page didn't open")
         XCTAssertTrue(el("bq-clip").waitForExistence(timeout: 15), "no clip of the question from its board")
         sleep(3)
@@ -322,18 +284,15 @@ final class BankPhoneTests: XCTestCase {
         XCTAssertTrue(app.goStraight(to: "bank?class=chemistry-hl", until: el("bank-lede")), "the question bank didn't open")
         sleep(2)
         bankTab("questions")
-        tap("bank-views", "no Views menu over the cards")
+        app.openBankView()
         let laptops = app.buttons["Structured ones"].firstMatch
         XCTAssertTrue(laptops.waitForExistence(timeout: 5), "the laptop's view isn't in the menu")
         laptops.tap()
-        let tab = app.buttons["table-view-my-structured"].firstMatch
-        for _ in 0..<4 where !tab.waitForExistence(timeout: 4) { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
-        XCTAssertTrue(tab.exists && tab.isSelected, "the view didn't open the table on itself")
+        let view = app.buttons["table-open"].firstMatch
+        XCTAssertTrue(view.waitForExistence(timeout: 8), "the view didn't open the table")
+        XCTAssertTrue(view.label.contains("Structured ones"), "the view didn't open the table on itself: \(view.label)")
         shot("phone-bank-table")
-        tap("bank-look", "no Cards | Table switch")
-        let cards = app.segmentedControls["bank-look"].buttons["Cards"].firstMatch
-        if !cards.isSelected { cards.tap() } // (the look is remembered)
-        XCTAssertTrue(el("bank-views").waitForExistence(timeout: 8), "the cards didn't come back")
+        app.bankAsCards() // (the look is remembered)
     }
 
     /// Solving from the list (Murtaza, Dec 1): every question of the filter in full, Done and Hard on each, Show markschemes, Collapse
@@ -363,28 +322,20 @@ final class BankPhoneTests: XCTestCase {
         sleep(1)
 
         // each question's markscheme part under it
-        tap("bank-show-ms", "no Show markschemes")
+        app.pressInBankView("bank-show-ms")
         let ms = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bank-card-ms-' OR identifier BEGINSWITH 'bank-card-no-ms-'")).firstMatch
         XCTAssertTrue(ms.waitForExistence(timeout: 20), "Show markschemes showed none")
         sleep(2)
         shot("\(p)-bank-list-markschemes")
-        tap("bank-show-ms", "no Hide markschemes")
+        app.pressInBankView("bank-show-ms")
 
         // Collapse all: one line each; Show all in full again
-        // "every question in full" is kept between launches (AppStorage bank.full), so an earlier test can leave it at one line each
-        if el("bank-fold-all").label.contains("Show all") { tap("bank-fold-all", "no Show all in full"); sleep(1) }
-        tap("bank-fold-all", "no Collapse all")
+        app.foldBank(true)
         // the list redraws every card: wait for the picture to go rather than looking once after a second (Dec 2 run)
-        var gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("bank-card-clip-2"))
-        if XCTWaiter().wait(for: [gone], timeout: 8) != .completed && el("bank-fold-all").label.contains("Collapse") {
-            // a tap while the list still glided (after Hide markschemes) only stops it: the button still says Collapse all (Dec 4)
-            sleep(1); tap("bank-fold-all", "no Collapse all")
-            gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("bank-card-clip-2"))
-            XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 8), .completed, "Collapse all left the questions in full")
-        }
+        _ = el("bank-card-clip-2").waitForNonExistence(timeout: 8)
         XCTAssertFalse(el("bank-card-clip-2").exists, "Collapse all left the questions in full")
         shot("\(p)-bank-list-collapsed")
-        tap("bank-fold-all", "no Show all in full")
+        app.foldBank(false)
         XCTAssertTrue(el("bank-card-clip-2").waitForExistence(timeout: 10), "Show all in full didn't bring the questions back")
     }
 

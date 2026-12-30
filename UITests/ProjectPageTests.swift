@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ProjectPart,ProjectLinkCard,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
+// covers: Sources/Screens/{ProjectPart,ProjectPage,ProjectBand,ProjectLogStream,ProjectPanelView,ProjectLinkCard,NotebookEntrySheet}.swift, Sources/Shell/SubjectPage.swift, NC/{Projects,ProjectPage,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
 import XCTest
 import UIKit
 
@@ -8,6 +8,8 @@ import UIKit
 /// "project-…" ("phone-project-…" on the iPhone) are printed in ui-check's log.
 class ProjectPageTests: XCTestCase {
     let app = XCUIApplication()
+    /// something in the scroll view to move: on a wide iPad the log, the side and an open panel each scroll on their own
+    var inside = "project-log"
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     class var forPhone: Bool { false }
 
@@ -47,7 +49,7 @@ class ProjectPageTests: XCTestCase {
     /// where they cover it. On the iPad it also runs under the floating sidebar, so drags go at the page's own x.
     func pageArea() -> CGRect {
         let window: CGRect = app.windows.firstMatch.frame
-        let page = app.scrollViews.containing(NSPredicate(format: "identifier == %@", "project-standing")).firstMatch
+        let page = app.scrollViews.containing(NSPredicate(format: "identifier == %@", inside)).firstMatch
         let f: CGRect = page.exists ? page.frame : .null
         var area: CGRect
         if f.isNull || f.isEmpty || f.isInfinite {
@@ -79,7 +81,7 @@ class ProjectPageTests: XCTestCase {
         let px: CGFloat = min(max(x, left), right)
         // points from the page's own scroll view, not from `app`: on the landscape iPad the app's own point isn't turned with
         // the screen (train 4 run 14: `app.swipeDown()` pressed at (417, 129), in the page's head, not the middle)
-        let page = app.scrollViews.containing(NSPredicate(format: "identifier == %@", "project-standing")).firstMatch
+        let page = app.scrollViews.containing(NSPredicate(format: "identifier == %@", inside)).firstMatch
         let base: XCUIElement = page.exists ? page : app.windows.firstMatch
         let origin: CGRect = base.frame
         let dx: CGFloat = px - origin.minX
@@ -161,33 +163,36 @@ class ProjectPageTests: XCTestCase {
 
         let standing = el("project-standing")
         XCTAssertTrue(standing.waitForExistence(timeout: 15), "the project's page has no stage")
-        XCTAssertTrue(standing.label.contains("Building"), "the stage: \(standing.label)")
-        XCTAssertTrue(standing.label.contains("Project pages on the iPad"), "the next milestone: \(standing.label)")
+        XCTAssertTrue(el("project-stage").label.contains("Building"), "the stage: \(el("project-stage").label)")
+        XCTAssertTrue(el("project-next-line").label.contains("Project pages on the iPad"), "the next milestone: \(el("project-next-line").label)")
         XCTAssertTrue(app.staticTexts["Show the log on the iPhone too?"].firstMatch.waitForExistence(timeout: 5), "the question waits")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "from Nexus Claude")).firstMatch.exists, "with who asked")
-        shot("project-page")
-        // the page fills the width (Dec 11 2026): How it's moving sits beside where it stands on a wide window, above it on a narrow one
         let pulse = el("project-pulse")
-        XCTAssertTrue(pulse.waitForExistence(timeout: 5), "no How it's moving panel")
-        XCTAssertTrue(pulse.label.contains("in the last 2 weeks") || pulse.label.contains("How it's moving"), "the panel: \(pulse.label)")
+        XCTAssertTrue(pulse.waitForExistence(timeout: 5), "no How it's moving")
+        XCTAssertTrue(pulse.label.contains("steps in two weeks"), "how it moves: \(pulse.label)")
         if app.windows.firstMatch.frame.width > 1000 {
-            XCTAssertGreaterThan(pulse.frame.minX, standing.frame.maxX - 1, "the panel is beside the log, using the right side")
+            XCTAssertGreaterThan(pulse.frame.minX, el("project-log").frame.maxX - 1, "how it moves is beside the log")
         }
 
         let entry = el("project-log-entry")
         reveal(entry)
         XCTAssertTrue(entry.exists, "no log")
-        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "project-log-entry").count, 2, "both log entries")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Widget slow")).firstMatch.exists, "the blocker in the log")
-        let notebookEntry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Sync bench", "Engineering notebook")).firstMatch
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "days late")).firstMatch.exists, "a log entry's day is no deadline")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Widget slow", "problem, by its Claude")).firstMatch.exists, "the problem in the log")
+        let notebookEntry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Sync bench", "engineering notebook")).firstMatch
         reveal(notebookEntry)
-        XCTAssertTrue(notebookEntry.exists, "the notebook entry with its Engineering notebook chip")
-        shot("project-log")
+        XCTAssertTrue(notebookEntry.exists, "the notebook entry says what it is")
+
+        // its own Claude, from the band: the messages between Claudes and the link
+        let claude = el("project-claude-open")
+        reveal(claude)
+        claude.tap()
+        XCTAssertTrue(el("detail-close").waitForExistence(timeout: 8), "its own Claude didn't open")
+        inside = "project-link"
         // messages between Claudes (the laptop's projMessages): shown once the iPad's core has the command (nexus projmsg.rs)
         let msg = el("project-message")
         if msg.waitForExistence(timeout: 3) {
             XCTAssertTrue(msg.label.contains("Paper sorter"), "the message doesn't say who it is from: \(msg.label)")
-            shot("project-messages")
         } else {
             print("UINOTE no project messages: this core has no projMessages yet")
         }
@@ -214,6 +219,9 @@ class ProjectPageTests: XCTestCase {
         copy.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Copied. Paste it")).firstMatch.waitForExistence(timeout: 5), "the toast says where to paste")
         shot("project-link-copied")
+        el("detail-close").tap()
+        XCTAssertTrue(el("detail-close").waitForNonExistence(timeout: 8), "its own Claude didn't close")
+        inside = "project-side"
 
         // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions (train 1
         // added "Should the iPad keep the laptop's order for Home?"), so ours is answered in its own row: the box under its
@@ -286,7 +294,14 @@ class ProjectPageTests: XCTestCase {
         // in the log with its Notebook chip
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         if hide.exists && hide.isHittable { hide.tap() }
+        inside = "project-log"
+        let pages = app.buttons["Engineering notebook"].firstMatch
+        bringNear(pages, at: 0.4)
+        reveal(pages)
+        XCTAssertTrue(pages.exists, "no Engineering notebook tab")
+        pages.tap()
         let newEntry = el("project-notebook-new")
+        _ = newEntry.waitForExistence(timeout: 5)
         // the page's own scroll (whole-app swipes don't scroll the landscape iPad's page), then swipes as before
         bringNear(newEntry, at: 0.4)
         reveal(newEntry)
@@ -300,8 +315,67 @@ class ProjectPageTests: XCTestCase {
         let added = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Mount the intake")).firstMatch
         reveal(added)
         XCTAssertTrue(added.waitForExistence(timeout: 10), "the new notebook entry in the log")
-        XCTAssertTrue(added.label.contains("Engineering notebook"), "the entry's chip says Engineering notebook: \(added.label)")
+        XCTAssertTrue(added.label.contains("engineering notebook"), "the entry's kind says Engineering notebook: \(added.label)")
         shot("project-notebook-added")
+    }
+
+    private func openPage(_ more: [String]) {
+        app.launchArguments = ["-NexusTestProject", "-NexusTestSlowToast"] + more
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.offered(timeout: 8) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        ask.answerIfAsked()
+        app.open(URL(string: "nexus://project/nexus")!)
+        XCTAssertTrue(el("project-stage").waitForExistence(timeout: 30), "nexus://project/nexus didn't open the project's page")
+        sleep(1)
+    }
+
+    /// The redrawn page (Dec 28 2026) in dark: a stage moved and put back, the brief opened and closed, a tab of the log.
+    func testTheRedrawnPage() {
+        openPage(["-NexusTestDark"])
+        shot("project-normal-dark")
+        // the line keeps the day each stage began
+        XCTAssertTrue(el("project-stage").label.hasPrefix("Building, since "), "the stage and its day: \(el("project-stage").label)")
+        let testing = el("project-step-testing")
+        XCTAssertTrue(testing.isHittable, "the next stage isn't in sight")
+        testing.tap()
+        let moved = expectation(for: NSPredicate(format: "label BEGINSWITH %@", "Testing, since "), evaluatedWith: el("project-stage"))
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 10), .completed, "it didn't move to Testing: \(el("project-stage").label)")
+        app.buttons["Undo"].firstMatch.tap()
+        let back = expectation(for: NSPredicate(format: "label BEGINSWITH %@", "Building, since "), evaluatedWith: el("project-stage"))
+        XCTAssertEqual(XCTWaiter().wait(for: [back], timeout: 10), .completed, "Undo didn't put the stage back: \(el("project-stage").label)")
+        XCTAssertFalse(el("project-step-testing").label.contains(","), "Testing kept a day after Undo")
+
+        el("project-brief-open").tap()
+        XCTAssertTrue(el("detail-close").waitForExistence(timeout: 8), "the brief didn't open")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "one calm place for them")).firstMatch.waitForExistence(timeout: 5), "the brief's words")
+        sleep(1)
+        shot("project-brief-dark")
+        el("detail-close").tap()
+        XCTAssertTrue(el("detail-close").waitForNonExistence(timeout: 8), "the brief didn't close")
+
+        let problems = app.buttons["Problems"].firstMatch
+        reveal(problems)
+        problems.tap()
+        let entries = app.descendants(matching: .any).matching(identifier: "project-log-entry")
+        let only = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: entries)
+        XCTAssertEqual(XCTWaiter().wait(for: [only], timeout: 8), .completed, "Problems shows \(entries.count) entries")
+        XCTAssertFalse(el("decision").exists, "a decision under Problems")
+        app.buttons["Everything"].firstMatch.tap()
+        XCTAssertTrue(el("decision").waitForExistence(timeout: 8), "the brief's decision isn't in the stream")
+        reveal(el("project-photo"))
+        shot("project-log-dark")
+    }
+
+    func testCompact() {
+        openPage(["-NexusTestDark", "-NexusTestLayoutCompact"])
+        shot("project-compact-dark")
+    }
+
+    func testLight() {
+        openPage([])
+        shot("project-normal-light")
     }
 
     /// A course with a goal (Dec 21: his Coursera courses moved from Projects to Courses) shows a project's stage, goal and log on

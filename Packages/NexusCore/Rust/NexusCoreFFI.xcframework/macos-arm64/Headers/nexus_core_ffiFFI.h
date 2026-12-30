@@ -614,6 +614,121 @@ RustBuffer uniffi_nexus_core_ffi_fn_method_studysheetlist_filter(uint64_t ptr, R
 RustBuffer uniffi_nexus_core_ffi_fn_method_studysheetlist_for_unit(uint64_t ptr, RustBuffer code, RustBuffer extra, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_WALLET
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_WALLET
+uint64_t uniffi_nexus_core_ffi_fn_clone_wallet(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_WALLET
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_WALLET
+void uniffi_nexus_core_ffi_fn_free_wallet(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_WALLET_MAKE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_WALLET_MAKE
+uint64_t uniffi_nexus_core_ffi_fn_constructor_wallet_make(RustBuffer folders, RustBuffer recovery, RustBuffer device, int64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_WALLET_OPEN
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_WALLET_OPEN
+uint64_t uniffi_nexus_core_ffi_fn_constructor_wallet_open(RustBuffer folders, RustBuffer wallet, uint32_t epoch, RustBuffer recovery, RustBuffer device, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_WALLET_OPEN_PART
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_WALLET_OPEN_PART
+uint64_t uniffi_nexus_core_ffi_fn_constructor_wallet_open_part(RustBuffer folders, RustBuffer wallet, uint32_t epoch, RustBuffer part, RustBuffer part_key, RustBuffer device, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_ADD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_ADD
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_add(uint64_t ptr, RustBuffer kind, RustBuffer fields, RustBuffer photos, int64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_ADD_PHOTO
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_ADD_PHOTO
+void uniffi_nexus_core_ffi_fn_method_wallet_add_photo(uint64_t ptr, RustBuffer item, RustBuffer photo, int64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_CHANGE_LOCKS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_CHANGE_LOCKS
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_change_locks(uint64_t ptr, RustBuffer recovery, int64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_CHANGED_UNDER_OLD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_CHANGED_UNDER_OLD
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_changed_under_old(uint64_t ptr, RustBuffer folders, RustBuffer old_recovery, uint32_t old_epoch, int64_t now, int64_t here, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_EDIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_EDIT
+void uniffi_nexus_core_ffi_fn_method_wallet_edit(uint64_t ptr, RustBuffer item, RustBuffer changes, int64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_FINISH_LOCKS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_FINISH_LOCKS
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_finish_locks(uint64_t ptr, RustBuffer folders, RustBuffer old_recovery, uint32_t old_epoch, int8_t rest, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_ITEM
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_ITEM
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_item(uint64_t ptr, RustBuffer item, int64_t now, int64_t here, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_LEAVE_LOCKS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_LEAVE_LOCKS
+void uniffi_nexus_core_ffi_fn_method_wallet_leave_locks(uint64_t ptr, RustBuffer recovery, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_LIST
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_LIST
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_list(uint64_t ptr, int64_t now, int64_t here, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_LOAD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_LOAD
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_load(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_LOCK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_LOCK
+void uniffi_nexus_core_ffi_fn_method_wallet_lock(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_PHOTO
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_PHOTO
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_photo(uint64_t ptr, RustBuffer item, RustBuffer field, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_PLACE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_PLACE
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_place(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_REMOVE_FOR_GOOD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_REMOVE_FOR_GOOD
+void uniffi_nexus_core_ffi_fn_method_wallet_remove_for_good(uint64_t ptr, RustBuffer item, int64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_REPORT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_REPORT
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_report(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_SEARCH
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_SEARCH
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_search(uint64_t ptr, RustBuffer query, int64_t now, int64_t here, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_SECRET
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_SECRET
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_secret(uint64_t ptr, RustBuffer item, RustBuffer field, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_SET_KIND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_WALLET_SET_KIND
+RustBuffer uniffi_nexus_core_ffi_fn_method_wallet_set_kind(uint64_t ptr, RustBuffer item, RustBuffer kind, int64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_CAPTURE_EST_TOKEN
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_CAPTURE_EST_TOKEN
 RustBuffer uniffi_nexus_core_ffi_fn_func_capture_est_token(int64_t minutes, RustCallStatus *_Nonnull out_status
@@ -1184,6 +1299,53 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_study_unit_folder(RustBuffer name, Rust
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_UNITS
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_STUDY_UNITS
 RustBuffer uniffi_nexus_core_ffi_fn_func_study_units(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_BOARDING_PASS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_BOARDING_PASS
+RustBuffer uniffi_nexus_core_ffi_fn_func_wallet_boarding_pass(RustBuffer code, RustBuffer today, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_DROP
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_DROP
+RustBuffer uniffi_nexus_core_ffi_fn_func_wallet_drop(RustBuffer folders, RustBuffer slot, RustBuffer kind, RustBuffer fields, RustBuffer photos, int64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_DROP_KEY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_DROP_KEY
+RustBuffer uniffi_nexus_core_ffi_fn_func_wallet_drop_key(RustBuffer recovery, RustBuffer wallet, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_KINDS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_KINDS
+RustBuffer uniffi_nexus_core_ffi_fn_func_wallet_kinds(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_LOOK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_LOOK
+RustBuffer uniffi_nexus_core_ffi_fn_func_wallet_look(RustBuffer folders, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_NEW_KEY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_NEW_KEY
+RustBuffer uniffi_nexus_core_ffi_fn_func_wallet_new_key(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_PART_KEY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_PART_KEY
+RustBuffer uniffi_nexus_core_ffi_fn_func_wallet_part_key(RustBuffer recovery, RustBuffer wallet, RustBuffer part, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_READ_KEY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_READ_KEY
+RustBuffer uniffi_nexus_core_ffi_fn_func_wallet_read_key(RustBuffer typed, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_TAKE_BACK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_WALLET_TAKE_BACK
+int8_t uniffi_nexus_core_ffi_fn_func_wallet_take_back(RustBuffer folders, RustBuffer slot, RustBuffer drop, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_NEXUS_CORE_FFI_RUSTBUFFER_ALLOC
@@ -2124,6 +2286,60 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_study_units(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_BOARDING_PASS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_BOARDING_PASS
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_boarding_pass(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_DROP
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_DROP
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_drop(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_DROP_KEY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_DROP_KEY
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_drop_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_KINDS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_KINDS
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_kinds(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_LOOK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_LOOK
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_look(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_NEW_KEY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_NEW_KEY
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_new_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_PART_KEY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_PART_KEY
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_part_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_READ_KEY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_READ_KEY
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_read_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_TAKE_BACK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_WALLET_TAKE_BACK
+uint16_t uniffi_nexus_core_ffi_checksum_func_wallet_take_back(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_BACKEND_CALL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_BACKEND_CALL
 uint16_t uniffi_nexus_core_ffi_checksum_method_backend_call(void
@@ -2334,6 +2550,114 @@ uint16_t uniffi_nexus_core_ffi_checksum_method_studysheetlist_for_unit(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_ADD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_ADD
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_add(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_ADD_PHOTO
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_ADD_PHOTO
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_add_photo(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_CHANGE_LOCKS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_CHANGE_LOCKS
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_change_locks(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_CHANGED_UNDER_OLD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_CHANGED_UNDER_OLD
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_changed_under_old(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_EDIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_EDIT
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_edit(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_FINISH_LOCKS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_FINISH_LOCKS
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_finish_locks(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_ITEM
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_ITEM
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_item(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_LEAVE_LOCKS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_LEAVE_LOCKS
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_leave_locks(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_LIST
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_LIST
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_list(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_LOAD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_LOAD
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_load(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_LOCK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_LOCK
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_lock(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_PHOTO
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_PHOTO
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_photo(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_PLACE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_PLACE
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_place(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_REMOVE_FOR_GOOD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_REMOVE_FOR_GOOD
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_remove_for_good(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_REPORT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_REPORT
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_report(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_SEARCH
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_SEARCH
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_search(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_SECRET
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_SECRET
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_secret(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_SET_KIND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_WALLET_SET_KIND
+uint16_t uniffi_nexus_core_ffi_checksum_method_wallet_set_kind(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_BACKEND_OPEN
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_BACKEND_OPEN
 uint16_t uniffi_nexus_core_ffi_checksum_constructor_backend_open(void
@@ -2361,6 +2685,24 @@ uint16_t uniffi_nexus_core_ffi_checksum_constructor_studyreviewcore_new(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_STUDYSHEETLIST_NEW
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_STUDYSHEETLIST_NEW
 uint16_t uniffi_nexus_core_ffi_checksum_constructor_studysheetlist_new(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_WALLET_MAKE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_WALLET_MAKE
+uint16_t uniffi_nexus_core_ffi_checksum_constructor_wallet_make(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_WALLET_OPEN
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_WALLET_OPEN
+uint16_t uniffi_nexus_core_ffi_checksum_constructor_wallet_open(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_WALLET_OPEN_PART
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_WALLET_OPEN_PART
+uint16_t uniffi_nexus_core_ffi_checksum_constructor_wallet_open_part(void
     
 );
 #endif

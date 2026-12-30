@@ -1,10 +1,10 @@
-// covers: Sources/Shell/FilePicker.swift, Sources/Screens/{DropView,DropBand}.swift, NC/{DropLog,DropMap,SyncPaths}.swift, Sources/Sync/**
+// covers: Sources/Shell/FilePicker.swift, Sources/Screens/{DropView,DropDesk,DropRow,DropSide,DropBand}.swift, NC/{DropLog,DropMap,DropPlace,SyncPaths}.swift, Sources/Sync/**
 import XCTest
 import UIKit
 
 /// Drop on the iPad (this class) and the iPhone (DropPhoneTests), on sample data with Drop/ as a sync leaves it
 /// (-NexusTestDrop, Sources/Common/TestHooks.swift `dropFiles`: a photo and a PDF from Duo, notes from the other iPad or iPhone, a
-/// sheet from the G14, a photo sent from here): the sidebar counts the arrivals, the screen says who sent each file, a tap shows it,
+/// sheet from the G14, a photo sent from here): the sidebar counts the arrivals, the screen says who sent each file, a tap picks it and Open shows it,
 /// holding gives Share and Delete, and Delete takes it away. "drop-…" / "phone-drop-…" screenshots are printed in ui-check's log.
 class DropTests: XCTestCase {
     let app = XCUIApplication()
@@ -106,27 +106,31 @@ class DropTests: XCTestCase {
         reveal(photo)
         shot("drop-2-list")
 
-        // a tap shows it (Quick Look). Its controls live in Quick Look's own process, out of XCTest's reach (the Nov 22 run's
-        // hierarchy had no Done while the screenshot showed the photo): look at the screenshot, swipe down to close it.
+        // a tap picks it, and Open shows it (Quick Look). Its controls live in Quick Look's own process, out of XCTest's reach (the Nov 22
+        // run's hierarchy had no Done while the screenshot showed the photo): look at the screenshot, swipe down to close it.
         photo.tap()
+        let open = app.buttons["drop-open"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "a tap didn't pick the photo")
+        open.tap()
         sleep(4)
         shot("drop-3-look")
-        let choose = app.buttons["drop-choose"].firstMatch
-        // always one swipe: XCTest may count the list as hittable under Quick Look's window (on the list it only refreshes)
+        // always one swipe: XCTest may count the page as hittable under Quick Look's window (on the page it only scrolls)
         app.swipeDown(velocity: .fast)
         sleep(2)
         var closes = 0
-        while !choose.isHittable && closes < 3 {
+        while !open.isHittable && closes < 3 {
             let done = app.buttons["Done"].firstMatch
             if done.exists && done.isHittable { done.tap() } else { app.swipeDown(velocity: .fast) }
             sleep(2)
             closes += 1
         }
-        XCTAssertTrue(choose.waitForExistence(timeout: 15) && choose.isHittable, "didn't come back to Drop from the photo")
+        XCTAssertTrue(open.waitForExistence(timeout: 15) && open.isHittable, "didn't come back to Drop from the photo")
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() } else { app.buttons["detail-close"].firstMatch.tap() }
+        XCTAssertTrue(open.waitForNonExistence(timeout: 8), "the picked photo didn't close")
 
-        // opened, so it no longer stands out; the PDF still does
+        // pressed, so it no longer stands out; the PDF still does
         reveal(photo)
-        XCTAssertFalse(photo.label.contains("New"), "the opened photo is still marked New")
+        XCTAssertFalse(photo.label.contains("New"), "the pressed photo is still marked New")
         XCTAssertTrue(item("Redox notes.pdf").label.contains("New"), "looking at one file cleared the other's mark")
 
         // hold: Share and Delete; Delete takes it away
@@ -135,12 +139,10 @@ class DropTests: XCTestCase {
         let share = app.buttons["Share…"].firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 10), "no Share in the menu")
         shot("drop-4-menu")
-        let del = app.buttons["Delete…"].firstMatch
+        let del = app.buttons["Delete"].firstMatch
         XCTAssertTrue(del.exists, "no Delete in the menu")
+        // (at once, with Undo: nothing asks first)
         del.tap()
-        let sure = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(sure.waitForExistence(timeout: 10), "Delete didn't ask first")
-        sure.tap()
         var waits = 0
         while mine.exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(mine.exists, "the deleted photo is still listed")

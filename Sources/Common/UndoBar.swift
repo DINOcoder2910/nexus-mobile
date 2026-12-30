@@ -57,19 +57,34 @@ struct UndoBar: View {
 /// came or went made the whole window again, and a ⋯ menu's open submenu closed under his finger (Colour, PR 168 run 9).
 struct SlidingUndoBar: View {
     @Environment(NexusStore.self) private var store
-    var body: some View { ZStack(alignment: .bottom) { if store.sheetBars == 0 { UndoBar() } }.animation(.snappy, value: store.toast) }
+    var body: some View {
+        // (on the iPad it stands over a page's own foot: in the Inbox it lay on File it after every task filed)
+        ZStack(alignment: .bottom) { if store.sheetBars == 0 { UndoBar().padding(.bottom, !Device.isPhone && KeyboardWatch.shared.ownFoot ? 56 : 0) } }
+            .animation(.snappy, value: store.toast)
+    }
 }
 
 /// The Undo bar at a sheet's foot, in place of the window's: on the iPad a sheet leaves the window's foot in view, so the same words
 /// showed on the sheet and again behind it. `covered`: another sheet, with a bar of its own, is over this one.
 struct SheetUndoBar: ViewModifier {
     var covered = false
+    /// not a sheet but a column beside the page (an opened task): the window's bar is in view there and stays
+    var beside = false
+    @Environment(NexusStore.self) private var store
+    @ViewBuilder func body(content: Content) -> some View {
+        if beside { content } else {
+            content
+                .safeAreaInset(edge: .bottom) { ZStack(alignment: .bottom) { if !covered { UndoBar() } }.animation(.snappy, value: store.toast) }
+                .modifier(OwnsUndoBar())
+        }
+    }
+}
+
+/// A sheet that draws its own Undo bar says so here, so the window's doesn't show the same words behind it.
+struct OwnsUndoBar: ViewModifier {
     @Environment(NexusStore.self) private var store
     func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .bottom) { ZStack(alignment: .bottom) { if !covered { UndoBar() } }.animation(.snappy, value: store.toast) }
-            .onAppear { store.sheetBars += 1 }
-            .onDisappear { store.sheetBars = max(0, store.sheetBars - 1) }
+        content.onAppear { store.sheetBars += 1 }.onDisappear { store.sheetBars = max(0, store.sheetBars - 1) }
     }
 }
 

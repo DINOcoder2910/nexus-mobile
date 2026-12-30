@@ -40,8 +40,11 @@ class BrowserLookTests: XCTestCase {
         let row = app.buttons["go-p-browser"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "the box doesn't list the Browser")
         row.tap()
-        XCTAssertTrue(el("browser-big-search").waitForExistence(timeout: 20), "the new tab has no search box")
+        XCTAssertTrue(el(search).waitForExistence(timeout: 20), "the new tab has no search box")
     }
+
+    /// where he types: the iPhone's start page has the bar at its foot, no box of its own
+    var search: String { phone ? "browser-address" : "browser-big-search" }
 
     /// Swipes the page until `e` can be tapped.
     func reach(_ e: XCUIElement, _ why: String) {
@@ -63,7 +66,7 @@ class BrowserLookTests: XCTestCase {
         XCTAssertTrue(label("browser-carry-0").contains("1 highlight"), "the highlighted page first: \(label("browser-carry-0"))")
         XCTAssertTrue(label("browser-carry-1").contains("Iron"), "then the site only Chemistry uses: \(label("browser-carry-1"))")
         XCTAssertFalse(app.buttons.containing(NSPredicate(format: "identifier BEGINSWITH 'browser-carry-' AND label CONTAINS 'Othello'")).firstMatch.exists, "another subject's page is carried on with")
-        let order = ["browser-date", "browser-big-search", "browser-pinned-0", "browser-carry-0", "browser-day"].map { el($0).frame.minY }
+        let order = (phone ? ["browser-date", "browser-pinned-0", "browser-carry-0", "browser-day"] : ["browser-date", "browser-big-search", "browser-pinned-0", "browser-carry-0", "browser-day"]).map { el($0).frame.minY }
         XCTAssertEqual(order, order.sorted(), "the order of the first screen")
         shot("newtab-light")
         reach(el("browser-door-history"), "no History door")
@@ -97,12 +100,14 @@ class BrowserLookTests: XCTestCase {
     func testSearchBoxAndHistory() {
         open([])
         XCTAssertFalse(el("browser-door-history").exists, "a History door with no history")
-        let box = el("browser-big-search")
-        box.tap()
-        box.typeText("example.com\n")
+        if phone { app.typeAddress("example.com\n") } else {
+            let box = el("browser-big-search")
+            box.tap()
+            box.typeText("example.com\n")
+        }
         XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 30), "the page isn't shown")
         sleep(3)
-        el("browser-start").tap()
+        app.browserTool("browser-start").tap()
         reach(el("browser-door-history"), "the page isn't in the history")
         el("browser-door-history").tap()
         XCTAssertTrue(label("browser-library-count").contains("1 page, on this"), "how many, and where: \(label("browser-library-count"))")

@@ -47,8 +47,13 @@ struct LearnView: View {
             .overlay { if !ready { LoadingNote(what: bench ? "Opening the workbench" : intro ? "Opening the course" : "Opening Learn", page: true) } }
             // a page that asks for nothing (a workbench) is there long before this
             .task { try? await Task.sleep(for: .seconds(5)); ready = true }
+            .overlay(alignment: .topLeading) { markers }
+            // the title and the buttons outside Claude's column: inside it they never reached the bar (as SchoolPage)
+            .modifier(LearnClaudeColumn(shown: $beside, own: ownColumn))
+            .background { if intro && !(bar?.back ?? "").isEmpty { Color.clear.ownFoot() } }
             .studyTool(bar?.title ?? (intro ? workstream.name : bench ? "Workbench" : "Learn"), id: workstream.id, here: here)
             .navigationBarBackButtonHidden(!(bar?.back ?? "").isEmpty)
+            .swipeBack((bar?.back ?? "").isEmpty ? nil : { press.run?("back") })
             .toolbar {
                 // opened from a lesson: back is to that lesson, not out of Learn
                 if let to = bar?.back, !to.isEmpty {
@@ -61,14 +66,17 @@ struct LearnView: View {
                 }
                 if let b = bar, !b.claude.isEmpty { claudeItem(b.claude) }
                 if let b = bar, !b.more.isEmpty { moreItem(b.more) }
+                if bar?.menu == true { menuItem }
             }
-            .overlay(alignment: .topLeading) { markers }
-            .modifier(LearnClaudeColumn(shown: $beside))
             .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
             .fullScreenCover(item: $site) { s in SitePage(url: s.url).ignoresSafeArea() }
             // a lesson may be done now: Study's line, a unit's ring and Go anywhere read the course again
             .onDisappear { LearnMap.shared.forget(workstream.id) }
     }
+
+    /// Claude in this page's own column when it is pushed: the app's (ClaudeBeside) doesn't show over a pushed page. As a screen's
+    /// first page (the course's row in the sidebar) it takes the app's: a column here took the page's title and buttons away.
+    private var ownColumn: Bool { isPresented && !Device.isPhone }
 
     /// a subject's workbench, not a lesson or a unit
     private var bench: Bool { at.hasSuffix(":bench") }
@@ -92,6 +100,15 @@ struct LearnView: View {
             Menu {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in Button(r) { press.run?("more:\(i)") } }
             } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("tool-more")
+        }
+    }
+
+    /// the page's own ⋯ menu (the 10-hour intro), which it opens under this button
+    private var menuItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { press.run?("menu") } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("tool-more")
         }
@@ -123,7 +140,7 @@ struct LearnView: View {
             claudeAsks += 1
             // after the web view's tap has finished, as a SwiftUI button's open would be
             let looking = "Learn · \(workstream.name)"
-            if Device.isPhone {
+            if !ownColumn {
                 Task { @MainActor in ClaudeChatSession.open(conversation: "learn", looking: looking, draft: words) }
             } else {
                 let c = ClaudeChatSession.shared.conversation("learn")
@@ -149,14 +166,15 @@ struct LearnView: View {
     }
 }
 
-/// Claude's column beside the lesson, on the iPad only: the iPhone opens it as a sheet of its own, and a closed column there still gave
+/// Claude's column beside a lesson pushed on the iPad: the iPhone opens it as a sheet of its own, and a closed column there still gave
 /// the page its title ("Claude" stood over every Learn page).
 private struct LearnClaudeColumn: ViewModifier {
     @Binding var shown: Bool
+    let own: Bool
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if Device.isPhone { content } else {
+        if !own { content } else {
             content.inspector(isPresented: $shown) {
                 ClaudeChatView(conversation: "learn", onClose: { shown = false }, inColumn: true)
                     .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
@@ -187,7 +205,7 @@ private struct SitePage: UIViewControllerRepresentable {
     func updateUIViewController(_ c: SFSafariViewController, context: Context) {}
 }
 
-/// A workbench's own bar as its page tells it (nexus desktop/src/learn/pad/host.ts HostBar).
+/// A workbench's own bar, or the 10-hour intro's, as its page tells it (nexus desktop/src/learn/pad/host.ts HostBar).
 struct LearnBar: Equatable {
     var title: String
     /// where in Learn it was opened from ("Lesson"), "" when it is the first page
@@ -196,6 +214,8 @@ struct LearnBar: Equatable {
     var claude: String
     /// the ⋯ menu's rows
     var more: [String]
+    /// the page has a ⋯ menu of its own, opened by a press of "menu"
+    var menu: Bool
 
     init?(_ v: Any) {
         guard let d = v as? [String: Any], let t = d["title"] as? String, !t.isEmpty else { return nil }
@@ -203,6 +223,7 @@ struct LearnBar: Equatable {
         back = d["back"] as? String ?? ""
         claude = d["claude"] as? String ?? ""
         more = d["more"] as? [String] ?? []
+        menu = d["menu"] as? Bool ?? false
     }
 
     /// the shelf's key for a workbench's place ("physics:bench:projectile" is "physics-bench")
@@ -250,6 +271,8 @@ struct LearnWebView: UIViewRepresentable {
         context.coordinator.onWrite = workstream.id == IntroCourse.id ? onWrite : nil
         web.uiDelegate = context.coordinator
         context.coordinator.dark = dark
+        let compact = Self.compact(context.environment)
+        context.coordinator.compact = compact
         press.run = { [weak web] what in
             web?.evaluateJavaScript("window.__learnPress && __learnPress(\(JSONValue.string(what).text))", completionHandler: nil)
         }
@@ -259,8 +282,10 @@ struct LearnWebView: UIViewRepresentable {
             URLQueryItem(name: "ws", value: workstream.id), URLQueryItem(name: "name", value: workstream.name),
             URLQueryItem(name: "theme", value: dark ? "dark" : "light"), URLQueryItem(name: "color", value: dark ? hex.dark : hex.light),
             URLQueryItem(name: "bar", value: "1"), // the app draws a workbench's bar
+            URLQueryItem(name: "cbar", value: "1"), // and the 10-hour intro's (nexus learn/pad/CourseBar.tsx)
         ]
         if !at.isEmpty { q.queryItems?.append(URLQueryItem(name: "at", value: at)) }
+        if compact { q.queryItems?.append(URLQueryItem(name: "layout", value: "compact")) }
         if let url = URL(string: "\(LearnBridge.scheme)://app/\(page).html?\(q.percentEncodedQuery ?? "")") { web.load(URLRequest(url: url)) }
         return web
     }
@@ -269,12 +294,20 @@ struct LearnWebView: UIViewRepresentable {
         context.coordinator.onHost = onHost
         if context.coordinator.dark != dark {
             context.coordinator.dark = dark
-            web.evaluateJavaScript("window.__learnTheme && __learnTheme('\(dark ? "dark" : "light")')", completionHandler: nil)
+            context.coordinator.tellTheme()
+        }
+        let compact = Self.compact(context.environment)
+        if context.coordinator.compact != compact {
+            context.coordinator.compact = compact
+            web.evaluateJavaScript("window.__learnLayout && __learnLayout('\(compact ? "compact" : "normal")')", completionHandler: nil)
         }
     }
 }
 
 extension LearnWebView {
+    /// The app's Compact (Settings › Look › Layout): the page has the same two spacings.
+    static func compact(_ env: EnvironmentValues) -> Bool { env.space == LayoutMode.compact.space }
+
     /// The page notes the last minute of a lesson as it goes off the screen: it is kept a moment longer, so that note arrives.
     static func dismantleUIView(_ web: WKWebView, coordinator: LearnBridge) {
         guard coordinator.onWrite != nil else { return }
@@ -292,12 +325,18 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
     var onReady: (() -> Void)?
     var onWrite: (() -> Void)?
     var dark = false
+    var compact = false
 
     init(folder: URL) { self.folder = folder }
 
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "nexusLearn" {
-            if let m = message.body as? [String: Any] { onHost?(m) }
+            if let m = message.body as? [String: Any] {
+                // where the page is: it can be told the theme from here on. A change before that (a page opened as the light is
+                // still settling) was lost, and the course stood white in a dark app (PR 319, on the iPhone)
+                if m["at"] != nil { tellTheme() }
+                onHost?(m)
+            }
             return
         }
         guard let (id, cmd, a) = WebPageHost.ask(message) else { return }
@@ -317,6 +356,10 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, W
                 if answer.1 == nil, IntroCourse.writes(cmd) { self.onWrite?() }
             }
         }
+    }
+
+    func tellTheme() {
+        web?.evaluateJavaScript("window.__learnTheme && __learnTheme('\(dark ? "dark" : "light")')", completionHandler: nil)
     }
 
     private func reply(_ id: Int, _ json: String, _ err: String?) {

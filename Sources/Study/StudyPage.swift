@@ -1,19 +1,25 @@
 import SwiftUI
-import QuickLook
 import NexusCore
 
-/// A workstream's Study, what the laptop's Study tab has: the units covered (study/units.yaml, each with its sheets), Memorise (the
-/// decks, and Practice classifying for a deck with a practice list), the chemistry tools, and the practice sheets (a browser over the
-/// sheets folder, with Upload a sheet). The iPad shows the sheets beside the rest; the iPhone gives them their own screen.
+/// A class's Study tab (Dec 28 2026, the laptop's StudyHome.tsx): its units at the left by theme, and the picked one as the page, with
+/// the one thing to do next lit. A narrow iPad keeps the page and brings the units up from a Units button; the iPhone has a list that
+/// opens with the unit he is on, and each unit is a page of its own. Which unit, which card is lit and what fits: NC StudyUnitPlan.
+/// (Its own two columns, not Panes: there a narrow iPad keeps the list, here it keeps the page. And Panes pushes with a destination
+/// of its own, which a page already in the iPad's path loses, docs/ci-lessons.md.)
 struct StudyPage: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
     let workstreamId: String
 
-    @State private var uploading = false
-    /// Update what's covered (UnitsUpdate.swift): its sheet sits on the page, not on the list's header (a lazy row's sheet can vanish)
+    /// Update what's covered (UnitsUpdate.swift): its sheet sits on the page
     @State private var updatingUnits = false
-    @State private var preview: URL?
+    /// the units, brought up from the bar while their column has no room; what a tap in them opens once they are gone
+    @State private var unitsUp = false
+    @State private var afterUnits: (() -> Void)?
+    @State private var finding = false
+    @State private var width: CGFloat = 0
+    @State private var nav = SubjectNav.shared
+    @Environment(\.space) private var space
     @State private var openTheme: String?
     @State private var openUnit: String?
     @State private var openQuestion: BankTarget?
@@ -39,29 +45,27 @@ struct StudyPage: View {
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
+    private var slim: Bool { Device.isPhone || size == .compact }
+    /// the units column's width, while it stands
+    private var column: CGFloat? { slim ? nil : StudyUnitPlan.unitsColumn(Double(width)).map { CGFloat($0) } }
+    private func unit(_ s: StudyLibrary.Study) -> StudyUnits.Unit? { StudyUnitPlan.unit(nav.unit(for: workstreamId), in: s.units ?? []) }
+
     var body: some View {
         Group {
             if let s = lib.study(workstreamId) {
-                if size == .regular {
-                    HStack(spacing: 0) {
-                        overview(s, wide: true)
-                            .frame(minWidth: 340, idealWidth: 460, maxWidth: 560)
-                        Divider().ignoresSafeArea()
-                        SheetsBrowser(workstreamId: workstreamId, embedded: true)
-                    }
-                } else {
-                    overview(s, wide: false)
-                }
+                if slim && s.units?.isEmpty == false { list(s) } else if slim || width > 0 { beside(s) } else { Color.clear }
             } else {
                 EmptyNote(title: "No study folder here", detail: "A workstream's Study comes from its study/ folder, which the laptop's Study tab makes.", icon: "questionmark.folder")
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .background(Kit.page)
         // where there is no stack path to open them in (see themeLink): on the page, not on the list inside it (the list is one of
         // two layouts and goes while the folder is read again, taking every page it opened with it). Only there: a page in a stack's
         // path that has item destinations of its own made the stack drop what was added to the path after it (Dec 2 2026).
         .pageDestinations(pushPage == nil) { page in
             page
-                .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
+                .navigationDestination(item: $openTheme) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
                 .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
                 .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
                 .navigationDestination(item: $openList) { t in BankView(workstreamId: workstreamId, paper: t.inPaper) }
@@ -92,226 +96,174 @@ struct StudyPage: View {
                 openMathsPaper = r.paper
             }
         }
-        .quickLookPreview($preview)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { uploading = true } label: { Label("Upload a sheet", systemImage: "doc.badge.plus") }
-                    .disabled(!lib.canWrite(store) || lib.study(workstreamId) == nil)
-                    .accessibilityIdentifier("study-upload")
+            ToolbarItemGroup(placement: .primaryAction) {
+                if let s = lib.study(workstreamId) {
+                    if !slim && column == nil && s.units?.isEmpty == false {
+                        Button("Units") { unitsUp = true }.accessibilityIdentifier("study-units")
+                    }
+                    Button { finding.toggle() } label: { Label("Find a tool", systemImage: "magnifyingglass") }
+                        .accessibilityIdentifier("study-find-tool")
+                }
             }
         }
-        .sheet(isPresented: $uploading) {
-            UploadSheetView(workstreamId: workstreamId)
-        }
+        .sheet(isPresented: $unitsUp, onDismiss: { afterUnits?(); afterUnits = nil }) { unitsSheet }
         .sheet(isPresented: $updatingUnits) {
             if let s = StudyLibrary.shared.study(workstreamId) { UnitsUpdateSheet(study: s) }
         }
     }
 
     /// the question bank with a filter set (Practise now): the bank keeps its filters per list, so it opens on them
-    private func openBank(_ f: BankFilter) {
-        BankLibrary.shared.preset(workstreamId, f)
+    private func openBank(_ f: BankFilter?) {
+        if let f { BankLibrary.shared.preset(workstreamId, f) }
         if let pushPage { pushPage(.bank(workstreamId, nil)) } else { openList = BankTarget(paper: "", q: "", list: true) }
     }
 
-    @ViewBuilder
-    private func overview(_ s: StudyLibrary.Study, wide: Bool) -> some View {
-        List {
-            // the subject's own tools first, by Learn, Practise, Write and Exam (StudyShelf.swift), as on the laptop
-            StudyShelfSections(study: s)
-            PractiseNowSection(workstreamId: workstreamId, openBank: openBank)
-            ExamReadinessSection(workstreamId: workstreamId)
-            UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink, updating: $updatingUnits)
-            Section {
-                if s.decks.isEmpty {
-                    Text("Put a deck in study/decks/ (a YAML file of cards) on the laptop and it shows here, with spaced-repetition review.")
-                        .font(.nx(.callout)).foregroundStyle(.secondary)
-                } else {
-                    WeekAheadRow(workstreamId: workstreamId)
-                    DeckRows(study: s)
-                    PracticeRows(study: s)
-                }
-            } header: {
-                SectionTitle(title: "Memorise")
+    // MARK: the iPad
+
+    private func beside(_ s: StudyLibrary.Study) -> some View {
+        let u = unit(s)
+        return HStack(spacing: 0) {
+            if let column, u != nil {
+                ScrollView { units(s, picked: u?.code).padding(space.colPad) }
+                    .frame(width: column)
+                    .accessibilityIdentifier("study-units-column")
+                Kit.line.frame(width: 1).ignoresSafeArea(edges: .bottom).accessibilityHidden(true)
             }
-            // the question bank (the laptop's Study home shows it too): Open, the papers being worked on, Review later; right
-            // under Memorise so every subject's bank is near the top, not under the tools and the sheets
-            BankGlance(workstreamId: workstreamId, open: questionLink)
-            if !wide {
-                Section {
-                    NavigationLink {
-                        SheetsBrowser(workstreamId: workstreamId)
-                    } label: {
-                        Label {
-                            HStack {
-                                Text("Practice sheets")
-                                Spacer()
-                                Text("\(s.sheets.sheets.count)").foregroundStyle(.secondary)
-                            }
-                        } icon: { Image(systemName: "doc.on.doc") }
-                    }
-                    .accessibilityIdentifier("study-sheets")
-                    Button { uploading = true } label: { Label("Upload a sheet", systemImage: "doc.badge.plus") }
-                        .disabled(!lib.canWrite(store))
-                } header: {
-                    SectionTitle(title: "Practice sheets")
-                } footer: {
-                    Text("From \(s.config.sheets) in this workstream.")
+            StudyUnitBody(workstreamId: workstreamId, code: u?.code, width: width - (u == nil ? 0 : column ?? 0), openBank: openBank) { wide in
+                VStack(alignment: .leading, spacing: space.partGap) {
+                    problems(s)
+                    StudyShelfSections(study: s, page: true, wide: wide, finding: finding)
                 }
+            } side: { waiting(s) }
+            // another unit starts at its top, with nothing of the last one's
+            .id(u?.code ?? "")
+            .refreshable { lib.load(store) }
+        }
+    }
+
+    private func units(_ s: StudyLibrary.Study, picked: String?) -> some View {
+        StudyUnitsList(study: s, picked: picked, pick: { pick($0) }, openTheme: { c in after { themeLink.wrappedValue = c } }, update: { after { updatingUnits = true } })
+    }
+
+    private func pick(_ code: String) {
+        nav.units[workstreamId] = code
+        if slim { unitLink.wrappedValue = code } else { unitsUp = false }
+    }
+
+    /// once the units' sheet is gone, or at once where they stand on the page
+    private func after(_ go: @escaping () -> Void) {
+        if unitsUp { afterUnits = go; unitsUp = false } else { go() }
+    }
+
+    @ViewBuilder private var unitsSheet: some View {
+        if let s = lib.study(workstreamId) {
+            NavigationStack {
+                ScrollView { units(s, picked: unit(s)?.code).padding(20) }
+                    .background(Kit.page)
+                    .navigationTitle("Units")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { unitsUp = false } } }
             }
         }
-        .listStyle(.insetGrouped)
-        .refreshable { lib.load(store) }
+    }
+
+    // MARK: the iPhone
+
+    private func list(_ s: StudyLibrary.Study) -> some View {
+        ScrollViewReader { to in
+            ScrollView {
+                VStack(alignment: .leading, spacing: space.partGap + 4) {
+                    problems(s)
+                    if let u = unit(s) { StudyUnitNow(study: s, unit: u, open: { pick(u.code) }, openBank: openBank).id(u.code) }
+                    StudyWeekCards(study: s)
+                    PractiseNowSection(workstreamId: workstreamId, openBank: openBank)
+                    units(s, picked: nil)
+                    StudyShelfSections(study: s, page: true, finding: finding).id("tools")
+                    StudySheetsPart(study: s, code: nil, headOnly: true) { _ in }
+                    more(s)
+                }
+                .padding(.horizontal, space.colPad)
+                .padding(.vertical, 12)
+            }
+            .accessibilityIdentifier("study-list")
+            .refreshable { lib.load(store) }
+            .onChange(of: finding) { _, on in if on { to.scrollTo("tools", anchor: .top) } }
+        }
+        .readsLearn(s.workstream, store: store)
         .readsStand(workstreamId, store: store)
     }
-}
 
-// MARK: units
+    // MARK: what both have
 
-/// Units covered, as the new look keeps it (picked Nov 20 2026 over unit cards; project files new-look/mockups/study-ipad-light-v2.png):
-/// one card of study/units.yaml's themes, each a row with its question, its sheet count and a chip per unit (done, partly, not yet),
-/// the unit studied now outlined in the subject's colour and its theme's row lifted onto the page; a legend under it. A theme's
-/// row opens its units, a chip opens that unit.
-struct UnitsSection: View {
-    let study: StudyLibrary.Study
-    @Environment(NexusStore.self) private var store
-    /// What a tap opens (StudyPage's list pushes it: a navigation destination can't sit inside the lazy list).
-    @Binding var openTheme: String?
-    @Binding var openUnit: String?
-    @Binding var updating: Bool
-
-    var body: some View {
-        let units = study.units ?? []
-        Section {
-            if let e = study.unitsError {
-                Label(e, systemImage: "exclamationmark.triangle").font(.nx(.callout)).foregroundStyle(Theme.late)
-            }
-            if units.isEmpty {
-                if study.unitsError == nil {
-                    Text("List the syllabus units in study/units.yaml (code, title, status: done, partial or not-yet) and they show here, each with its sheets.")
-                        .font(.nx(.callout)).foregroundStyle(.secondary)
-                }
-            } else {
-                card(units)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                    .listRowBackground(Color.clear)
-            }
-        } header: {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                SectionTitle(title: "Units covered")
-                if !units.isEmpty {
-                    let done = units.filter { $0.status == "done" }.count, part = units.filter { $0.status == "partial" }.count
-                    Text("\(done) done\(part > 0 ? ", \(part) partly" : ""), of \(units.count)").font(.nx(.subheadline)).foregroundStyle(Kit.muted).textCase(nil)
-                }
-                Spacer()
-                // every unit at once, with what your classes covered (UnitsUpdate.swift)
-                if !units.isEmpty && StudyLibrary.shared.canWrite(store) {
-                    Button { updating = true } label: { Label("Update what's covered", systemImage: "pencil") }
-                        .font(.nx(.subheadline)).textCase(nil)
-                        .accessibilityIdentifier("units-update-open")
-                }
-            }
-        }
+    /// what is waiting in the class, whichever unit is the page
+    @ViewBuilder private func waiting(_ s: StudyLibrary.Study) -> some View {
+        StudyWeekCards(study: s)
+        PractiseNowSection(workstreamId: workstreamId, openBank: openBank)
+        more(s)
     }
 
-    private func card(_ units: [StudyUnits.Unit]) -> some View {
-        let now = StudyUnits.current(units)
-        let color = store.color(workstream: study.id)
-        return VStack(spacing: 2) {
-            ForEach(study.themes) { t in
-                ThemeRow(study: study, theme: t, now: now, color: color, open: { openTheme = t.code }, openUnit: { openUnit = $0 })
-            }
-            UnitLegend()
+    @ViewBuilder private func more(_ s: StudyLibrary.Study) -> some View {
+        StudyCourseCard(workstream: s.workstream)
+        VStack(alignment: .leading, spacing: 4) {
+            ExamReadinessSection(workstreamId: workstreamId)
+            BankGlance(workstreamId: workstreamId, open: questionLink)
         }
-        .padding(6)
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .buttonStyle(StudyRowStyle())
+        .font(.nx(.callout))
+    }
+
+    @ViewBuilder private func problems(_ s: StudyLibrary.Study) -> some View {
+        if let e = s.unitsError {
+            ProblemNote(what: "The list of units could not be read.", safe: "Its sheets and cards still work.", details: e)
+        } else if s.units?.isEmpty != false {
+            Text("No units yet. List the syllabus units in study/units.yaml (code, title, status: done, partial or not-yet) and each one gathers its sheets here.")
+                .font(.nx(.callout)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+        }
+        if s.reviewBroken {
+            ProblemNote(what: "Your review progress could not be read.", safe: "The next review keeps the old file aside first, so nothing is lost.")
+        }
     }
 }
 
-/// A theme of the units card: its name and question, how many sheets, and its units as chips.
-private struct ThemeRow: View {
+/// The unit he is on, at the top of the iPhone's list: what it is, and its lit card's button.
+private struct StudyUnitNow: View {
     let study: StudyLibrary.Study
-    let theme: StudyUnits.Theme
-    let now: String?
-    let color: Color
+    let unit: StudyUnits.Unit
     let open: () -> Void
-    let openUnit: (String) -> Void
-    @Environment(\.horizontalSizeClass) private var size
+    let openBank: (BankFilter?) -> Void
+    @Environment(NexusStore.self) private var store
+    @State private var reads = StudyUnitReads()
 
     var body: some View {
-        let n = StudySheets.sheetsFor(unit: theme.code, in: study.sheets.sheets).count
-        let current = theme.units.contains { $0.code == now }
-        let name = Button(action: open) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(theme.name.main).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                if let sub = theme.name.sub { Text(sub).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(size == .regular ? 1 : 2) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .accessibilityIdentifier("study-theme-" + theme.code)
-        let count = Text(sheetCount(n)).font(.nx(.subheadline)).foregroundStyle(Kit.faint).opacity(n == 0 ? 0.6 : 1).monospacedDigit()
-        let chips = FlowChips(units: theme.units, now: now, color: color, bank: StandLibrary.shared.stands[study.id]?.units ?? [:], openUnit: openUnit)
-        // a row of three columns where there is room (the iPad's Study tab), else the chips under the name
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 14) {
-                name.frame(minWidth: 220)
-                count.frame(width: 72, alignment: .trailing)
-                chips.frame(width: 290, alignment: .leading)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                name
-                HStack(alignment: .center, spacing: 10) { chips; Spacer(minLength: 0); count }
+        let ways = StudyWay.of(study, unit, reads)
+        let lit = StudyWay.lit(ways, unit)
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: open) { what(ways.first { $0.id == lit }?.facts ?? "") }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("study-now")
+            if let w = ways.first(where: { $0.id == lit }) {
+                StudyWayButton(way: w, lit: true, workstreamId: study.id, openBank: openBank)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background {
-            if current {
-                RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Kit.page).shadow(color: .black.opacity(0.07), radius: 6, y: 2)
-            }
-        }
-    }
-}
-
-/// A theme's units as chips, wrapping onto a second line when they don't fit.
-private struct FlowChips: View {
-    let units: [StudyUnits.Unit]
-    let now: String?
-    let color: Color
-    /// each unit's question bank (studyStand), for the bar under its code
-    let bank: [String: StandLibrary.UnitBank]
-    let openUnit: (String) -> Void
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) { chips }
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(stride(from: 0, to: units.count, by: 3)), id: \.self) { i in
-                    HStack(spacing: 6) {
-                        ForEach(units[i..<min(i + 3, units.count)]) { u in chip(u) }
-                    }
-                }
-            }
-        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+        .task(id: "\(unit.code)|\(BankLibrary.shared.version)") { await reads.load(study.id, unit.code, folder: store.folder) }
     }
 
-    private var chips: some View { ForEach(units) { u in chip(u) } }
-
-    private func chip(_ u: StudyUnits.Unit) -> some View {
-        Button { openUnit(u.code) } label: {
-            UnitChip(code: u.code, status: u.code == now ? "now" : u.status, color: color, bank: bank[u.code])
+    private func what(_ facts: String) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(unit.code + (unit.code == StudyUnits.current(study.units ?? []) ? ", now" : "")).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                Text(unit.title).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+                if !facts.isEmpty { Text(facts).font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Kit.faint).accessibilityHidden(true)
         }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(chipLabel(u))
-        .accessibilityIdentifier("study-chip-" + u.code)
-    }
-
-    private func chipLabel(_ u: StudyUnits.Unit) -> String {
-        let status = u.code == now ? "now" : StudyUnits.statusLabel(u.status)
-        guard let b = bank[u.code], b.questions > 0 else { return u.code + " " + status }
-        return u.code + " " + status + ", " + b.facts
+        .contentShape(Rectangle())
     }
 }
 
@@ -386,262 +338,6 @@ struct UnitMark: View {
         }
         .foregroundStyle(color)
         .frame(width: 13, height: 13)
-    }
-}
-
-/// done · partly · not yet, and how the card works.
-private struct UnitLegend: View {
-    var body: some View {
-        HStack(spacing: 16) {
-            HStack(spacing: 5) { UnitMark(status: "done", color: Theme.accent); Text("done") }
-            HStack(spacing: 5) { UnitMark(status: "partial", color: Theme.soon); Text("partly") }
-            HStack(spacing: 5) { UnitMark(status: "not-yet", color: Kit.faint); Text("not yet") }
-            Spacer(minLength: 8)
-            Text("Tap a unit to see its sheets")
-        }
-        .font(.nx(.caption))
-        .foregroundStyle(Kit.faint)
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-    }
-}
-
-/// A unit's status as a dot: filled when done, half when partly, an outline when not yet.
-struct StatusDot: View {
-    let status: String
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(color, lineWidth: 1.5)
-            if status == "done" { Circle().fill(color) }
-            if status == "partial" { Circle().trim(from: 0.25, to: 0.75).fill(color).rotationEffect(.degrees(180)) }
-        }
-        .frame(width: 10, height: 10)
-    }
-    private var color: Color { status == "done" ? Theme.accent : status == "partial" ? Theme.soon : Color.secondary }
-}
-
-/// A unit's status as a chip.
-struct StatusChip: View {
-    let status: String
-    var body: some View {
-        Chip(text: StudyUnits.statusLabel(status), icon: status == "done" ? "checkmark" : nil,
-             color: status == "done" ? Theme.accent : status == "partial" ? Theme.soon : .secondary, strong: status == "done")
-    }
-}
-
-/// One theme's units.
-struct ThemeUnitsView: View {
-    @Environment(NexusStore.self) private var store
-    @Environment(\.pushPage) private var pushPage
-    let workstreamId: String
-    let theme: String
-    /// the units with a Learn lesson video here (shown with a play mark; Watch is on the unit's page)
-    @State private var withVideo: Set<String> = []
-
-    /// A unit, on top: in the stack's path where there is one (see Screen.studyUnit), else pushed from here.
-    @ViewBuilder
-    private func unitLink<L: View>(_ code: String, @ViewBuilder label: () -> L) -> some View {
-        if pushPage != nil {
-            NavigationLink(value: Screen.studyUnit(workstreamId, code), label: label)
-        } else {
-            NavigationLink(destination: { UnitDetailView(workstreamId: workstreamId, code: code) }, label: label)
-        }
-    }
-
-    var body: some View {
-        let s = StudyLibrary.shared.study(workstreamId)
-        let t = s?.themes.first { $0.code == theme }
-        List {
-            if let s, let t {
-                Section {
-                    unitLink(t.code) {
-                        HStack {
-                            Text("Every sheet in \(t.name.main)")
-                            Spacer()
-                            Text("\(StudySheets.sheetsFor(unit: t.code, in: s.sheets.sheets).count)").foregroundStyle(.secondary)
-                        }
-                    }
-                } header: {
-                    if let sub = t.name.sub { Text(sub).textCase(nil) }
-                }
-                Section {
-                    ForEach(t.units) { u in
-                        unitLink(u.code) {
-                            HStack(spacing: 10) {
-                                StatusDot(status: u.status)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(u.code).font(.nx(.callout, .semibold).monospacedDigit())
-                                    if !u.title.isEmpty { Text(u.title).font(.nx(.callout)).foregroundStyle(.secondary).lineLimit(2) }
-                                }
-                                Spacer(minLength: 6)
-                                if withVideo.contains(u.code.uppercased()) {
-                                    Image(systemName: "play.rectangle").foregroundStyle(Theme.accent).accessibilityLabel("Has a lesson video")
-                                }
-                                let n = StudySheets.sheetsFor(unit: u.code, in: s.sheets.sheets, extra: u.sheets).count
-                                if n > 0 { Text(sheetCount(n)).font(.nx(.caption)).foregroundStyle(.secondary) }
-                            }
-                        }
-                        .accessibilityIdentifier("study-unit-" + u.code)
-                    }
-                } footer: {
-                    HStack(spacing: 14) {
-                        ForEach(StudyUnits.statuses, id: \.id) { st in
-                            HStack(spacing: 4) { StatusDot(status: st.id); Text(st.label.lowercased()) }
-                        }
-                    }
-                    .font(.nx(.caption))
-                }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle(t?.name.main ?? theme)
-        .navigationBarTitleDisplayMode(.inline)
-        .studyRefresh(store)
-        .task(id: workstreamId) {
-            let all: [LessonVideos.Lesson] = await LessonVideoLoad.of(store.folder, classFolder: store.workstream(workstreamId)?.folder)
-            withVideo = LessonVideos.units(all)
-        }
-    }
-}
-
-/// A unit (or a whole theme): how far it is covered, why, and its sheets.
-struct UnitDetailView: View {
-    @Environment(NexusStore.self) private var store
-    let workstreamId: String
-    let code: String
-
-    /// how far the class got with this unit: its status line in study/units.yaml (the laptop's In class switch, shared backend)
-    private func setStatus(_ status: String) {
-        do {
-            _ = try SharedBackend.shared.call("studyUnitStatus", [("id", .string(workstreamId)), ("code", .string(code)), ("status", .string(status))], folder: store.folder)
-            store.didWrite()
-            StudyLibrary.shared.load(store)
-        } catch {
-            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
-        }
-    }
-    @State private var preview: URL?
-    @State private var pdf: PdfOpen?
-    @State private var browsing = false
-    @State private var bankOpen = false
-    @State private var classes: [UnitClass] = []
-    @State private var learn: [JSONValue] = []
-    /// the unit's Learn lessons with an explainer video here (LessonVideoViews.swift), and the one playing
-    @State private var videos: [LessonVideos.Lesson] = []
-    @State private var playing: LessonVideos.Lesson?
-
-    struct UnitClass: Equatable { var path: String; var title: String; var when: String }
-
-    /// a course unit's Learn it links (studyUnit's `learn`), loaded by the page itself: a .task on the section's empty Group never ran (run 6)
-    private func loadLearn() async {
-        if case .success(let v) = await ChemP1.call("studyUnit", [("id", .string(workstreamId)), ("code", .string(code))], folder: store.folder) {
-            learn = v["learn"]?.array ?? []
-        }
-    }
-
-    /// the class recordings that covered this unit (nexus reading.rs readingUnitClasses through SharedBackend; no Claude)
-    private func loadClasses() async {
-        let folder = store.folder, id = workstreamId, c = code
-        for _ in 0..<30 {
-            guard let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("readingUnitClasses", [("id", .string(id)), ("code", .string(c))], folder: folder) }.value else { return }
-            if let b = v["building"], b != .null {
-                try? await Task.sleep(for: .seconds(1))
-                continue
-            }
-            var out: [UnitClass] = []
-            for r in v["classes"]?.array ?? [] {
-                guard let p = r["path"]?.string else { continue }
-                out.append(UnitClass(path: p, title: r["title"]?.string ?? "Class", when: r["when"]?.string ?? ""))
-            }
-            classes = out
-            return
-        }
-    }
-
-    var body: some View {
-        let s = StudyLibrary.shared.study(workstreamId)
-        let u = s?.units?.first { $0.code == code }
-        let theme = u == nil ? s?.themes.first { $0.code == code } : nil
-        let list = s.map { StudySheets.sheetsFor(unit: code, in: $0.sheets.sheets, extra: u?.sheets ?? []) } ?? []
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(code).font(.nx(.title2, .semibold).monospacedDigit())
-                        if let u { StatusChip(status: u.status) }
-                    }
-                    if let t = u?.title ?? theme?.name.sub ?? theme?.title, !t.isEmpty { Text(t).font(.nx(.headline)) }
-                    if let n = u?.notes, !n.isEmpty { Text(written: n).font(.nx(.callout)) }
-                    if let ev = u?.evidence, !ev.isEmpty {
-                        (Text("How we know: ").foregroundStyle(.secondary) + Text(ev)).font(.nx(.callout))
-                    }
-                }
-                .padding(.vertical, 4)
-                if let u, StudyLibrary.shared.canWrite(store) {
-                    Picker("In class", selection: Binding(get: { u.status }, set: { setStatus($0) })) {
-                        Text("Done").tag("done")
-                        Text("Partly").tag("partial")
-                        Text("Not yet").tag("not-yet")
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("unit-status")
-                }
-            }
-            if !classes.isEmpty {
-                Section {
-                    ForEach(classes, id: \.path) { c in
-                        NavigationLink { RecordingPage(path: c.path) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Label(c.title, systemImage: "mic").font(.nx(.subheadline))
-                                if !c.when.isEmpty { Text(c.when).font(.nx(.caption)).foregroundStyle(Kit.muted) }
-                            }
-                        }
-                        .accessibilityIdentifier("unit-class")
-                    }
-                } header: { Text("From class") } footer: { Text("The class recordings whose words match this unit, from your question bank.") }
-            }
-            // a course unit's lectures, high on the page (a List builds a row only once it is near the screen: run 6, Dec 5)
-            CourseLearnSection(links: learn)
-            LearnUnitSection(workstreamId: workstreamId, code: code)
-            LessonVideosSection(lessons: videos, playing: $playing)
-            UnitBankSection(workstreamId: workstreamId, code: code) { bankOpen = true }
-            Section {
-                if list.isEmpty {
-                    Text("No sheet is linked to this unit yet. Sheets link by their unit folder, the codes in their names and the topics in their titles.")
-                        .font(.nx(.callout)).foregroundStyle(.secondary)
-                } else {
-                    ForEach(list) { sh in SheetRow(sheet: sh, root: store.folder, onUnit: nil, workstreamId: workstreamId) { PdfOpen.route($0, root: store.folder, pdf: $pdf, preview: $preview) } }
-                }
-            } header: {
-                SectionTitle(title: "Sheets", count: list.count)
-            } footer: {
-                if !list.isEmpty {
-                    Button("Show them in Practice sheets") { browsing = true }
-                        .font(.nx(.callout))
-                }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .task(id: code) { await loadClasses() }
-        .task(id: "learn " + code) { await loadLearn() }
-        .readsLearn(store.workstream(workstreamId), store: store)
-        .task(id: "videos " + code) {
-            let all: [LessonVideos.Lesson] = await LessonVideoLoad.of(store.folder, classFolder: store.workstream(workstreamId)?.folder)
-            videos = LessonVideos.of(all, unit: code)
-        }
-        .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
-        .navigationTitle(code)
-        .navigationBarTitleDisplayMode(.inline)
-        .quickLookPreview($preview)
-        .pdfPage($pdf)
-        .navigationDestination(isPresented: $browsing) {
-            SheetsBrowser(workstreamId: workstreamId, unit: code)
-        }
-        .navigationDestination(isPresented: $bankOpen) { BankView(workstreamId: workstreamId) }
-        .readsStand(workstreamId, store: store)
     }
 }
 

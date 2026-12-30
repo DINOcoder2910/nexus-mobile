@@ -308,7 +308,15 @@ struct ClassCard: View {
 
     /// the unit taught marked covered (or partly) in the class's study/units.yaml, that one line (`studyUnitSet`); Undo on the bar
     /// puts the file back, as the laptop's toast does
-    private func setUnit(_ l: JSONValue, _ code: String, _ status: String) {
+    private func setUnit(_ l: JSONValue, _ code: String, _ status: String) { Self.setUnit(l, code, status, store) }
+
+    /// Home's row for the class just ended: its unit covered
+    static func markCovered(_ store: NexusStore) {
+        guard let l = lesson(DayLibrary.shared.school), let code = l["unit"]?["code"]?.string else { return }
+        setUnit(l, code, "done", store)
+    }
+
+    private static func setUnit(_ l: JSONValue, _ code: String, _ status: String, _ store: NexusStore) {
         guard let ws = l["ws"]?["id"]?.string else { return }
         let rel: String? = store.workstream(ws).map { $0.folder + "/study/units.yaml" }
         let url: URL? = rel.map { store.folder.appendingPathComponent($0) }

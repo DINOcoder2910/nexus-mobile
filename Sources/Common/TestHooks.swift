@@ -20,8 +20,10 @@ enum TestHooks {
         }
         // `-NexusTestMailFirstTime`: no tab of Mail's chosen yet (MailTests.testMailImportantFirst)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMailFirstTime") { UserDefaults.standard.removeObject(forKey: "nexus-mail-tab-2") }
+        wallet(store)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOld") { dayOld(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestCallEvent") { callEvent() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
@@ -32,8 +34,13 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvenWeek") { evenWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestWalletShare") { WindowRouter.shared.shareIn = WalletTest.shared() }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-NexusTestWalletLeak") { store.problem = WalletTest.leaks(ProcessInfo.processInfo.arguments[i + 1]) }
+        #endif
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if translateCheck { translateSample() }
+        if travelCheck { travelSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClients") { clients(store) }
@@ -69,6 +76,8 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudyWatch") { studyWatch(store, minutes: 160); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudyWatchDone") { studyWatch(store, minutes: 360); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimeWeeks") { timeWeeks(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
@@ -103,6 +112,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBooks") { books(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSnip") { snip(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestCards") { cardBoards(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDecks") { CardDemo.write(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaps") { mapBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBoardOnBoard") { boardOnBoard(store); return }
         if SourceTest.on { sourceBoard(store); return }
@@ -529,7 +539,9 @@ enum TestHooks {
     }
 
     /// `-NexusTestEvening`: sample data, then a day to close (ShutdownSheet.swift), its sheet open: six things done today, two on each
-    /// earlier day of this week, two tasks still open today and one of them due today. With `-NexusTestEveningNone` nothing was done today.
+    /// earlier day of this week, two tasks still open today and one of them due today. With `-NexusTestEveningNone` nothing was done today,
+    /// with `-NexusTestEveningSlip` one more task was planned yesterday and not done, and with `-NexusTestWeekSlips` three more were, for
+    /// the Weekly review (WeekReviewTests).
     static func evening(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
@@ -542,6 +554,14 @@ enum TestHooks {
         }
         let open: [(title: String, due: String?)] = [("Integration worksheet", day), ("Conjugation drill", nil)]
         for r in open { store.add(title: r.title, workstream: "chemistry-hl", due: r.due, plan: [PlanEntry(day: day)], est: "1h") }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEveningSlip") {
+            store.add(title: "Titration lab write-up", workstream: "chemistry-hl", plan: [PlanEntry(day: Days.add(day, -1))], est: "30m")
+        }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestWeekSlips") {
+            for t in ["Comparative essay outline", "Hand back the calculator", "Spanish vocab list 3"] {
+                store.add(title: t, workstream: "chemistry-hl", plan: [PlanEntry(day: Days.add(day, -1))], est: "45m")
+            }
+        }
         var did: [(title: String, day: String)] = []
         if !none {
             for t in ["Water the plants", "Annotate the poem", "Balance the half-equations", "Chemistry flashcards", "Pack the lab coat", "Vectors past paper Q3"] { did.append((t, day)) }
@@ -715,9 +735,20 @@ enum TestHooks {
         let p = "projects/nexus", root = store.folder
         let next = Days.add(store.today, 9)
         try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"),
-            "id: nexus\nname: Nexus\ncolor: violet\nstatus: active\nstage: building\ngoal: One calm place for plans, notes and study\nnext: Project pages on the iPad\nnext_due: \(next)\n")
+            "id: nexus\nname: Nexus\ncolor: violet\nstatus: active\nstage: building\ngoal: One calm place for plans, notes and study\nnext: Project pages on the iPad\nnext_due: \(next)\nstage_dates: \"idea \(Days.add(store.today, -40)), building \(Days.add(store.today, -15))\"\n")
+        try? FolderAccess.write(root.appendingPathComponent(p + "/notes.md"),
+            "# Nexus\n\n## What it is\nPlain files, one calm place for them.\n\n## Decisions\n- \(Days.add(store.today, -1)) Pages first, widgets after (Nexus Claude)\n\n## Parts\nThe app, the hub and the laptop.\n")
+        // a photo in its log
+        let size = CGSize(width: 480, height: 360)
+        let bench = UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.8) { c in
+            UIColor.systemTeal.setFill(); c.fill(CGRect(origin: .zero, size: size))
+            UIColor.systemOrange.setFill(); c.fill(CGRect(x: 150, y: 110, width: 180, height: 170))
+        }
+        let files = root.appendingPathComponent(p + "/files", isDirectory: true)
+        try? FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        try? bench.write(to: files.appendingPathComponent("bench.jpg"))
         try? FolderAccess.write(root.appendingPathComponent(p + "/\(Days.add(store.today, -1)) Sync test.md"),
-            "*progress · Nexus Claude*\n\nThe iPad and the laptop stayed in step through **20 edits** without a conflict.\n")
+            "*progress · Nexus Claude*\n\nThe iPad and the laptop stayed in step through **20 edits** without a conflict.\n\n![The bench](files/bench.jpg)\n")
         try? FolderAccess.write(root.appendingPathComponent(p + "/\(store.today) Widget slow.md"),
             "*blocker · Nexus Claude*\n\nThe widget takes 4 s to refresh after a sync; needs a lighter read.\n")
         // a project's Claude asking the Nexus Claude (nexus projmsg.rs: one file a message in claude/messages)
@@ -1098,7 +1129,8 @@ enum TestHooks {
     static let schoolDayClip = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM5bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAmN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHbbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABhm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAGGdCwArZAo35MBEAAAMAAQAAAwAKDxImSAEABWjLg8sgAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFyAAABcgAAAAGHN0dHMAAAAAAAAAAQAAAAUAAAgAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAUAAAABAAAAKHN0c3oAAAAAAAAAAAAAAAUAAAK6AAAACwAAAAsAAAAKAAAACgAAABRzdGNvAAAAAAAAAAEAAANpAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAAuxtZGF0AAACcAYF//9s3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTMgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49NSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAEJliIQEfEYoAAkvxwABHWjgACMTJycnJycnJycnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXgAAAAHQZo4CPg9gAAAAAdBmlQCPg9gAAAABkGaYBDwewAAAAZBmoA/wew="
 
     /// `-NexusTestWorkshop` (UITests/WorkshopTests): sample data and a made-up build, "Desk crank" (a crank that turns a wheel): its 3D
-    /// model with its joints, six parts in every state, a print file with an older version, and four steps, one done
+    /// model with its joints, six parts in every state, a print file with an older version, and four steps, one done. Beside it a second
+    /// build ("Phone stand"), a paused one ("Marble run"), a print that runs and two more in the queue, all made up
     static func workshopBuild(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let root = store.folder
@@ -1139,12 +1171,61 @@ enum TestHooks {
         try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("after.stl"))
         try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("Crank.stl"))
         try? (yaml + "\n").write(to: dir.appendingPathComponent("build.yaml"), atomically: true, encoding: .utf8)
+        // the crank is the one touched last, so it stands large: a log line of today's, once a day
+        let last = Workshop.front((try? b.call("workshop", [], folder: root)) ?? .null).builds.first { $0.name == name }?.lastLog
+        if last != store.today, let id = made["id"]?.string {
+            _ = try? b.call("projLog", [("id", .string(id)), ("kind", .string("progress")), ("text", .string("Printed the base"))], folder: root)
+        }
+        let stand = otherBuild("Phone stand", stage: "building", parts: [("arm", "Folding arm", 1), ("foot", "Heavy foot", 0), ("pad", "Rubber pad", 1)], root)
+        _ = otherBuild("Marble run", stage: "paused", parts: [("track", "Long track", 0), ("cup", "Catch cup", 1)], root)
+        queueFiles(root, job: "Tool tray", rows: [
+            ("w1", "Tool tray", "", "", "PLA", ""), ("w2", "Folding arm, second size", stand, "arm", "PETG", ""), ("w3", "Cable clips", "", "", "PLA", "ten of them"),
+        ])
         b.changed(nil)
         store.reload()
     }
 
+    /// one more made-up build with nothing but its parts, starting over each time: its project's id
+    private static func otherBuild(_ name: String, stage: String, parts: [(id: String, name: String, have: Int)], _ root: URL) -> String {
+        let b = SharedBackend.shared
+        let first = try? b.call("workshopStart", [("name", .string(name)), ("goal", .string(""))], folder: root)
+        guard let made = first ?? (try? b.call("workshopStart", [("id", .string(name))], folder: root)),
+            let folder = made["folder"]?.string, let id = made["id"]?.string else { return "" }
+        let dir = root.appendingPathComponent(folder + "/build", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var lines = ["format: nexus-build/1", "about: {\"currency\": \"INR\"}", "parts:"]
+        for p in parts { lines.append("- {\"id\": \"\(p.id)\", \"name\": \"\(p.name)\", \"how\": \"print\", \"qty\": 1, \"have\": \(p.have)}") }
+        lines += ["steps:", "- {\"id\": \"s1\", \"title\": \"Glue the pad on\"}"]
+        try? (lines.joined(separator: "\n") + "\n").write(to: dir.appendingPathComponent("build.yaml"), atomically: true, encoding: .utf8)
+        _ = try? b.call("projSet", [("id", .string(id)), ("stage", .string(stage))], folder: root)
+        return id
+    }
+
+    /// the print queue, and a report from this minute of `job` printing in PLA (nil: the report stays as it is)
+    private static func queueFiles(_ root: URL, job: String?, rows: [(id: String, name: String, project: String, part: String, material: String, note: String)]) {
+        let dir = root.appendingPathComponent("printer", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var lines = ["# What to print next (Nexus writes this file): one print a line, in order.", "format: nexus-print-queue/1", "queue:"]
+        for r in rows {
+            let pairs = [("id", r.id), ("name", r.name), ("note", r.note), ("link", ""), ("added", "2026-12-20"), ("done", ""),
+                         ("project", r.project), ("projectName", r.project), ("part", r.part), ("material", r.material)]
+            lines.append("- {" + pairs.map { "\"\($0.0)\": \"\($0.1)\"" }.joined(separator: ", ") + "}")
+        }
+        try? (lines.joined(separator: "\n") + "\n").write(to: root.appendingPathComponent(PrintQueueModel.file), atomically: true, encoding: .utf8)
+        guard let job else { return }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        let at = f.string(from: Date()), end = f.string(from: Date().addingTimeInterval(72 * 60))
+        let now = """
+        {"at": "\(at)", "state": "RUNNING", "words": "Printing", "job": "\(job)", "percent": 62, "left": 72, "eta": {"day": "\(end.prefix(10))", "time": "\(end.suffix(5))"}, \
+        "error": null, "filament": [{"slot": "A1", "type": "PLA", "name": "", "color": "#161616", "remain": 70, "active": true}], "hms": []}
+        """
+        try? now.write(to: dir.appendingPathComponent("now.json"), atomically: true, encoding: .utf8)
+    }
+
     /// `-NexusTestPrinter` (UITests/PrinterTests): sample data, the laptop's last report of a print running (with a printer
-    /// message and the AMS), and two prints in the Print archive, one with a Motion JPEG timelapse to play (the P1S's AVI)
+    /// message and the AMS), three queued prints, and two prints in the Print archive, one with a Motion JPEG timelapse to play (the P1S's AVI)
     static func printerFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let root = store.folder
@@ -1182,6 +1263,10 @@ enum TestHooks {
         let clip = "printer/archive/2026-12-11 Cable clip"
         put("\(clip)/picture.jpg", frames[5])
         put("\(clip)/print.json", Data(#"{"format": "nexus-print-archive/1", "name": "Cable clip", "day": "2026-12-11", "picture": "picture.jpg", "project": "ftc-robot", "projectName": "FTC robot", "files": [{"file": "Cable clip.gcode.3mf", "kind": "model", "size": 640000}, {"file": "Timelapse 2026-12-11 0930.avi", "kind": "timelapse", "size": 1500000}], "prints": [{"start": "2026-12-11T09:30", "end": "2026-12-11T10:05", "result": "finished", "min": 35, "timelapse": "Timelapse 2026-12-11 0930.avi"}]}"#.utf8))
+        queueFiles(root, job: nil, rows: [
+            ("q1", "Cable tray", "", "", "PLA", "0.2 mm"), ("q2", "Hinge pin", "", "", "PETG", "four of them"), ("q3", "Drawer knob", "", "", "", ""),
+        ])
+        SharedBackend.shared.changed(nil)
         store.reload()
     }
 
@@ -1252,6 +1337,20 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestStudyWatch`: a study watch that counts since three days ago and two hours 40 minutes of studying yesterday (step 7);
+    /// `-NexusTestStudyWatchDone`: six hours, so it is finished. A folder of its own too (`-NexusTestFresh`).
+    static func studyWatch(_ store: NexusStore, minutes: Double) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        guard let (since, _) = TimeLog.dayRange(Days.add(store.today, -3)), let (yesterday, _) = TimeLog.dayRange(Days.add(store.today, -1)) else { return }
+        let from: Date = yesterday.addingTimeInterval(10 * 3600)
+        let e = TimeLog.Entry(task: "study:physics-hl", title: "Physics HL: study", start: TimeLog.stamp(from), end: TimeLog.stamp(from.addingTimeInterval(minutes * 60)))
+        let file: String = TimeLog.file(device: "laptop", start: from)
+        try? FolderAccess.write(store.folder.appendingPathComponent(file), TimeLog.append(nil, device: "laptop", e))
+        try? FolderAccess.write(store.folder.appendingPathComponent(StudyWatch.path), "from: \"\(TimeLog.stamp(since))\"\n")
+        SharedBackend.shared.changed([file, StudyWatch.path])
+        store.reload()
+    }
+
     /// `-NexusTestTimeWeeks`: sample data with five weeks of tracked time in four subjects, some days more than others and every
     /// ninth none, for the Time screen's squares. A folder of its own (`-NexusTestFresh`), so no other test meets the sessions.
     static func timeWeeks(_ store: NexusStore) {
@@ -1273,6 +1372,10 @@ enum TestHooks {
         }
         for (file, text) in files { try? FolderAccess.write(store.folder.appendingPathComponent(file), text) }
         SharedBackend.shared.changed(Array(files.keys))
+        // `-NexusTestPaperSoon`: a paper in Chemistry within the week, for the hours Goals suggests
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPaperSoon") {
+            _ = try? SharedBackend.shared.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 6))), ("time", .string("13:00")), ("paper", .string("Paper 1"))], folder: store.folder)
+        }
         store.reload()
     }
 
@@ -1359,12 +1462,12 @@ enum TestHooks {
     static var clientsHub: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestClients") }
     @MainActor private static var clientsHubAsked = false
     /// `-NexusTestHubAway`: the G14 can't be reached the first time.
-    @MainActor static func clientsHubAnswer(_ route: String) throws -> JSONValue {
+    @MainActor static func clientsHubAnswer(_ route: String, who: String? = nil) throws -> JSONValue {
         if !clientsHubAsked, ProcessInfo.processInfo.arguments.contains("-NexusTestHubAway") {
             clientsHubAsked = true
             throw HubAsk.Failure(kind: "unreachable", words: "away")
         }
-        return ClientsSample.hub(route, now: Date())
+        return ClientsSample.hub(route, who: who, now: Date())
     }
 
     /// `-NexusTestClients` (UITests/ClientsTests): sample data, with an invented client as the laptop writes one (NexusCore ClientsSample):
@@ -1388,6 +1491,20 @@ enum TestHooks {
         // `-NexusTestClientsTry`: a try-out in each state and the map of the app
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsTry") {
             files.merge(ClientsSample.tryoutFiles(now: now)) { _, b in b }
+        }
+        // Northgate's own project; `-NexusTestClientsNoProject`: none yet
+        try? fm.removeItem(at: store.folder.appendingPathComponent("projects/" + ClientsSample.client))
+        if !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsNoProject"), !ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
+            files.merge(ClientsSample.project(today: store.today)) { a, _ in a }
+        }
+        // `-NexusTestClientsReady`: the version that is ready, alone
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsReady") {
+            let ready = "\(Clients.folder)/\(ClientsSample.client)/ready.json"
+            files[ready] = ClientsSample.appFiles(now: now, today: store.today, tomorrow: store.today)[ready]
+        }
+        // `-NexusTestClientsApp`: a version that is ready, Northgate's project with two tasks, and an app with eight people
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsApp") {
+            files.merge(ClientsSample.appFiles(now: now, today: store.today, tomorrow: Days.add(store.today, 1))) { _, b in b }
         }
         for (path, text) in files {
             let url = store.folder.appendingPathComponent(path)
@@ -1423,7 +1540,7 @@ enum TestHooks {
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? png.write(to: url)
         }
-        SharedBackend.shared.changed([Clients.folder])
+        SharedBackend.shared.changed(nil)
         store.reload()
     }
 
@@ -1621,6 +1738,7 @@ enum TestHooks {
         try? FolderAccess.writeData(store.folder.appendingPathComponent(chem + "/files/IB chemistry data booklet.pdf"), SampleFolder.pdf([
             "Chemistry data booklet", "1. Equations: PV = nRT", "2. Physical constants: R = 8.31 J K-1 mol-1", "9. Periodic table: H 1.01, Fe 55.85, Mn 54.94",
         ]))
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBankMany") { moreBankPapers(store, chem) }
         store.reload()
     }
 

@@ -8,12 +8,19 @@ import NexusCore
 /// the same places, not the same tools.
 struct StudyShelfSections: View {
     let study: StudyLibrary.Study
+    /// on the Study page itself (Dec 28 2026): the pinned tools as buttons in a line and All tools under them, not a list's sections
+    var page = false
+    /// the page's two columns of tools, where there is room
+    var wide = false
+    /// Find a tool, from the page's bar
+    var finding = false
     @Environment(NexusStore.self) private var store
     @Environment(\.pushPage) private var pushPage
     /// this subject's mistakes (mistakeStack), nil on a core without it
     @State private var mistakes: MistakeStack.Stack?
     /// Find a tool's words
     @State private var find = ""
+    @FocusState private var typing: Bool
     /// All tools open (the laptop's nexus-study-alltools, kept on this device); the UI tests start with it open, every launch, as
     /// they reach every row
     @AppStorage("study-alltools") private var kept = false
@@ -120,6 +127,10 @@ struct StudyShelfSections: View {
     }
 
     var body: some View {
+        if page { onPage } else { sections }
+    }
+
+    @ViewBuilder private var sections: some View {
         // the launcher (the laptop's Dec 9 Study: Start studying, the pinned tools, Find a tool, All tools)
         Section {
             StartStudyingRow(workstreamId: workstreamId)
@@ -136,15 +147,7 @@ struct StudyShelfSections: View {
             if !find.isEmpty && found.isEmpty {
                 Text("No tool here is called that. Go anywhere (⌘K) finds every subject's tools.").font(.nx(.caption)).foregroundStyle(.secondary)
             }
-            Button {
-                let open = !whole
-                // in an exam week the fold is kept for this paper only; opening again takes it away
-                if let p = paper {
-                    setFold(open ? nil : p.date)
-                    if open && !Self.testing { return }
-                }
-                if Self.testing { testWhole = open } else { kept = open }
-            } label: {
+            Button { turnTools() } label: {
                 Label(whole ? "Fewer tools" : "All tools · \(tools.count)", systemImage: whole ? "chevron.up" : "chevron.down")
             }
             .accessibilityIdentifier("shelf-all")
@@ -174,6 +177,139 @@ struct StudyShelfSections: View {
             if write { group("Write", "answers, marked", id: "write") { writeRows } }
             group("Exam", "close to the paper", id: "exam") { examRows }
         }
+    }
+
+    /// All tools, opened or folded
+    private func turnTools() {
+        let open = !whole
+        // in an exam week the fold is kept for this paper only; opening again takes it away
+        if let p = paper {
+            setFold(open ? nil : p.date)
+            if open && !Self.testing { return }
+        }
+        if Self.testing { testWhole = open } else { kept = open }
+    }
+
+    // MARK: on the Study page
+
+    private var onPage: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if finding { finder }
+            HStack(alignment: .top, spacing: 8) {
+                FlowRow(spacing: 8) {
+                    ForEach(pins, id: \.key) { t in chip(t) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { turnTools() } label: {
+                    Label(whole ? "Fewer tools" : "All tools · \(tools.count)", systemImage: whole ? "chevron.up" : "chevron.down")
+                }
+                .buttonStyle(StudyChipStyle(plain: true))
+                .accessibilityIdentifier("shelf-all")
+            }
+            subChips
+            if examOpen, let p = paper {
+                Text(Self.examWeekLine(p.days)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    .accessibilityIdentifier("shelf-examweek")
+            }
+            if whole { allTools }
+        }
+        .readsLearn(study.workstream, store: store)
+        .task(id: "\(workstreamId)|\(BankLibrary.shared.version)") {
+            mistakes = await MistakesView.read(workstreamId, folder: store.folder)
+        }
+        .task(id: "\(workstreamId)|\(store.snapshot.loadedAt)") { paper = await Self.examWeek(workstreamId, folder: store.folder) }
+        // (a search closed from the bar starts empty the next time)
+        .onChange(of: finding) { _, on in if !on { find = "" } }
+    }
+
+    private var finder: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TextField("Find a tool", text: $find)
+                .textFieldStyle(.kit)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .focused($typing)
+                .accessibilityIdentifier("shelf-find")
+                .onAppear { typing = true }
+            ForEach(found, id: \.key) { t in link(t).accessibilityIdentifier("found-\(t.key)").contextMenu { pinMenu(t.key) } }
+            if !find.isEmpty && found.isEmpty {
+                Text("No tool here is called that. Go anywhere (⌘K) finds every subject's tools.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+        }
+        .buttonStyle(StudyRowStyle())
+    }
+
+    /// a pinned tool, as a button; Chemistry tools and the grapher's are one for each of their pages
+    @ViewBuilder private func chip(_ t: Tool) -> some View {
+        if t.key == "chem-tools" || t.key == "grapher" {
+            ForEach(ToolCatalog.tools.filter { ToolCatalog.chemistry.contains($0.name) == (t.key == "chem-tools") && $0.name != "cells" }, id: \.name) { c in
+                host("tool:" + c.name) { Label(c.title, systemImage: StudyTools.icon(c.name)) }
+                    .disabled(StudyTools.pageURL(c.name, root: store.folder) == nil)
+                    .buttonStyle(StudyChipStyle())
+                    .accessibilityIdentifier("pin-\(t.key)")
+                    .contextMenu { pinMenu(t.key) }
+            }
+        } else {
+            chipLink(t)
+                .buttonStyle(StudyChipStyle())
+                .accessibilityIdentifier("pin-\(t.key)")
+                .contextMenu { pinMenu(t.key) }
+        }
+    }
+
+    @ViewBuilder private func chipLink(_ t: Tool) -> some View {
+        let label = Label(t.title, systemImage: Self.icon(t.key))
+        if t.key == "bank", pushPage != nil, !Device.isPhone {
+            NavigationLink(value: Screen.bank(workstreamId, nil)) { label }
+        } else {
+            host(t.key) { label }
+        }
+    }
+
+    /// the pinned tools' own pages, quieter, on a line of their own
+    @ViewBuilder private var subChips: some View {
+        let some: [Tool] = pins.filter { ["lab", "oral", "english"].contains($0.key) }
+        if !some.isEmpty {
+            FlowRow(spacing: 2) {
+                ForEach(some, id: \.key) { t in subRows(t) }
+            }
+            .buttonStyle(StudyChipStyle(plain: true))
+        }
+    }
+
+    @ViewBuilder private var allTools: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                StartStudyingRow(workstreamId: workstreamId).buttonStyle(StudyRowStyle())
+                StudyBlockLengthMenu()
+            }
+            if wide {
+                HStack(alignment: .top, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 14) { firstTools }.frame(maxWidth: .infinity, alignment: .topLeading)
+                    VStack(alignment: .leading, spacing: 14) { lastTools }.frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            } else {
+                firstTools
+                lastTools
+            }
+        }
+    }
+
+    @ViewBuilder private var firstTools: some View {
+        if learn { pageGroup("Learn", "understand it", id: "learn") { learnRows } }
+        if write { pageGroup("Write", "answers, marked", id: "write") { writeRows } }
+    }
+
+    @ViewBuilder private var lastTools: some View {
+        if practise { pageGroup("Practise", "make it stick", id: "practise") { practiseRows } }
+        pageGroup("Exam", "close to the paper", id: "exam") { examRows }
+    }
+
+    private func pageGroup<C: View>(_ title: String, _ when: String, id: String, @ViewBuilder _ rows: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            StudyHead(title: title, note: when).accessibilityIdentifier("shelf-\(id)")
+            rows()
+        }
+        .buttonStyle(StudyRowStyle())
     }
 
     /// the subject's next paper in the next 7 days, from the backend's `exams` (as Exams reads it)
@@ -228,7 +364,7 @@ struct StudyShelfSections: View {
     }
 
     private func sub(_ title: String) -> some View {
-        Text(title).font(.nx(.subheadline)).foregroundStyle(Theme.accent).padding(.leading, 36)
+        Text(title).font(.nx(.subheadline)).foregroundStyle(page ? Kit.muted : Theme.accent).padding(.leading, page ? 0 : 36)
     }
 
     private func pin(_ t: Tool, on: Bool) {

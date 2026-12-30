@@ -1,48 +1,67 @@
 import NexusCore
 import SwiftUI
 
-/// Today: every habit a large ring under its part of the day, on one surface that warms as the day fills. A press logs it; its ⋯
-/// (or a hold) has the rest. Parts stand side by side where they fit; on an iPhone they stand under one another, three rings across.
+/// Today: every habit a large ring under its part of the day, on one dark ground across the page (dark in light mode too) that warms
+/// as the day fills. A press on a ring logs it, one on a name opens the habit, and its ⋯ (or a hold) has the rest. Parts stand side by
+/// side where they fit, a hairline between; on an iPhone they stand under one another, three rings across.
 struct HabitsStage: View {
     let board: HabitBoard.Board
     let width: CGFloat
+    /// the open habit
+    let picked: String?
     let acts: HabitActs
+    @Environment(\.space) private var space
     /// words that grow want wider columns, so fewer rings stand side by side
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
 
-    private var narrow: Bool { width < 560 }
-    private var inset: CGFloat { narrow ? 12 : 24 }
+    /// the laptop's 760: smaller rings, so a day of habits still stands in a row
+    private var narrow: Bool { width < 760 }
+    private var ring: CGFloat { narrow ? 72 : space.compact ? 80 : 92 }
+    private static let gap: CGFloat = 20
 
     var body: some View {
         let parts: [HabitBoard.Part] = HabitBoard.groups(board)
         let cell: CGFloat = (narrow ? 98 : 124) * max(1, type)
-        let rows = HabitStage.rows(parts.map(\.habits.count), width: Double(width - 2 * inset), cell: Double(cell), gap: 20)
-        VStack(alignment: .leading, spacing: 28) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: 20) {
-                    ForEach(row, id: \.part) { b in part(parts[b.part], b) }
+        let rows = HabitStage.rows(parts.map(\.habits.count), width: Double(width - 2 * space.colPad), cell: Double(cell), gap: Double(Self.gap))
+        VStack(alignment: .leading, spacing: space.partGap + 8) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                HStack(alignment: .top, spacing: Self.gap) {
+                    ForEach(row, id: \.part) { b in
+                        part(parts[b.part], b)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                            .overlay(alignment: .leading) {
+                                if b.part != row.first?.part { line.frame(width: 1).offset(x: -Self.gap / 2) }
+                            }
+                    }
+                }
+                // (each part as tall as the tallest, or its hairline stops at its own rings)
+                .fixedSize(horizontal: false, vertical: true)
+                .overlay(alignment: .top) {
+                    if i > 0 { line.frame(height: 1).offset(y: -(space.partGap + 8) / 2) }
                 }
             }
         }
-        .padding(.horizontal, inset)
-        .padding(.top, 20)
-        .padding(.bottom, 24)
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, space.partGap)
         .frame(width: width)
         .background { HabitWarmth(full: HabitBoard.full(board)) }
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("habits-today")
     }
+
+    private var line: some View { Kit.ink.opacity(0.1).accessibilityHidden(true) }
 
     private func part(_ p: HabitBoard.Part, _ b: HabitStage.Block) -> some View {
         let one: CGFloat = min(190, CGFloat(b.width) / CGFloat(b.columns))
         return VStack(spacing: 14) {
             Text(p.label).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
                 .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 22) {
+            VStack(spacing: space.partGap) {
                 ForEach(HabitStage.lines(p.habits.count, columns: b.columns), id: \.lowerBound) { line in
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(p.habits[line]) { h in
-                            HabitToday(h: h, ring: narrow ? 82 : 96, acts: acts).frame(width: one)
+                            HabitToday(h: h, ring: ring, picked: h.id == picked, acts: acts).frame(width: one)
                         }
                     }
                 }
@@ -52,19 +71,19 @@ struct HabitsStage: View {
     }
 }
 
-/// The surface under the rings: green light from above, stronger the more of the day is kept.
+/// The ground under the rings, from edge to edge: green light from above, stronger the more of the day is kept. Its page sets it dark.
 struct HabitWarmth: View {
     let full: Double
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         ZStack {
-            Kit.rests
+            Kit.page
+            Theme.accent.opacity(0.09)
             EllipticalGradient(colors: [Theme.accent.opacity(0.3), Theme.accent.opacity(0)], center: .top, startRadiusFraction: 0, endRadiusFraction: 0.95)
-                .opacity(0.28 + 0.72 * full)
+                .opacity(0.35 + 0.65 * full)
                 .animation(still ? nil : Kit.spring, value: full)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityHidden(true)
     }
 }
@@ -73,16 +92,16 @@ struct HabitWarmth: View {
 struct HabitToday: View {
     let h: HabitBoard.Habit
     let ring: CGFloat
+    var picked = false
     let acts: HabitActs
 
     private var off: Bool { !h.due || h.skipped }
     private var slipped: Bool { h.avoid && h.value > 0 && !off }
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 1) {
             press.opacity(off ? 0.5 : 1)
-            Text(h.name).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).opacity(off ? 0.5 : 1)
-                .padding(.top, 8)
+            name.padding(.top, 4)
             Text(HabitBoard.now(h)).font(.nx(.subheadline)).foregroundStyle(slipped ? Theme.late : Kit.muted).monospacedDigit()
                 .accessibilityIdentifier("habit-sub-\(h.id)")
             if !HabitBoard.more(h).isEmpty {
@@ -91,7 +110,6 @@ struct HabitToday: View {
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 4)
         .frame(maxWidth: .infinity)
         .overlay(alignment: .top) { more.offset(x: ring / 2 + 2, y: -10) }
         .contextMenu { HabitMenu(h: h, acts: acts) }
@@ -99,10 +117,24 @@ struct HabitToday: View {
         .accessibilityIdentifier("habit-one-\(h.id)")
     }
 
+    private var name: some View {
+        Button { acts.change(h) } label: {
+            Text(h.name).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).opacity(off ? 0.5 : 1)
+                .padding(.horizontal, 6).padding(.vertical, 5)
+                .background(Kit.ink.opacity(picked ? 0.1 : 0), in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                .contentShape(Rectangle().inset(by: -4))
+        }
+        .buttonStyle(.plain)
+        .hoverEffect()
+        .accessibilityHint("Its goal, its week and how it has gone")
+        .accessibilityAddTraits(picked ? .isSelected : [])
+        .accessibilityIdentifier("habit-name-\(h.id)")
+    }
+
     private var more: some View {
         Menu { HabitMenu(h: h, acts: acts) } label: {
             Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)).foregroundStyle(Kit.muted)
-                .frame(width: 34, height: 34).contentShape(Rectangle())
+                .frame(width: 34, height: 34).contentShape(Rectangle().inset(by: -5))
         }
         .accessibilityLabel("More for \(h.name)")
         .accessibilityIdentifier("habit-more-\(h.id)")
@@ -297,19 +329,19 @@ struct HabitStarters: View {
     let width: CGFloat
     let onAdd: ([[(String, JSONValue)]]) -> Void
     @State private var picked: Set<Int> = [0, 1, 2, 6]
+    @Environment(\.space) private var space
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
 
     private var narrow: Bool { width < 560 }
-    private var inset: CGFloat { narrow ? 12 : 24 }
 
     var body: some View {
         let all: [HabitStarter] = HabitStarter.all
-        let room: CGFloat = width - 2 * inset
+        let room: CGFloat = width - 2 * space.colPad
         let cell: CGFloat = (narrow ? 98 : 150) * max(1, type)
         let columns: Int = min(5, HabitStage.columns(all.count, width: Double(room), cell: Double(cell)))
-        VStack(spacing: 24) {
+        VStack(spacing: space.partGap) {
             head
-            VStack(spacing: 24) {
+            VStack(spacing: space.partGap) {
                 ForEach(HabitStage.lines(all.count, columns: columns), id: \.lowerBound) { line in
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(line, id: \.self) { i in pick(all[i], i).frame(width: room / CGFloat(columns)) }
@@ -317,10 +349,11 @@ struct HabitStarters: View {
                 }
             }
         }
-        .padding(.horizontal, inset)
-        .padding(.vertical, 22)
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, space.partGap)
         .frame(width: width)
         .background { HabitWarmth(full: Double(picked.count) / Double(all.count)) }
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("habit-starters")
     }

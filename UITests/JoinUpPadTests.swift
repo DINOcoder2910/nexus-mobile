@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskDetailView.swift, Sources/Mail/{MailLinks,MailView}.swift, Sources/Shell/NexusTabs.swift, Sources/App.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/{EventSheets,EventTasks}.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
+// covers: Sources/Common/{TaskDetailView,TaskFactLines}.swift, Sources/Mail/{MailLinks,MailView}.swift, Sources/Shell/NexusTabs.swift, Sources/App.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/{EventSheets,EventTasks}.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
 import XCTest
 
 /// Round 5 of joining up Nexus's places on the iPad (Dec 4 2026), on sample data with the pretend mailbox: Slipped's Tomorrow,
@@ -77,7 +77,7 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(el("shutdown-open-list").exists, "no Still open from today")
         XCTAssertTrue(el("shutdown-tomorrow").exists, "no Tomorrow at a glance")
         XCTAssertTrue(el("shutdown-mind").exists, "no On your mind")
-        XCTAssertTrue(el("shutdown-close").exists, "no Shut down")
+        XCTAssertTrue(el("shutdown-close").exists, "no Close the day on the sky")
         shot("join-close-the-day")
         app.buttons["Not yet"].firstMatch.tap()
         sleep(1)
@@ -100,9 +100,7 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(el("panel-replied-open").exists, "no Open it on the reply")
         XCTAssertTrue(el("panel-replied-stop").exists, "no Stop waiting on the reply")
         shot("join-replied-panel")
-        // the panel's own button is Done (Close is only on a task that is gone)
-        let done = app.navigationBars.buttons["Done"].firstMatch
-        if done.waitForExistence(timeout: 3) { done.tap() } else { app.swipeDown(velocity: .fast) }
+        closePanel(in: app)
         sleep(1)
 
         // Northwestern's essays task came from the school's essays: From opens the school's page
@@ -242,6 +240,7 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(ev.label.contains("Chemistry mock exam"), "the Event row doesn't name it: \(ev.label)")
         shot("event-link-panel")
         el("panel-event-unlink").tap()
+        moreAboutIt(in: app)
         XCTAssertTrue(el("panel-event-add").waitForExistence(timeout: 8), "unlinked, the row offers Add to calendar")
         shot("event-link-unlinked")
         // (the window's Undo bar under the sheet and the sheet's own both carry the id: tap the one in front, train 18 run 5)

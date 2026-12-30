@@ -82,11 +82,12 @@ public enum WorkstreamText {
     }
 
     /// A new workstream.yaml: id, name, then kind, colour and aliases when given, and `status: active`.
-    public static func manifest(id: String, name: String, kind: String? = nil, color: String? = nil, aliases: [String] = []) -> String {
+    public static func manifest(id: String, name: String, kind: String? = nil, color: String? = nil, aliases: [String] = [], client: String? = nil) -> String {
         var l = ["id: \(scalar(id))", "name: \(scalar(name))"]
         if let kind, !kind.isEmpty { l.append("kind: \(scalar(kind))") }
         if let color, !color.isEmpty { l.append("color: \(scalar(color))") }
         if !aliases.isEmpty { l.append("aliases: [\(aliases.map(scalar).joined(separator: ", "))]") }
+        if let client, !client.isEmpty { l.append("client: \(scalar(client))") }
         l.append("status: active")
         return l.joined(separator: "\n") + "\n"
     }
@@ -281,11 +282,16 @@ public struct WorkstreamEditor {
 
     /// One key of a workstream.yaml set (nil removes it), line by line (DetailEdit).
     private func detail(_ w: Workstream, _ key: String, _ value: JSONValue?, message: String, in s: Snapshot) throws -> Change {
+        try details(w, message: message, in: s) { _ in [(key, value)] }
+    }
+
+    /// Several keys in one edit, so its Undo puts them all back; `make` gets the file as it stands.
+    private func details(_ w: Workstream, message: String, in s: Snapshot, _ make: (String) throws -> [(String, JSONValue?)]) throws -> Change {
         try writable(s)
         let rel = manifestPath(w)
         let before = try read(url(rel))
         let after: String
-        do { after = try DetailEdit.set(before, key: key, value) } catch { throw Failure.cannot("\(error)") }
+        do { after = try DetailEdit.set(before, try make(before)) } catch let e as Failure { throw e } catch { throw Failure.cannot("\(error)") }
         if after != before { try write(url(rel), after) }
         return Change(file: rel, before: before, after: after, message: message)
     }
@@ -299,15 +305,28 @@ public struct WorkstreamEditor {
     /// The id and folder are the slug of the name, unique among the workstream ids and the group's folders. Returns its id.
     public func create(group: String, name: String, in s: Snapshot) throws -> (Change, String) {
         try writable(s)
+        guard s.groups.contains(where: { $0.id == group }) else { throw Failure.cannot("Choose a group for it.") }
+        return try make(group: group, name: name, in: s)
+    }
+
+    /// A client's own project (ClientProject): `projects/<slug>/workstream.yaml` with `client: <its id>`, named as the client is. One it
+    /// already has is never doubled.
+    public func createProject(client id: String, named name: String, in s: Snapshot) throws -> (Change, String) {
+        if let has = ClientProject.of(client: id, named: name, in: Array(s.workstreams.values)) { throw Failure.cannot("\(name) already has a project, \(has.name).") }
+        let kind = s.groups.first { $0.id == ClientProject.group }?.kind
+        return try make(group: ClientProject.group, name: name, kind: kind == "project" ? nil : "project", client: id, in: s)
+    }
+
+    private func make(group: String, name: String, kind: String? = nil, client: String? = nil, in s: Snapshot) throws -> (Change, String) {
+        try writable(s)
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw Failure.cannot("A workstream needs a name.") }
-        guard s.groups.contains(where: { $0.id == group }) else { throw Failure.cannot("Choose a group for it.") }
         let taken = Set(s.workstreams.keys.map { $0.lowercased() }).union(namesIn(group))
         let id = WorkstreamText.slugId(name, taken: taken)
         let folder = group + "/" + id
         if exists(folder) { throw Failure.cannot("\(folder) already exists.") }
         let rel = folder + "/workstream.yaml"
-        let text = WorkstreamText.manifest(id: id, name: name)
+        let text = WorkstreamText.manifest(id: id, name: name, kind: kind, client: client)
         try fm.createDirectory(at: url(folder), withIntermediateDirectories: true)
         try write(url(rel), text)
         var c = Change(file: rel, before: "", after: text, message: "Made \(name)")
@@ -384,6 +403,26 @@ public struct WorkstreamEditor {
         let said = h == h.rounded() ? "\(Int(h)) h" : String(format: "%.1f h", h)
         return try detail(w, "week_goal", m > 0 ? .number(Double(m)) : nil,
                           message: m > 0 ? "\(w.name): \(said) a week" : "\(w.name) has no weekly goal", in: s)
+    }
+
+    /// A project moved to a stage: `stage` and the days its stages began (ProjectStages.line) in one edit.
+    public func stage(_ w: Workstream, _ to: String, today: String, in s: Snapshot) throws -> Change {
+        try details(w, message: "\(w.name): \(ProjectStages.name(to))", in: s) { text in
+            let d = try YamlValue.document(text)
+            let stages = ProjectStages.of(d)
+            guard stages.contains(to) else { throw Failure.cannot("A stage is one of \(stages.joined(separator: ", "))") }
+            return [("stage", .string(to)), ("stage_dates", .string(ProjectStages.line(d["stage_dates"]?.string, stages: stages, to: to, today: today)))]
+        }
+    }
+
+    /// A project's goal and next milestone (nothing in one takes it out; no milestone has no day).
+    public func milestone(_ w: Workstream, goal: String, next: String, due: String?, in s: Snapshot) throws -> Change {
+        func words(_ t: String) -> JSONValue? { let t = t.trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : .string(t) }
+        if let due, !Days.isIso(due) { throw Failure.cannot("The date must be YYYY-MM-DD") }
+        let n = words(next)
+        return try details(w, message: "\(w.name)’s goal and next milestone saved", in: s) { _ in
+            [("goal", words(goal)), ("next", n), ("next_due", n == nil ? nil : due.map { .string($0) })]
+        }
     }
 
     /// Add a decision: one dated line under `## Decisions` in its notes.md (made when missing).

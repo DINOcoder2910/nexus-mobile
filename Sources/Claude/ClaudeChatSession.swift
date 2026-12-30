@@ -31,9 +31,13 @@ struct ChatItem: Identifiable, Codable, Equatable {
     var rows: [String]?
     var tool: String?
     var input: String?
+    /// A note that the Wallet is closed, with its button.
+    var door: Bool?
 
-    /// A card waiting for Accept or Reject.
-    var waits: Bool { (kind == .change || kind == .did) && state == .pending }
+    /// A card waiting for Accept or Reject. (Whether Claude gets a secret is asked on its own card, and no "accept all" or voice answers it.)
+    var waits: Bool { (kind == .change || kind == .did) && state == .pending && !gives }
+    static let give = "wallet_give"
+    var gives: Bool { tool == Self.give }
 }
 
 /// A conversation with Claude (the laptop's Claude panel). There are a few, by key, as on the laptop: `main`, opened from the sidebar, the
@@ -46,14 +50,14 @@ struct ChatItem: Identifiable, Codable, Equatable {
 @Observable
 final class ClaudeConversation {
     let key: String
-    private(set) var items: [ChatItem] = []
+    var items: [ChatItem] = []
     /// sonnet | haiku | opus, for the next message (the conversation's header menu).
     var model: String
     private(set) var busy = false
     /// What Claude is doing ("Reading inbox.yaml"), while busy.
-    private(set) var status: String?
+    var status: String?
     /// Claude's words as they stream (without its tags).
-    private(set) var streaming = ""
+    var streaming = ""
     /// Bumped on every change, for scrolling.
     private(set) var version = 0
     /// The text in the box (kept while the conversation is closed).
@@ -65,21 +69,37 @@ final class ClaudeConversation {
     /// "Today", "Chemistry (classes/chem)": what the user is looking at, set by the screen that opens the conversation.
     var looking: String?
 
-    @ObservationIgnored private var history: [ClaudeMessage] = []
-    @ObservationIgnored private var sessionId: String?
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var accepted: [String] = []
-    @ObservationIgnored private var rejected: [String] = []
-    @ObservationIgnored private var failed: [String] = []
-    @ObservationIgnored private var undone: [String] = []
+    @ObservationIgnored var history: [ClaudeMessage] = []
+    @ObservationIgnored var sessionId: String?
+    @ObservationIgnored var task: Task<Void, Never>?
+    @ObservationIgnored var accepted: [String] = []
+    @ObservationIgnored var rejected: [String] = []
+    @ObservationIgnored var failed: [String] = []
+    @ObservationIgnored var undone: [String] = []
     /// what the last round's tools answered when the turn broke off before Claude read it: goes with the next message
-    @ObservationIgnored private var unread = ""
+    @ObservationIgnored var unread = ""
     /// cards whose Accept or Undo is running
     private var working: Set<UUID> = []
-    @ObservationIgnored private var lastPrompt: (shown: String, prompt: String)?
+    @ObservationIgnored var lastPrompt: (shown: String, prompt: String)?
+
+    // The Wallet (ClaudeConversation+Wallet)
+    /// the secrets it was given, in memory while the Wallet is open
+    @ObservationIgnored var hidden = WalletDots()
+    /// one of them stands in it: the screen is covered as the Wallet's own is
+    var holdsSecret = false
+    /// it has used the Wallet: whoever answers keeps no record of it. For good
+    @ObservationIgnored var quiet = false
+    /// it has read words from outside, so a secret is asked about first. For good
+    @ObservationIgnored var outside = false
+    /// the card "Give Claude the PIN of …?" and the tool that waits for it
+    @ObservationIgnored var giving: (id: UUID, answer: CheckedContinuation<Bool, Never>)?
+    /// what came of this answer so far, as it came
+    @ObservationIgnored var raw = ""
 
     init(key: String) {
         self.key = key
+        // (the others are opened by screens that put a page's or a school's words in them)
+        outside = key != "main"
         model = UserDefaults.standard.string(forKey: "claude.model") ?? "sonnet"
         load()
     }
@@ -99,16 +119,19 @@ final class ClaudeConversation {
         let store = AppServices.store
         var prompt = t
         if let c = ClaudeChat.command(in: t), let p = ClaudeChat.expand(c.name, args: c.args, today: store.today, dayHours: Self.dayHours) { prompt = p }
-        run(shown: t, prompt: prompt)
+        run(shown: t, prompt: prompt, typed: true)
     }
 
     /// A message whose prompt differs from what the conversation shows (a command button, Plan with Claude).
-    func run(shown: String, prompt: String, plan: PlanRun? = nil) {
+    /// `typed`: all of it is his own words; a screen's prompt may carry a mail's or a page's.
+    func run(shown: String, prompt: String, plan: PlanRun? = nil, typed: Bool = false) {
         guard !busy else { return }
         let store = AppServices.store
         lastPrompt = (shown, prompt)
         let pics = pictures
         pictures = []
+        let extra = context?() ?? ""
+        if !typed || !pics.isEmpty || !extra.isEmpty { outside = true }
         let withPics = pics.isEmpty ? shown : "\(shown) (\(pics.count == 1 ? "a picture" : "\(pics.count) pictures"))"
         items.append(ChatItem(kind: .user, text: withPics))
         // proposals still waiting are left as they are; Claude hears they were not decided
@@ -119,7 +142,7 @@ final class ClaudeConversation {
             s.workstreams(in: g).filter { !$0.finished }.map { ClaudeChat.WorkstreamLine(id: $0.id, name: $0.name, folder: $0.folder, open: p.openCount($0.id), parked: $0.parked) }
         } : nil
         let ctx = ClaudeChat.context(looking: looking, today: store.today, now: Self.clock(), workstreams: ws, inboxOpen: first ? p.openCount(nil) : nil,
-                                     freeIds: ClaudeChat.freeIds(4, taken: Set(s.tasks.keys)), extra: context?())
+                                     freeIds: ClaudeChat.freeIds(4, taken: Set(s.tasks.keys)), extra: context == nil ? nil : extra)
         let decided = ClaudeChat.decisions(accepted: accepted, rejected: rejected, failed: failed, undone: undone)
         accepted = []; rejected = []; failed = []; undone = []
         var blocks: [ClaudeBlock] = []
@@ -134,14 +157,14 @@ final class ClaudeConversation {
         task = Task { await self.loop(plan: plan) }
     }
 
-    func stop() { task?.cancel() }
+    func stop() { task?.cancel(); answerGive(false) }
 
     /// Sends the last message again (after an error).
     func retry() {
         guard let l = lastPrompt, !busy else { return }
         items.removeAll { $0.retry }
         if let i = items.lastIndex(where: { $0.kind == .user && $0.text == l.shown }) { items.remove(at: i) }
-        run(shown: l.shown, prompt: l.prompt)
+        run(shown: l.shown, prompt: l.prompt, typed: true) // (what it was is marked already)
     }
 
     /// Starts over (the laptop's New conversation); the old one is kept under Earlier conversations.
@@ -149,6 +172,7 @@ final class ClaudeConversation {
         guard !busy else { return }
         if !items.isEmpty { ClaudeArchive.add(key: key, file: file()) }
         items = []; history = []; sessionId = nil; accepted = []; rejected = []; failed = []; undone = []; unread = ""; draft = ""; lastPrompt = nil
+        forgetWallet(); quiet = false; outside = key != "main"
         bump(); save()
     }
 
@@ -157,6 +181,7 @@ final class ClaudeConversation {
         guard !busy else { return }
         if !items.isEmpty { ClaudeArchive.add(key: key, file: file()) }
         ClaudeArchive.remove(key: key, id: f.id)
+        forgetWallet()
         apply(f)
         bump(); save()
     }
@@ -164,20 +189,22 @@ final class ClaudeConversation {
     // MARK: the turn
 
     private func loop(plan: PlanRun?) async {
-        defer { busy = false; status = nil; streaming = ""; bump(); save(); plan?.finished(self) }
+        defer { turnEnded(); busy = false; status = nil; streaming = ""; raw = ""; bump(); save(); plan?.finished(self) }
         let store = AppServices.store
         let ws = ClaudeChat.Workspace(root: store.folder, read: FolderAccess.read)
         let rules = (try? FolderAccess.read(store.folder.appendingPathComponent(ClaudeRules.file))).flatMap { $0.isEmpty ? nil : $0 }
         // Settings › Claude chat › Answers with Nexus parts (on unless turned off): the ```ui words in the prompt
         let system = ClaudeChat.system(rules: rules, device: Device.name, parts: UserDefaults.standard.object(forKey: "claude.parts") as? Bool ?? true,
-                                       acts: plan == nil, tabs: ClaudeHands.hasTabs)
+                                       acts: plan == nil, tabs: ClaudeHands.hasTabs, wallet: WalletModel.shared.forClaude && !aloud)
         let historyBefore = history.count - 1
         var retriedEdits = false
         // what ran in this turn, for the next message when the turn breaks off (Try again must not do it twice)
         var ran: [String] = []
         for round in 0..<ClaudeChat.maxRounds {
-            streaming = ""
-            var req = ClaudeRequest(model: model, system: system, messages: Self.trimmed(history), maxTokens: 4096, sessionId: sessionId)
+            streaming = ""; raw = ""
+            coverIfClosed()
+            var req = ClaudeRequest(model: model, system: system, messages: Self.trimmed(history), maxTokens: 4096, sessionId: quiet ? nil : sessionId)
+            req.quiet = quiet
             // (planning a day writes to the plan by itself, so it stays on the Plan / API switch)
             if plan == nil { req.part = "ask" }
             let reply: ClaudeReply
@@ -192,24 +219,31 @@ final class ClaudeConversation {
                 items.append(ChatItem(kind: .note, text: (error as? ClaudeError)?.message ?? error.localizedDescription, retry: true))
                 return
             }
-            if let sid = reply.sessionId { sessionId = sid }
-            history.append(.assistant(reply.text.isEmpty ? "(no reply)" : reply.text))
-            streaming = ""
+            if let sid = reply.sessionId, !quiet { sessionId = sid }
+            // (the Wallet may have closed while it wrote)
+            let said = kept(reply.text)
+            history.append(.assistant(said.isEmpty ? "(no reply)" : said))
+            streaming = ""; raw = ""
             var lookups: [ClaudeChat.Action] = []
             var unusable: [ChatItem] = []
             var results: [String] = []
-            for piece in ClaudeChat.parse(reply.text) {
+            for piece in ClaudeChat.parse(said) {
                 switch piece {
                 case .text(let t):
                     items.append(ChatItem(kind: .claude, text: t))
+                case .action where said != reply.text:
+                    // it held a secret that is dots by now: dots aren't written anywhere
+                    results.append("The Wallet closed while you wrote, so what you asked for with its secret in it wasn't done.")
                 case .action(let a) where a.isLookup:
                     lookups.append(a)
+                    outside = true
                     items.append(ChatItem(kind: .lookup, text: a.label))
                 case .action(.act(let tool, let json)):
                     if reply.stopped || Task.isCancelled { failed.append("\(tool) (stopped before it ran)"); continue }
                     if plan != nil { results.append(ClaudeDo.result(tool, "Not while planning the day: use <edit>.")); continue }
                     status = ClaudeDo.line(tool, json)
-                    let (text, did) = await act(tool, json)
+                    let (text, did) = await (WalletClaude.tools.contains(tool) ? wallet(tool, json) : act(tool, json))
+                    if ClaudeOutside.brings(tool) { outside = true }
                     results.append(ClaudeDo.result(tool, text))
                     if let did { ran.append(did) }
                 case .action(let a):
@@ -249,6 +283,7 @@ final class ClaudeConversation {
     /// Runs one do tag: a look-up shows as its line, a change that ran as a card with Undo, a calendar change as a card that waits. The
     /// answer is what Claude is told, and what was done (nil when nothing changed).
     private func act(_ tool: String, _ json: String) async -> (text: String, did: String?) {
+        if let no = carriesSecret(tool, json) { return (no, nil) }
         do {
             if ClaudeDo.asks.contains(tool) {
                 let p = try await AppServices.calendar.claudeProposal(tool, try ClaudeDo.input(json))
@@ -274,7 +309,8 @@ final class ClaudeConversation {
     }
 
     private func streamed(_ piece: String) {
-        streaming += piece
+        raw += piece
+        streaming = closedNow ? hidden.cover(raw, streaming: true) : raw
         if let line = ClaudeChat.parse(streaming, final: false).last, case .action(let a) = line { status = Self.doing(a) }
         bump()
     }
@@ -306,6 +342,7 @@ final class ClaudeConversation {
     // MARK: deciding
 
     func accept(_ id: UUID) {
+        if giving?.id == id { answerGive(true); return }
         if items.contains(where: { $0.id == id && $0.kind == .did }) { Task { await acceptEvent(id) }; return }
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].state == .pending, let path = items[i].path else { return }
         let store = AppServices.store
@@ -340,6 +377,7 @@ final class ClaudeConversation {
     }
 
     func reject(_ id: UUID) {
+        if giving?.id == id { answerGive(false); return }
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].state == .pending else { return }
         items[i].state = .rejected
         rejected.append(items[i].path ?? ([items[i].text] + (items[i].rows ?? [])).joined(separator: "; "))
@@ -385,6 +423,7 @@ final class ClaudeConversation {
         } catch {
             guard let i = items.firstIndex(where: { $0.id == id }) else { return }
             items[i].problem = "\(error)"
+            if u.wallet != nil, items[i].problem == WalletModel.changeItThere { items[i].undo = nil }
         }
     }
 
@@ -414,7 +453,7 @@ final class ClaudeConversation {
         bump(); save()
     }
 
-    private func bump() { version &+= 1 }
+    func bump() { version &+= 1 }
 
     private func note(_ text: String) { items.append(ChatItem(kind: .note, text: text)); bump(); save() }
 
@@ -428,10 +467,15 @@ final class ClaudeConversation {
         var sessionId: String?
         var model: String
         var updated: Date
+        /// it has used the Wallet, and has read words from outside (nil: kept before either was marked)
+        var quiet: Bool?
+        var outside: Bool?
     }
 
     func file() -> File {
-        File(items: items.map(Self.slim), history: history.map { Message(role: $0.role, text: $0.text) }, sessionId: sessionId, model: model, updated: Date())
+        // (dots over every secret it was given, open Wallet or not: nothing of one is ever written)
+        File(items: items.map { forFile(Self.slim($0)) }, history: history.map { Message(role: $0.role, text: hidden.cover($0.text)) }, sessionId: quiet ? nil : sessionId,
+             model: model, updated: Date(), quiet: quiet, outside: outside)
     }
 
     /// A decided change keeps only what Undo needs; an undecided one only its words once the app restarts.
@@ -446,12 +490,15 @@ final class ClaudeConversation {
         history = f.history.map { ClaudeMessage(role: $0.role, content: [.text($0.text)]) }
         sessionId = f.sessionId
         model = f.model
+        quiet = f.quiet ?? false
+        // (one from before the mark was made may have read anything)
+        outside = (f.outside ?? !f.history.isEmpty) || key != "main"
     }
 
     private var url: URL { ClaudeArchive.folder.appendingPathComponent("\(key).json") }
 
-    private func save() {
-        guard !ClaudeDemo.active else { return }
+    func save() {
+        guard ClaudeDemo.keeps else { return }
         let f = file()
         let u = url
         DispatchQueue.global(qos: .utility).async {
@@ -461,7 +508,7 @@ final class ClaudeConversation {
     }
 
     private func load() {
-        guard !ClaudeDemo.active, let d = try? Data(contentsOf: url), var f = try? JSONDecoder().decode(File.self, from: d) else { return }
+        guard ClaudeDemo.keeps, let d = try? Data(contentsOf: url), var f = try? JSONDecoder().decode(File.self, from: d) else { return }
         // a change left waiting when the app closed can't be accepted any more (the file may have changed)
         for i in f.items.indices where f.items[i].waits {
             // (a calendar change is worked out again on Accept, so it still can be)
@@ -494,7 +541,7 @@ enum ClaudeArchive {
         return l
     }
     static func add(key: String, file: File) {
-        guard !ClaudeDemo.active else { return }
+        guard ClaudeDemo.keeps else { return }
         save(key, Array(([file] + list(key: key)).prefix(15)))
     }
     static func remove(key: String, id: UUID) { save(key, list(key: key).filter { $0.id != id }) }
@@ -524,11 +571,12 @@ final class ClaudeChatSession {
     }
 
     /// Opens a conversation beside (iPad) or over (iPhone) the screen. `context` is added to each message; `looking` names the screen.
-    static func open(conversation key: String = "main", looking: String? = nil, context: (@MainActor () -> String)? = nil, draft: String? = nil) {
+    static func open(conversation key: String = "main", looking: String? = nil, context: (@MainActor () -> String)? = nil, draft: String? = nil, typed: Bool = false) {
         let c = shared.conversation(key)
         if let context { c.context = context }
         if let looking { c.looking = looking }
-        if let draft { c.draft = draft }
+        // (a screen's words may be a page's or a mail's; `typed`: he wrote them)
+        if let draft { c.draft = draft; if !typed { c.outside = true } }
         shared.presented = key
     }
 
@@ -538,4 +586,6 @@ final class ClaudeChatSession {
         let c = shared.conversation(key)
         if let prompt { c.run(shown: shown, prompt: prompt) } else { c.send(shown) }
     }
+
+    func walletClosed() { conversations.values.forEach { $0.walletClosed() } }
 }

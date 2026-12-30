@@ -68,17 +68,14 @@ final class PlanHelpersPadTests: XCTestCase {
         undo.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 10), "Undo of Not the same brings the pair back")
         shot("plan6-look-alikes-back")
-        let quiet = el("lens-Untouched")
-        XCTAssertTrue(quiet.waitForExistence(timeout: 5), "the Untouched lens is there")
-        quiet.tap()
-        sleep(1)
+        app.tasksMore("Untouched")
         shot("plan6-untouched")
         // round 7: Shortest first sorts by estimate
         el("lens-All").tap()
         sleep(1)
         el("tasks-filter").tap()
         let short = el("tasks-short")
-        XCTAssertTrue(short.waitForExistence(timeout: 5), "Shortest first is in the Filter panel")
+        XCTAssertTrue(short.waitForExistence(timeout: 5), "Shortest first is in View")
         short.tap()
         el("filter-done").tap()
         sleep(1)
@@ -93,9 +90,10 @@ final class PlanHelpersPadTests: XCTestCase {
         launch(["-NexusTestInboxSlip"])
         // (never the row's words: they can stand under the icons at the sidebar's foot, and the tap opened Money, train 20)
         tapSidebarRow("sidebar-Inbox", in: app)
-        let via = el("inbox-via")
-        XCTAssertTrue(via.waitForExistence(timeout: 15), "an Inbox task from mail says Mail")
-        XCTAssertTrue(el("inbox-old").exists, "the slip that waited 24 days says so")
+        let slip = app.staticTexts.matching(NSPredicate(format: "identifier == 'inbox-old' AND label == 'From Mail, 24 days here'")).firstMatch
+        XCTAssertTrue(slip.waitForExistence(timeout: 15), "the slip from mail doesn't say so, or how long it waited")
+        slip.tap()
+        XCTAssertTrue(el("inbox-via").waitForExistence(timeout: 8), "picked, it doesn't say it came from Mail")
         shot("plan6-inbox")
     }
 }

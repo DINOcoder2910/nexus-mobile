@@ -1,9 +1,9 @@
 import Foundation
 
-/// Speakers on the iPad and iPhone (Settings › Smart home › Speakers; the laptop's Speakers section, nexus desktop/src/smarthome/
+/// Speakers on the iPad and iPhone (Smart home › Speakers; the laptop's Speakers section, nexus desktop/src/smarthome/
 /// Speakers.tsx): his HomePod Cast app inside Nexus. The laptop plays its sound (or Spotify's) on his AirPlay speakers (the HomePod
 /// minis, the Beosound A5) and on Bluetooth ones (the Echo); this device tells it what to do through the hub's asks
-/// (POST /v2/ask {kind: "speakers", what: speakersState | speakersDo | studySpeakers, args}), answered by Nexus on the laptop while it is open.
+/// (POST /v2/ask {kind: "speakers", what: speakersState | speakersDo | speakersApps | studySpeakers, args}), answered by Nexus on the laptop while it is open.
 /// This is the reading of those answers, the bodies to send, and the words for them.
 public enum Speakers {
     public struct Speaker: Equatable, Identifiable {
@@ -30,8 +30,20 @@ public enum Speakers {
         public var nowPlaying: String = ""
         /// another app still plays to the speakers (HomePod Cast)
         public var other: String?
+        /// seconds the AirPlay speakers are held back so the Bluetooth ones line up
+        public var delay: Double = 1.8
+        /// the app also plays on the laptop itself; only a choice where `cable` is
+        public var appLocal: Bool = false
+        /// where the app plays: not_running, local, parked, waiting
+        public var appStatus: String = ""
+        /// the laptop can move an app's sound off itself (VB-CABLE is there)
+        public var cable: Bool = false
+        /// it looks for speakers on the network now
+        public var scanning: Bool = false
         public init() {}
         public var playing: [Speaker] { speakers.filter { $0.on } }
+        /// something is on its way: worth asking again in a moment
+        public var busy: Bool { scanning || speakers.contains { $0.status == "connecting" || $0.status == "reconnecting" } }
     }
 
     /// the hub's answer to an ask ({result} or {error}) -> the state, or the words of what went wrong
@@ -45,6 +57,11 @@ public enum Speakers {
         s.app = r["app"]?.string
         s.appName = r["appName"]?.string
         s.other = r["other"]?.string
+        s.delay = r["delay"]?.number ?? 1.8
+        s.appLocal = r["appLocal"]?.bool ?? false
+        s.appStatus = r["appStatus"]?.string ?? ""
+        s.cable = r["cable"]?.bool ?? false
+        s.scanning = r["scanning"]?.bool ?? false
         for x in r["speakers"]?.array ?? [] {
             guard let id = x["id"]?.string, let name = x["name"]?.string else { continue }
             var p = Speaker(id: id, name: name)
@@ -57,9 +74,69 @@ public enum Speakers {
             s.speakers.append(p)
         }
         if let n = r["nowPlaying"], !s.playing.isEmpty {
-            s.nowPlaying = [n["app"]?.string, n["title"]?.string].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            let app = n["app"]?.string == "All apps" ? "playing everything on the laptop" : n["app"]?.string
+            s.nowPlaying = [app, n["title"]?.string].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         }
         return .success(s)
+    }
+
+    // ---- all the speakers
+
+    /// an app whose sound the speakers can play
+    public struct App: Equatable, Identifiable {
+        public var id: String
+        public var name: String
+        /// it makes sound now
+        public var active: Bool
+        public init(id: String, name: String, active: Bool = false) { self.id = id; self.name = name; self.active = active }
+    }
+
+    /// the laptop's answer to `speakersApps`
+    public static func apps(_ text: String) -> Result<[App], SpeakersError> {
+        guard let j = try? JSONValue.parse(text) else { return .failure(SpeakersError(words: "The laptop's answer didn't read.")) }
+        if let e = j["error"]?.string { return .failure(SpeakersError(words: e)) }
+        var out: [App] = []
+        for x in (j["result"] ?? j).array ?? [] {
+            guard let id = x["id"]?.string, !id.isEmpty else { continue }
+            out.append(App(id: id, name: x["name"]?.string ?? id, active: x["active"]?.bool ?? false))
+        }
+        return .success(out)
+    }
+
+    /// the apps to pick from: the picked one is there too when it isn't open
+    public static func choices(_ apps: [App], _ s: State) -> [App] {
+        guard let id = s.app, !id.isEmpty, !apps.contains(where: { $0.id == id }) else { return apps }
+        return [App(id: id, name: s.appName ?? id)] + apps
+    }
+
+    /// what plays, or what will
+    public static func allWords(_ s: State) -> String {
+        if !s.nowPlaying.isEmpty { return s.nowPlaying }
+        guard let id = s.app, !id.isEmpty else { return "play everything on the laptop" }
+        return "play \(s.appName ?? id)"
+    }
+
+    /// where the picked app plays, as the laptop says it; empty when there is nothing to say
+    public static func whereWords(_ s: State) -> String {
+        let name = s.appName ?? s.app ?? ""
+        guard !name.isEmpty else { return "" }
+        switch s.appStatus {
+        case "not_running": return "\(name) isn't open"
+        case "local": return "\(name) also plays on the laptop"
+        case "parked": return "\(name) plays only on the speakers"
+        case "waiting":
+            return s.cable ? "Moving \(name) to the speakers…" : "\(name) plays on the laptop too (install VB-CABLE there to play it only on the speakers)"
+        default: return ""
+        }
+    }
+
+    // ---- the row
+
+    /// How wide a row's slider stands beside its name in a column this wide; nil when it goes under the name, because less than 120
+    /// points would be left for it (the icon and the gaps take 56, the name 120).
+    public static func sliderWidth(column: Double, large: Bool = false) -> Double? {
+        let room = column - 56 - 120
+        return large || room < 120 ? nil : min(room, 180)
     }
 
     /// the body of an ask to the laptop
@@ -113,6 +190,14 @@ public enum Speakers {
         return "When a study timer starts, \(s.playlist ? "your study playlist" : "Spotify") plays here; stopping it stops them."
     }
 
+    /// the fact under Study music's name
+    public static func studyLine(_ s: Study, of speakers: [Speaker]) -> String {
+        if !s.error.isEmpty { return "Last time: \(s.error)" }
+        if s.speakers.isEmpty { return "starts with a study timer" }
+        let every = speakers.count > 2 && speakers.allSatisfy(s.picked)
+        return "with a study timer, on \(every ? "every speaker" : s.speakers.joined(separator: ", "))"
+    }
+
     /// what a pick just did
     public static func studyPicked(_ names: [String]) -> String {
         names.isEmpty ? "Study music plays on the laptop" : "Study music plays on \(names.joined(separator: ", "))"
@@ -129,6 +214,9 @@ public enum Speakers {
         default: return s.error.isEmpty ? (s.kind == "bluetooth" ? "Bluetooth" : "AirPlay") : s.error
         }
     }
+
+    /// its words are something wrong (one that plays again has got over its last error)
+    public static func wrong(_ s: Speaker) -> Bool { !s.error.isEmpty && s.status != "playing" }
 
     /// the hub's refusals in words: no laptop waiting means Nexus isn't open there
     public static func unreachable(_ code: Int, _ text: String) -> String {

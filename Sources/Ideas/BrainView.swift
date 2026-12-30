@@ -26,6 +26,8 @@ struct BrainView: View {
     @State private var graph = BrainGraphModel.shared
     @State private var whole: Set<String> = []
     @State private var tidyOpen = false
+    /// a kept thing opened from its row's hold menu
+    @State private var openedItem: Brain.Item?
     @State private var shownFor = ""
     @Environment(\.pushPage) private var pushPage
 
@@ -53,6 +55,7 @@ struct BrainView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+                if store.snapshot.isDataFolder { WalletBrainRow() }
             }
             Section {
                 controls
@@ -72,6 +75,7 @@ struct BrainView: View {
                 .onAppear { width = g.size.width }
                 .onChange(of: g.size.width) { _, w in width = w }
         })
+        .navigationDestination(item: $openedItem) { x in BrainItemPage(item: x, pages: pages, items: items) }
         .navigationDestination(item: $opened) { n in BrainTopicPage(name: n, pages: pages, items: items) }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
@@ -255,6 +259,26 @@ struct BrainView: View {
 
     private func itemLink(_ x: Brain.Item) -> some View {
         NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x, wide: wide) }
+            .contextMenu {
+                Button { openedItem = x } label: { Label("Open", systemImage: "arrow.up.right.square") }
+                    .accessibilityIdentifier("brain-menu-open")
+                if let u = x.url, let url = URL(string: u) {
+                    Button { UIApplication.shared.open(url) } label: { Label("Open the link", systemImage: "safari") }
+                }
+                if Self.isLater(x) {
+                    Button { BrainItemPage.setPlace(x.id, "Web", undo: true, store: store) } label: { Label("Done reading", systemImage: "checkmark.circle") }
+                        .disabled(store.snapshot.readOnlyReason != nil)
+                }
+            }
+    }
+
+    /// A page's row, held.
+    @ViewBuilder
+    private func pageMenu(_ screen: Screen) -> some View {
+        if let pushPage {
+            Button { pushPage(screen) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        }
+        NewTabItem(screen: screen)
     }
 
     @ViewBuilder private func nothing(later: Bool, research: Bool) -> some View {
@@ -423,6 +447,7 @@ struct BrainView: View {
                 if r.count > 0 { Text(BrainLinks.thousands(r.count)).font(.nx(.footnote)).foregroundStyle(.secondary).monospacedDigit() }
             }
         }
+        .contextMenu { pageMenu(LinkOpen.page(r.node)) }
         .accessibilityIdentifier("brain.hub." + r.node.title)
     }
 
@@ -457,6 +482,7 @@ struct BrainView: View {
                 }
             }
         }
+        .contextMenu { pageMenu(.brainTopic(r.name)) }
         .accessibilityIdentifier("brain.topic." + r.name)
     }
 
@@ -586,13 +612,17 @@ struct BrainItemPage: View {
 
     /// Done reading (and its Undo): the item's place through the laptop's backend (`brainSet`), never deleted
     private func setPlace(_ place: String, undo: Bool) {
+        Self.setPlace(item.id, place, undo: undo, store: store) { doneReading = $0 != "Read later" }
+    }
+
+    /// `placed` is told where it goes, now and when Undo is pressed.
+    static func setPlace(_ id: String, _ place: String, undo: Bool, store: NexusStore, placed: @escaping (String) -> Void = { _ in }) {
         let folder = store.folder
-        let id = item.id
-        doneReading = place != "Read later"
+        placed(place)
         Task {
             _ = try? await Task.detached(priority: .userInitiated, operation: { try SharedBackend.shared.call("brainSet", [("id", .string(id)), ("place", .string(place))], folder: folder) }).value
             if undo {
-                store.toast = .init(message: "Done reading: it's under Web in your Brain", action: .init(label: "Undo", testId: "brain.undo", run: { setPlace("Read later", undo: false) }))
+                store.toast = .init(message: "Done reading: it's under Web in your Brain", action: .init(label: "Undo", testId: "brain.undo", run: { setPlace(id, "Read later", undo: false, store: store, placed: placed) }))
             } else {
                 store.toast = .init(message: "Back in Read later")
             }

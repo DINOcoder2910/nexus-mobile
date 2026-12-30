@@ -15,6 +15,8 @@ final class TimeTracker {
     @ObservationIgnored private var ended: [String: TimeInterval]?
     /// Files that do not parse (or were written by a newer Nexus), said on the Time screen.
     private(set) var problems: [String] = []
+    /// Since when the study watch counts (`study-watch.yaml`; no file yet: the first watch).
+    private(set) var watch = StudyWatch.File()
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var stamp = ""
     private static let months = KeptFiles<[TimeLog.Entry]>()
@@ -27,7 +29,8 @@ final class TimeTracker {
     /// Reads the time files again when any changed (the store calls this on every read of the folder).
     func load(_ root: URL, force: Bool = false) {
         var files: [(rel: String, url: URL)] = []
-        var key = root.path
+        let watchFile = root.appendingPathComponent(StudyWatch.path)
+        var key = root.path + "|watch:" + (FolderScan.stamp(watchFile.path) ?? "")
         for d in FolderScan.folders(root.path + "/" + TimeLog.dir) {
             for f in FolderScan.items(root.path + "/" + TimeLog.dir + "/" + d) {
                 let rel = "\(TimeLog.dir)/\(d)/\(f.name)"
@@ -53,6 +56,7 @@ final class TimeTracker {
         }
         entries = all
         problems = bad
+        watch = StudyWatch.read(try? FolderAccess.read(watchFile))
         // the running timer on the iPhone's Lock Screen (LiveActivities.swift), and the focus Shortcuts can ask about (FocusMode.swift)
         LiveActivities.refresh()
         FocusMode.update(after: self)
@@ -107,8 +111,18 @@ final class TimeTracker {
         }
         load(store.folder, force: true)
         store.didWrite(touched: [rel])
-        if let message { store.toast = .init(message: message, change: Change(file: rel, before: before ?? "", after: after, message: message)) }
+        if let message {
+            var c = Change(file: rel, before: before ?? "", after: after, message: message)
+            // (a new month's file stays, empty, after an Undo; the watch's own file goes again)
+            c.created = before == nil && rel == StudyWatch.path
+            store.toast = .init(message: message, change: c)
+        }
         return true
+    }
+
+    /// A finished study watch: the next one counts from now, with Undo.
+    func anotherWatch(store: NexusStore) {
+        edit(StudyWatch.path, store: store, message: "Started another watch") { StudyWatch.another($0, now: Date()) }
     }
 
     private func put(_ e: TimeLog.Entry, _ next: TimeLog.Entry?, store: NexusStore, message: String? = nil) -> Bool {
@@ -261,6 +275,14 @@ final class TimeTracker {
         stopAll(hit, at: Date(), store: store)
     }
 
+    /// Done with the running timer's task: ticked, which stops the timer (Undo on the bar), and iOS's own Focus let go as Stop does.
+    func done(_ task: NexusTask, store: NexusStore) {
+        guard !task.isDone(on: store.today) else { return }
+        let wasFocus: Bool = focus != nil || FocusMode.everyTimer
+        store.toggleDone(task)
+        if wasFocus && current == nil { FocusMode.runShortcut(on: false) }
+    }
+
     /// Time put in by hand: [from, to) on `task`.
     func add(_ task: NexusTask, from: Date, to: Date, store: NexusStore) {
         guard to > from else { store.problem = "The end has to be after the start."; return }
@@ -298,6 +320,40 @@ final class TimeTracker {
         if let to, to <= from { store.problem = "The end has to be after the start."; return }
         let next = TimeLog.Entry(task: e.task, title: e.title, start: TimeLog.stamp(from), end: to.map { TimeLog.stamp($0) }, goal: e.goal, note: e.note)
         _ = put(e, next, store: store, message: "Changed a session of \(title(e, in: store.snapshot))")
+    }
+
+    /// A session changed in place (Time › Sessions): its times when `times` moved, and what got done, in one edit with Undo. The id it
+    /// has after it; nil when nothing was written.
+    func amend(_ e: TimeLog.Entry, times: SessionTimes, note: String, store: NexusStore) -> String? {
+        var x = e
+        if times.moved {
+            x.start = TimeLog.stamp(times.start)
+            x.end = times.end.map { TimeLog.stamp($0) }
+        }
+        let n = note.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        x.note = n.isEmpty ? nil : n
+        return put(e, x, store: store, message: "Changed a session of \(title(e, in: store.snapshot))") ? x.id : nil
+    }
+
+    /// What a session's time counts toward: a class or project, "" the Inbox, "__gone" what is no longer there.
+    static func place(_ e: TimeLog.Entry, in s: Snapshot) -> String {
+        if let t = s.tasks[e.task] { return t.workstream ?? "" }
+        guard e.task.hasPrefix(study) else { return "__gone" }
+        let id = String(e.task.dropFirst(study.count))
+        return id.isEmpty ? "" : s.workstreams[id] == nil ? "__gone" : id
+    }
+
+    // MARK: the daily goal
+
+    /// The daily goal is the Study habit's when there is one: its goal changed on its line of habits/habits.yaml, with Undo.
+    func dayGoal(_ h: HabitBoard.Habit, _ minutes: Int, store: NexusStore) {
+        var found = true
+        let ok = edit("habits/habits.yaml", store: store, message: "\(h.name): \(TimeLog.spent(TimeInterval(minutes * 60))) a day") { text in
+            let next = text.flatMap { TimeGoalRules.habitGoal($0, id: h.id, minutes: minutes) }
+            found = next != nil
+            return next
+        }
+        if ok { store.reload() } else if !found { store.problem = "\(h.name) isn't in habits/habits.yaml as Nexus writes it. Change its goal in Habits." }
     }
 
     // MARK: a break

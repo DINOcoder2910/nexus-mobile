@@ -100,6 +100,7 @@ class ChecklistLookTests: XCTestCase {
 
         // From Study: the Spanish demo's oral three days ago
         // the Spanish demo writes the oral just after launch: wait for the card before looking further down
+        openAlso("study", in: app)
         let oral = el("study-oral")
         var tries = 0
         _ = oral.waitForExistence(timeout: 15)
@@ -152,9 +153,15 @@ class ChecklistLookTests: XCTestCase {
         XCTAssertEqual(all("check-line").count, 2, "Delete didn't take the subtask out")
 
         // Write on it: the sheet's board (in a subject, its notebook › Papers, as the laptop makes it; else beside the PDF)
+        // it is at the opened task's foot (Goes with), where the Undo bar of the Delete above lies over it: that goes first
+        // (one bar: the window's, behind the task, showed the same words, and its × is outside the task and closed it)
+        let undoWords = el("undo-bar-words")
+        XCTAssertLessThanOrEqual(all("undo-bar-words").count, 1, "the same Undo bar stands behind the opened task too")
+        if undoWords.exists { app.buttons["Dismiss"].firstMatch.tap() }
+        XCTAssertTrue(undoWords.waitForNonExistence(timeout: 15), "the Undo bar stays over the opened task")
+        XCTAssertTrue(el("panel-title").exists || el("panel-subtasks").exists, "Dismiss closed the opened task")
         let write = el("panel-write-on")
-        tries = 0
-        while !(write.exists && write.isHittable) && tries < 8 { app.swipeDown(velocity: .slow); tries += 1 }
+        XCTAssertTrue(slideTask(to: write, in: app) && write.isHittable, "can't reach Write on it")
         write.tap()
         XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the sheet's board didn't open")
         sleep(4)

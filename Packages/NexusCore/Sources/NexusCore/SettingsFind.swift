@@ -19,7 +19,7 @@ public enum SettingsFind {
         .init(key: "shortcuts", name: "Shortcuts", words: "shortcuts keys keyboard gestures conflicts"),
         .init(key: "homeicons", name: "Home screen icons", words: "home screen icons icon app apps place open"),
         .init(key: "notes", name: "Notes", words: "notes notebooks pencil writing handwriting"),
-        .init(key: "look", name: "Look", words: "look glass liquid frosted blur see through translucent"),
+        .init(key: "look", name: "Look", words: "look appearance layout normal compact density spacing tighter glass liquid frosted blur see through translucent"),
         .init(key: "sync", name: "Sync", words: "sync hub g14 download upload backup"),
         .init(key: "laptop", name: "Laptop", words: "laptop duo computer"),
         .init(key: "calendar", name: "Calendar", words: "calendar events google outlook"),

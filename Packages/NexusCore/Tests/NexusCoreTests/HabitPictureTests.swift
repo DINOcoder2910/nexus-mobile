@@ -80,6 +80,9 @@ final class HabitPictureTests: XCTestCase {
     func testTheStripsShape() {
         XCTAssertEqual(HabitWeeks.shape(width: 358), .init(table: false, perPage: 6))
         XCTAssertEqual(HabitWeeks.shape(width: 358).pages, 2)
+        // the largest iPhone still turns pages; beside Sleep and study on the least iPad that has them side by side, all twelve stand
+        XCTAssertEqual(HabitWeeks.shape(width: 408).pages, 2)
+        XCTAssertEqual(HabitWeeks.shape(width: 442), .init(table: false, perPage: 12))
         XCTAssertEqual(HabitWeeks.shape(width: 560), .init(table: false, perPage: 12))
         XCTAssertEqual(HabitWeeks.shape(width: 900), .init(table: true, perPage: 12))
         XCTAssertEqual(HabitWeeks.shape(width: 900, bigText: true).table, false)

@@ -97,20 +97,16 @@ struct PractiseNowSection: View {
     }
 
     var body: some View {
-        let rows = StandLibrary.shared.stands[workstreamId]?.practice ?? []
-        Group {
-            if !rows.isEmpty {
-                Section {
-                    mastery
-                    ForEach(rows) { r in row(r) }
-                } header: {
-                    SectionTitle(title: "Practise now")
-                } footer: {
-                    Text("Most pressing first.")
-                }
-            } else if StudyLibrary.shared.study(workstreamId)?.units?.isEmpty == false {
-                Section { mastery } header: { SectionTitle(title: "Practise now") }
+        // (the cards due are Cards this week, beside it)
+        let rows = (StandLibrary.shared.stands[workstreamId]?.practice ?? []).filter { $0.at != "review" }
+        let units = StudyLibrary.shared.study(workstreamId)?.units?.isEmpty == false
+        if units || !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                StudyHead(title: "Practise now", note: rows.isEmpty ? "" : "most pressing first")
+                ForEach(rows) { r in row(r) }
+                mastery
             }
+            .buttonStyle(StudyRowStyle())
         }
     }
 
@@ -173,43 +169,6 @@ struct PractiseNowSection: View {
         if !r.unit.isEmpty { return "gauge.with.dots.needle.33percent" }
         if r.at == "bank" { return "bookmark" }
         return "arrow.counterclockwise"
-    }
-}
-
-/// A unit's question bank on its page: how much is done, and the questions not done yet in the bank (the laptop's `UnitBank`).
-/// `open` shows the bank with the filter set (UnitDetailView's own destination: one can't sit inside the lazy list).
-struct UnitBankSection: View {
-    let workstreamId: String
-    let code: String
-    let open: () -> Void
-
-    var body: some View {
-        let u = StandLibrary.shared.stands[workstreamId]?.units[code]
-        Group {
-            if let u, u.questions > 0 {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        UnitBar(share: u.share).frame(width: 120)
-                        Text(u.facts).font(.nx(.callout)).accessibilityIdentifier("unit-bank")
-                    }
-                    .padding(.vertical, 4)
-                    if u.left > 0 {
-                        Button {
-                            var f = BankFilter()
-                            f.unit = code
-                            f.mark = "none"
-                            BankLibrary.shared.preset(workstreamId, f)
-                            open()
-                        } label: {
-                            Label("Practise the \(u.left) not done", systemImage: "rectangle.stack")
-                        }
-                        .accessibilityIdentifier("unit-bank-go")
-                    }
-                } header: {
-                    SectionTitle(title: "Question bank")
-                }
-            }
-        }
     }
 }
 

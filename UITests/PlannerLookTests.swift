@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{PlannerView,PlannerParts,PlanTools,WeeklyReviewSheet}.swift, NC/{TodayPlan,EvenOut,WeekGoals}.swift, Sources/Screens/WeekGoalsRow.swift, NC/DayShape.swift, NC/Timetable.swift, Sources/Calendar/**, @today, @tasks
+// covers: Sources/Screens/{PlannerView,PlannerParts,PlanTools,WeeklyReviewSheet,WeekReviewNote}.swift, NC/{TodayPlan,EvenOut,WeekGoals}.swift, Sources/Screens/WeekGoalsRow.swift, NC/DayShape.swift, NC/Timetable.swift, Sources/Calendar/**, @today, @tasks
 import XCTest
 import UIKit
 
@@ -221,7 +221,7 @@ class PlannerLookTests: XCTestCase {
         let review = app.buttons["Weekly review"].firstMatch
         XCTAssertTrue(review.waitForExistence(timeout: 5), "no Weekly review in Plan tools")
         review.tap()
-        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "the Weekly review didn't open")
+        XCTAssertTrue(el("review-skies").waitForExistence(timeout: 20), "the Weekly review didn't open")
         sleep(1)
         shot("planner-weekly-review")
         // the note is the one text part (RichTextField): markdown typing becomes marks, saved a moment after typing stops

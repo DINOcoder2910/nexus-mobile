@@ -1,143 +1,205 @@
 import NexusCore
 import SwiftUI
 
-/// A habit's own card, new or changed (the laptop's HabitForm.tsx): what it is, how it is counted, its goal, how often, when in the
-/// day, and whether it is one to NOT do.
+/// A habit at the side of Habits, or a new one in the same place (the laptop's HabitForm.tsx): how it has gone, then what it is, how
+/// it is counted, its goal, how often, when in the day, and whether it is one to NOT do. Its foot saves, makes today a rest day and
+/// puts it away. As on the laptop, closing it leaves what wasn't saved. What it sends: NexusCore HabitDraft.
 struct HabitForm: View {
+    /// as the page has it now, nil for a new one
     let habit: HabitBoard.Habit?
-    let onSave: ([(String, JSONValue)]) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-    @State private var kind: String
-    /// in the kind's own measure: glasses, minutes; sleep and study in minutes too
-    @State private var goal: Double
-    @State private var unit: String
-    @State private var often: Often
-    @State private var days: Set<String>
-    @State private var week: Int
-    @State private var when: String
-    @State private var avoid: Bool
+    /// for a new one: the starters not taken yet
+    var starters: [HabitStarter] = []
+    let acts: HabitActs
+    /// false when it didn't work (the bar says why): the words stay
+    let onSave: ([(String, JSONValue)]) async -> Bool
+    let close: () -> Void
+    @State private var draft: HabitDraft
+    /// the goal as typed: a field bound to a number only says so once it is left, and Save would stay off till then
+    @State private var goal: String
+    @State private var saving = false
 
-    enum Often: Hashable { case every, days, week }
-    private static let weekdays: [(String, String)] = [("mon", "Mon"), ("tue", "Tue"), ("wed", "Wed"), ("thu", "Thu"), ("fri", "Fri"), ("sat", "Sat"), ("sun", "Sun")]
+    private static let kinds: [(String, String)] = [("check", "Yes or no"), ("count", "Number"), ("minutes", "Minutes"), ("sleep", "Sleep"), ("study", "Study")]
+    private static let parts: [(String, String)] = [("morning", "Morning"), ("anytime", "Any time"), ("evening", "Evening")]
 
-    init(habit: HabitBoard.Habit?, onSave: @escaping ([(String, JSONValue)]) -> Void) {
+    init(habit: HabitBoard.Habit?, starters: [HabitStarter] = [], acts: HabitActs, onSave: @escaping ([(String, JSONValue)]) async -> Bool,
+         close: @escaping () -> Void) {
         self.habit = habit
+        self.starters = starters
+        self.acts = acts
         self.onSave = onSave
-        let on: [String] = (habit?.days ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        let perWeek: Bool = habit?.perWeek == true
-        _name = State(initialValue: habit?.name ?? "")
-        _kind = State(initialValue: habit?.kind ?? "check")
-        _goal = State(initialValue: habit?.goal ?? 1)
-        _unit = State(initialValue: habit?.unit ?? "")
-        _often = State(initialValue: perWeek ? .week : on.isEmpty ? .every : .days)
-        _days = State(initialValue: on.isEmpty ? ["mon", "tue", "wed", "thu", "fri"] : Set(on))
-        _week = State(initialValue: perWeek ? max(1, habit?.weekPer ?? 3) : 3)
-        _when = State(initialValue: habit?.when ?? "anytime")
-        _avoid = State(initialValue: habit?.avoid ?? false)
+        self.close = close
+        let d = HabitDraft(habit)
+        _draft = State(initialValue: d)
+        _goal = State(initialValue: Self.typed(d.goal))
     }
 
-    private var hours: Bool { kind == "sleep" || kind == "study" }
-    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !(often == .days && days.isEmpty) }
-
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Name (Drink water, Stretch…)", text: $name).accessibilityIdentifier("habit-form-name")
-                    Picker("Counts", selection: $kind) {
-                        Text("Yes or no").tag("check")
-                        Text("A number").tag("count")
-                        Text("Minutes").tag("minutes")
-                        Text("Sleep").tag("sleep")
-                        Text("Study time").tag("study")
-                    }
-                    .accessibilityIdentifier("habit-form-kind")
-                    goalRow
-                }
-                Section {
-                    Picker("How often", selection: $often) {
-                        Text("Every day").tag(Often.every)
-                        Text("Some days").tag(Often.days)
-                        Text("Times a week").tag(Often.week)
-                    }
-                    .accessibilityIdentifier("habit-form-often")
-                    if often == .days { dayChips }
-                    if often == .week { Stepper("\(week) a week", value: $week, in: 1...7) }
-                    Picker("When", selection: $when) {
-                        Text("Morning").tag("morning")
-                        Text("Any time").tag("anytime")
-                        Text("Evening").tag("evening")
-                    }
-                }
-                if kind == "check" {
-                    Section { Toggle("A habit to NOT do (a day counts unless you press it)", isOn: $avoid).accessibilityIdentifier("habit-form-avoid") }
-                }
+        Detail(habit?.name ?? "New habit", id: habit?.id ?? "", onClose: close) {
+            if let habit { facts(habit) }
+            if !starters.isEmpty { suggestions }
+            fields
+        } head: {
+            if let habit {
+                Text(HabitBoard.now(habit)).font(.nx(.subheadline)).foregroundStyle(Kit.muted).monospacedDigit().lineLimit(1)
+                    .accessibilityIdentifier("habit-side-now")
             }
-            .navigationTitle(habit == nil ? "New habit" : "Change the habit")
-            .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: kind) { _, k in goal = Self.usual(k) }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(habit == nil ? "Add it" : "Save") { onSave(args); dismiss() }
-                        .disabled(!ready)
-                        .accessibilityIdentifier("habit-form-save")
+        } foot: {
+            foot
+        }
+    }
+
+    // MARK: how it has gone
+
+    private func facts(_ h: HabitBoard.Habit) -> some View {
+        DetailFacts([
+            DetailFact("In a row", HabitBoard.span(h, h.streak)),
+            DetailFact("Best", h.best > 0 ? HabitBoard.span(h, h.best) : nil),
+            DetailFact("This week", HabitBoard.weekWords(h)),
+            DetailFact("Strength") {
+                Text("\(h.strength)%").accessibilityHint("How steady it is lately: a missed day dents it").accessibilityIdentifier("habit-strength")
+            },
+            DetailFact("Since", h.since.isEmpty ? nil : Days.label(h.since)),
+        ])
+    }
+
+    private var suggestions: some View {
+        DetailPart("Add one of these") {
+            FlowRow(spacing: 8) {
+                ForEach(starters) { s in
+                    Button { Task { if await onSave(s.habit) { close() } } } label: { Label(s.name, systemImage: "plus") }
+                        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                        .accessibilityLabel(s.name)
+                        .accessibilityIdentifier("habit-starter")
                 }
             }
         }
     }
 
-    @ViewBuilder
-    private var goalRow: some View {
-        if hours {
-            Stepper("Goal: \(HabitBoard.dur(goal))", value: $goal, in: 15...1440, step: 15)
-        } else if kind == "count" || kind == "minutes" {
-            HStack {
-                Text(kind == "count" ? "Goal a day" : "Minutes a day")
-                Spacer()
-                TextField("Goal", value: $goal, format: .number)
-                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 90)
-                    .accessibilityIdentifier("habit-form-goal")
+    // MARK: its fields
+
+    @ViewBuilder private var fields: some View {
+        DetailPart(starters.isEmpty ? "Name" : "Or your own") {
+            TextField("Drink water", text: $draft.name)
+                .textFieldStyle(.kit)
+                .submitLabel(.done)
+                .onSubmit { if draft.canSave { save() } }
+                .accessibilityLabel("Name")
+                .accessibilityIdentifier("habit-form-name")
+        }
+        DetailPart("Counted as") {
+            choice("Counted as", Self.kinds, Binding(get: { draft.kind }, set: { k in
+                draft.count(as: k)
+                goal = Self.typed(draft.goal)
+            }), "habit-form-kind")
+        }
+        if draft.kind != "check" { DetailPart("Goal a day") { goalRow } }
+        DetailPart("How often") {
+            VStack(alignment: .leading, spacing: 10) {
+                Picker("How often", selection: $draft.often) {
+                    Text("Every day").tag(HabitDraft.Often.every)
+                    Text("Some days").tag(HabitDraft.Often.days)
+                    Text("Times a week").tag(HabitDraft.Often.week)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("habit-form-often")
+                if draft.often == .days { dayChips }
+                if draft.often == .week {
+                    Stepper("\(draft.week) a week, any days", value: $draft.week, in: 1...7).accessibilityIdentifier("habit-form-week")
+                }
             }
-            if kind == "count" { TextField("Of what (glasses, pages…)", text: $unit).accessibilityIdentifier("habit-form-unit") }
+        }
+        DetailPart("When") { choice("When", Self.parts, $draft.when, "habit-form-when") }
+        if draft.kind == "check" {
+            Toggle(isOn: $draft.avoid) {
+                Text("A habit to NOT do").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                Text("A day counts unless you press it").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+            .accessibilityIdentifier("habit-form-avoid")
+        }
+    }
+
+    private func choice(_ name: String, _ all: [(String, String)], _ on: Binding<String>, _ id: String) -> some View {
+        Picker(name, selection: on) {
+            ForEach(all, id: \.0) { Text($0.1).tag($0.0) }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder private var goalRow: some View {
+        if draft.kind == "sleep" || draft.kind == "study" {
+            VStack(alignment: .leading, spacing: 6) {
+                Stepper(HabitBoard.dur(draft.goal), value: $draft.goal, in: 15...1440, step: 15).accessibilityIdentifier("habit-form-hours")
+                Text(draft.kind == "study" ? "Counted from the time your timers track, on any device." : "From the night you log, or Apple Health.")
+                    .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            HStack(spacing: 8) {
+                TextField(Self.typed(HabitDraft.usual(draft.kind)), text: $goal)
+                    .keyboardType(.decimalPad)
+                    .textFieldStyle(.kit)
+                    .frame(width: 96)
+                    .onChange(of: goal) { _, g in draft.goal = Double(g.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+                    .accessibilityLabel("Goal a day")
+                    .accessibilityIdentifier("habit-form-goal")
+                if draft.kind == "count" {
+                    TextField("glasses", text: $draft.unit)
+                        .textFieldStyle(.kit)
+                        .accessibilityLabel("Of what")
+                        .accessibilityIdentifier("habit-form-unit")
+                } else {
+                    Text("minutes").foregroundStyle(Kit.muted)
+                }
+            }
         }
     }
 
     private var dayChips: some View {
         FlowRow(spacing: 6) {
-            ForEach(Self.weekdays, id: \.0) { id, label in
-                let on: Bool = days.contains(id)
-                Button(label) { if on { days.remove(id) } else { days.insert(id) } }
+            ForEach(HabitDraft.weekdays, id: \.self) { d in
+                let on: Bool = draft.days.contains(d)
+                Button(d.prefix(1).uppercased() + d.dropFirst()) { if on { draft.days.remove(d) } else { draft.days.insert(d) } }
                     .buttonStyle(KitButtonStyle(kind: on ? .primary : .tone, small: true))
                     .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityIdentifier("habit-form-day-\(d)")
             }
         }
     }
 
-    /// what a kind usually asks
-    private static func usual(_ kind: String) -> Double {
-        switch kind {
-        case "count": return 8
-        case "minutes": return 20
-        case "sleep": return 480
-        case "study": return 120
-        default: return 1
+    // MARK: what to do about it
+
+    @ViewBuilder private var foot: some View {
+        Button(habit == nil ? "Add it" : "Save", action: save)
+            .mainButton()
+            .disabled(!draft.canSave || saving)
+            .accessibilityIdentifier("habit-form-save")
+        if let habit {
+            if habit.due {
+                Button(habit.skipped ? "Not a rest day" : "Rest day today") { acts.rest(habit) }
+                    .softButton()
+                    .accessibilityHint("Today doesn't count, and the streak holds")
+                    .accessibilityIdentifier("habit-side-skip")
+            }
+            Button("Put away") { acts.putAway(habit) }
+                .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                .accessibilityHint("Its days are kept, and More brings it back")
+                .accessibilityIdentifier("habit-side-away")
         }
     }
 
-    private var args: [(String, JSONValue)] {
-        let picked: String = Self.weekdays.map(\.0).filter { days.contains($0) }.joined(separator: ",")
-        var a: [(String, JSONValue)] = []
-        if let habit { a.append(("id", .string(habit.id))) }
-        a.append(("name", .string(name.trimmingCharacters(in: .whitespaces))))
-        a.append(("kind", .string(kind)))
-        a.append(("goal", .number(goal > 0 ? goal : Self.usual(kind))))
-        a.append(("unit", .string(kind == "count" ? unit.trimmingCharacters(in: .whitespaces) : "")))
-        a.append(("days", .string(often == .days ? picked : "")))
-        a.append(("week", .number(often == .week ? Double(week) : 0)))
-        a.append(("when", .string(when)))
-        a.append(("avoid", .bool(kind == "check" && avoid)))
-        return a
+    private func save() {
+        guard !saving else { return }
+        saving = true
+        Task {
+            let ok = await onSave(draft.args)
+            saving = false
+            if ok { close() }
+        }
+    }
+
+    /// 8 as "8", 2.5 as "2.5"
+    private static func typed(_ goal: Double) -> String {
+        goal == goal.rounded() && abs(goal) < 1_000_000 ? String(Int(goal)) : String(goal)
     }
 }

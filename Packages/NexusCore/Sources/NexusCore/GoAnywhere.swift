@@ -162,7 +162,7 @@ public enum GoAnywhere {
             case .tasks: return "Tasks"
             case .today: return "Today"
             case .timer: return "Timer"
-            case .ideas: return "Ideas"
+            case .ideas: return "Roadmap"
             case .settings: return "Settings"
             }
         }

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Mail with no conversation open: "Needs you" (Dec 23 2026, the laptop's NeedsMail.tsx). A sentence, the same mail as a line in time
 /// (who has waited left of now, what is due right of it), then the rows with what to do about each. On the iPad it is the reading side;
-/// on the iPhone and in a narrow window it stands in the list's place, with the way back at its top.
+/// on the iPhone and where the page has no side it stands in the list's place, with the way back at its top.
 struct MailNeedsView: View {
     let look: MailNeedsLook
     let reads: [String: MailBox.Read]
@@ -18,6 +18,7 @@ struct MailNeedsView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.space) private var space
     @State private var tasking: MailNeeds.Need?
     @State private var taskLine = ""
     private static let shown = 5
@@ -44,14 +45,14 @@ struct MailNeedsView: View {
 
     private func page(_ now: Double) -> some View {
         let today = Days.today()
-        return VStack(alignment: .leading, spacing: 24) {
+        return VStack(alignment: .leading, spacing: space.partGap) {
             if let name = backTo {
                 Button(action: back) {
                     Label(name, systemImage: "chevron.left").font(.nx(.callout, .medium)).foregroundStyle(Theme.accent)
-                        .frame(minHeight: 44).contentShape(Rectangle())
+                        .frame(minHeight: space.tap).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.bottom, -20)
+                .padding(.bottom, -space.partGap)
                 .accessibilityLabel("Back to \(name)")
                 .accessibilityIdentifier("mail-needs-back")
             }
@@ -61,6 +62,7 @@ struct MailNeedsView: View {
                     let rows = needs.filter { $0.kind == k }
                     if !rows.isEmpty { section(k, rows, today: today, now: now) }
                 }
+                olderDrafts
             } else if let p = look.problem {
                 Text(p).font(.nx(.subheadline)).foregroundStyle(Theme.soon)
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading).kitSurface(Kit.warnWash)
@@ -70,11 +72,14 @@ struct MailNeedsView: View {
                     .padding(.top, 60)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("mail-needs-none")
+                olderDrafts.frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, sizeClass == .compact ? 16 : 28)
-        .padding(.vertical, sizeClass == .compact ? 4 : 28)
-        .frame(maxWidth: 860, alignment: .leading)
+        .padding(.horizontal, space.colPad)
+        .padding(.top, backTo == nil ? space.colPad : 4)
+        // (the feedback button floats over the corner of an iPad's page)
+        .padding(.bottom, Device.isPhone ? 4 : 64)
+        .frame(maxWidth: 760, alignment: .leading)
         .frame(maxWidth: .infinity)
     }
 
@@ -82,14 +87,26 @@ struct MailNeedsView: View {
         // two or more, or the rows say it all
         let onLine = needs.filter { $0.kind == .reply || ($0.kind == .due && ($0.due ?? "") >= today) }
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Needs you").font(.nx(size: 24, .semibold, display: true, relativeTo: .title2)).foregroundStyle(Kit.ink)
+            Text("Needs you").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
                 .accessibilityAddTraits(.isHeader)
             Text(MailNeeds.says(needs, today: today, now: now)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("mail-needs-says")
             if onLine.count > 1 {
-                MailNeedsLine(needs: onLine, today: today, now: now, open: open).padding(.top, 14)
+                MailNeedsLine(needs: onLine, today: today, now: now, open: open).padding(.top, space.partGap / 2)
             }
+        }
+    }
+
+    /// the drafts left too long, or empty: one quiet line that opens Drafts
+    @ViewBuilder private var olderDrafts: some View {
+        if look.older > 0 {
+            Button { more("drafts") } label: {
+                Text(MailNeeds.olderWords(look.older)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    .frame(minHeight: space.tap).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("mail-needs-old")
         }
     }
 
@@ -100,7 +117,7 @@ struct MailNeedsView: View {
                 if rows.count > 1 { Text("\(rows.count)").foregroundStyle(Kit.faint).monospacedDigit() }
             }
             .font(.nx(.subheadline, .medium))
-            .padding(.bottom, 8)
+            .padding(.bottom, 6)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             ForEach(rows.prefix(Self.shown)) { n in
@@ -111,7 +128,7 @@ struct MailNeedsView: View {
                 Rectangle().fill(Kit.line).frame(height: 1).accessibilityHidden(true)
                 Button { more(MailNeeds.view(k, MailService.shared.status)) } label: {
                     Text("\(rows.count - Self.shown) more").font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent)
-                        .frame(minHeight: 44).contentShape(Rectangle())
+                        .frame(minHeight: space.tap).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("mail-needs-\(k.rawValue)-more")
@@ -127,32 +144,39 @@ struct MailNeedsView: View {
                 words(n, today: today, now: now)
                 act(n).padding(.leading, 46)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 8)
         } else {
             HStack(alignment: .center, spacing: 12) {
                 words(n, today: today, now: now)
                 act(n)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 6)
+            .frame(minHeight: space.row2)
         }
     }
 
     private func words(_ n: MailNeeds.Need, today: String, now: Double) -> some View {
         let line = reads[n.row.id]?.summary ?? ""
         let late = n.kind == .due && (n.due.map { $0 < today } ?? false)
+        // a draft with no one to read it yet goes by its subject
+        let nobody: Bool = n.kind == .draft && MailNeeds.nobody(n.row)
+        let subject: String = n.row.subject.isEmpty ? "(no subject)" : n.row.subject
         return Button { open(n) } label: {
             HStack(alignment: .top, spacing: 12) {
-                MailAvatar(name: n.row.from)
+                if nobody {
+                    Image(systemName: "pencil").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        .frame(width: 34, height: 34).background(Kit.muted.opacity(0.14), in: Circle()).accessibilityHidden(true)
+                } else { MailAvatar(name: n.row.from) }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(n.row.from).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
+                        Text(nobody ? subject : n.row.from).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
                         Spacer(minLength: 4)
                         Text(MailNeeds.side(n, today: today, now: now)).font(.nx(.caption, late ? .semibold : .regular))
                             .foregroundStyle(late ? Theme.late : Kit.muted).lineLimit(1).layoutPriority(1)
                     }
-                    Text(n.row.subject.isEmpty ? "(no subject)" : n.row.subject).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
+                    Text(nobody ? (n.row.snippet.isEmpty ? "To no one yet" : n.row.snippet) : subject).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
                     let first = line.isEmpty ? n.row.snippet : MailNeeds.friendly(line)
-                    if !first.isEmpty { Text(first).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
+                    if !nobody && !first.isEmpty && !space.compact { Text(first).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1) }
                 }
                 .multilineTextAlignment(.leading)
             }
@@ -308,10 +332,11 @@ private struct MailNeedsLine: View {
     }
 }
 
-/// The iPhone's way to Needs you (it has no reading side): one line over the Inbox, "3 waiting, next due Fri", gone when nothing waits.
+/// The way to Needs you where the page has no side (an iPhone, a narrow window): one line over the Inbox, "3 waiting, next due Fri", gone when nothing waits.
 struct MailNeedsRow: View {
     let words: String
     let tap: () -> Void
+    @Environment(\.space) private var space
     var body: some View {
         Button(action: tap) {
             HStack(spacing: 8) {
@@ -321,7 +346,7 @@ struct MailNeedsRow: View {
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.faint)
             }
             .padding(.horizontal, 14)
-            .frame(minHeight: 44)
+            .frame(minHeight: space.tap)
             .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
             .contentShape(Rectangle())
         }

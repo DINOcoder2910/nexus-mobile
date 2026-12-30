@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskDetailView.swift, NC/TaskFields.swift
+// covers: Sources/Common/{TaskDetailView,TaskFactLines}.swift, NC/TaskFields.swift
 import XCTest
 
 /// Changing a saved thing later on the iPad (Dec 5 2026, the laptop's "change later" round): a task's Repeats sets the days a weekly
@@ -68,6 +68,7 @@ final class ChangeLaterPadTests: XCTestCase {
         lab.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
 
+        openFact("every", in: app)
         // weekly: the days it falls on appear; Tue and Thu
         tap("repeat-week", "no Weekly under Repeats")
         XCTAssertTrue(el("repeat-days").waitForExistence(timeout: 8), "no days for a weekly repeat")

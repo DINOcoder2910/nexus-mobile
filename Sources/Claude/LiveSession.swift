@@ -247,7 +247,8 @@ final class LiveSession: LiveHands {
         if claude.busy { return }
         // (only words after his last message: a turn that failed or was stopped has none)
         let since = claude.items.lastIndex { $0.kind == .user }.map { claude.items[($0 + 1)...] } ?? []
-        let words = since.last { $0.kind == .claude }?.text ?? ""
+        // (a secret from the Wallet isn't said aloud)
+        let words = claude.hidden.cover(since.last { $0.kind == .claude }?.text ?? "")
         if let bad = since.last, bad.kind == .note { problem = bad.text }
         let v = words.isEmpty ? nil : try? SharedBackend.shared.call("talkSpeakable", [("text", .string(words))], folder: AppServices.store.folder)
         var lines = (v?["lines"]?.array ?? []).compactMap { $0.string }

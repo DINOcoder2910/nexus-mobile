@@ -19,22 +19,39 @@ struct BankTabBar: View {
 
     var body: some View {
         let phone = Device.isPhone
-        let line = phone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 16))
-        line {
-            HStack(spacing: 2) {
-                ForEach(BankTab.allCases, id: \.self) { t in button(t, phone: phone) }
+        Group {
+            if phone {
+                VStack(alignment: .leading, spacing: 6) { tabs(phone: true); lede(phone: true).padding(.leading, 4) }
+            } else {
+                // (beside an open paper the tabs keep their whole words and the count goes: with both they said "Prac…", "Que…", "Pap…")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { tabs(phone: false); Spacer(minLength: 0); lede(phone: false) }
+                    HStack(spacing: 0) {
+                        tabs(phone: false)
+                        // (still said by VoiceOver)
+                        Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel(holds).accessibilityIdentifier("bank-lede")
+                        Spacer(minLength: 0)
+                    }
+                }
             }
-            .padding(3)
-            .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
-            if !phone { Spacer(minLength: 0) }
-            Text(holds)
-                .font(.nx(phone ? .caption : .footnote)).foregroundStyle(Kit.muted).monospacedDigit().lineLimit(1)
-                .padding(.leading, phone ? 4 : 0)
-                .accessibilityIdentifier("bank-lede")
         }
         .padding(.horizontal, phone ? 12 : 20)
         .padding(.top, 8).padding(.bottom, 10)
         .background(Kit.page)
+    }
+
+    private func tabs(phone: Bool) -> some View {
+        HStack(spacing: 2) {
+            ForEach(BankTab.allCases, id: \.self) { t in button(t, phone: phone) }
+        }
+        .padding(3)
+        .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+    }
+
+    private func lede(phone: Bool) -> some View {
+        Text(holds)
+            .font(.nx(phone ? .caption : .footnote)).foregroundStyle(Kit.muted).monospacedDigit().lineLimit(1)
+            .accessibilityIdentifier("bank-lede")
     }
 
     private func button(_ t: BankTab, phone: Bool) -> some View {

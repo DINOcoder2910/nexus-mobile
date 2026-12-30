@@ -2,8 +2,8 @@
 import XCTest
 
 /// Learn on the iPad: Economics' Study has "Learn the course" first under Learn; it opens the laptop's Learn page (the course map),
-/// Start here opens a lesson, Done is kept, the lesson's "Tutor and notes" asks the app's Claude beside it, and the crumb goes back
-/// to Study. The screenshots ("pad-learn-…") are for the ship it. Skips itself on the iPhone (the page is the same there).
+/// Start here opens a lesson, Done is kept, the lesson's "Tutor and notes" asks the app's Claude beside it, and the bar's way back goes
+/// to the map, then to Study. The screenshots ("pad-learn-…") are for the ship it. Skips itself on the iPhone (the page is the same there).
 final class LearnPadTests: XCTestCase {
     var app = XCUIApplication()
 
@@ -82,9 +82,9 @@ final class LearnPadTests: XCTestCase {
         row.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the Learn page didn't open")
 
-        // the course map: Start here (or Continue) and the units
+        // the course map: Start here (or Carry on) and the units
         var start = webButton("Start here")
-        if !start.waitForExistence(timeout: 25) { start = webButton("Continue") }
+        if !start.waitForExistence(timeout: 25) { start = webButton("Carry on") }
         XCTAssertTrue(start.waitForExistence(timeout: 10), "the course map has no Start here")
         XCTAssertTrue(webText("lessons done").exists, "the map says how many lessons are done")
         sleep(1)
@@ -127,9 +127,13 @@ final class LearnPadTests: XCTestCase {
             XCTAssertTrue(webButton("mark it not done").waitForExistence(timeout: 10), "Done wasn't kept")
         }
 
-        // back to Study from the crumb
+        // back to the map, then to Study
         n = 0
+        let toMap = app.webViews.buttons.matching(NSPredicate(format: "label == 'Learn'")).firstMatch
+        XCTAssertTrue(toMap.waitForExistence(timeout: 5), "the lesson's bar has no way back to the map")
+        toMap.tap()
         let crumb = webButton("· Study")
+        XCTAssertTrue(crumb.waitForExistence(timeout: 10), "the way back didn't open the map")
         while !crumb.isHittable && n < 16 { app.webViews.firstMatch.swipeDown(); n += 1 }
         crumb.tap()
         XCTAssertTrue(studyLearn().waitForExistence(timeout: 10), "the crumb didn't go back to Study")
@@ -147,6 +151,23 @@ final class LearnPadTests: XCTestCase {
         let rateCut = webButton("An interest rate cut")
         if rateCut.waitForExistence(timeout: 5) { rateCut.tap(); sleep(1) }
         shot("pad-learn-workbench")
+    }
+
+    /// Dec 28 2026: Compact in the app is Compact on the Learn page
+    func testCompactLearn() {
+        launch(["-NexusTestEcon", "-NexusTestLayoutCompact"])
+        openStudy("study-page-economics-hl")
+        let row = el("study-learn")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Learn the course row")
+        row.tap()
+        let start = webButton("Start here")
+        XCTAssertTrue(start.waitForExistence(timeout: 30), "the course map has no Start here")
+        sleep(1)
+        shot("pad-learn-map-compact")
+        start.tap()
+        XCTAssertTrue(app.webViews.buttons.matching(NSPredicate(format: "label == 'Learn'")).firstMatch.waitForExistence(timeout: 15), "the lesson didn't open")
+        sleep(1)
+        shot("pad-learn-lesson-compact")
     }
 
     /// Roadmap rv6-39: the physics and maths workbenches work inside the Learn web view too, not only economics'
@@ -190,8 +211,10 @@ final class LearnPadTests: XCTestCase {
         crumb.tap()
         XCTAssertTrue(studyLearn().waitForExistence(timeout: 15), "the crumb didn't go to the subject's Study")
 
-        // 2. the subject's page: Learn in its bar, on any part
-        let button = el("subject-page-learn")
+        // 2. the subject's page: Learn in its ⋯, on any part
+        XCTAssertTrue(el("ws-menu").waitForExistence(timeout: 10), "no ⋯ on Economics HL's page")
+        el("ws-menu").tap()
+        let button = app.buttons["Learn"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "no Learn on Economics HL's page")
         sleep(1)
         shot("pad-learn-page-button")
@@ -200,7 +223,7 @@ final class LearnPadTests: XCTestCase {
         n = 0
         while !crumb.isHittable && n < 8 { app.webViews.firstMatch.swipeDown(); n += 1 }
         crumb.tap()
-        XCTAssertTrue(el("subject-page-learn").waitForExistence(timeout: 10), "the crumb didn't go back to the subject's page")
+        XCTAssertTrue(el("ws-menu").waitForExistence(timeout: 10), "the crumb didn't go back to the subject's page")
 
         // 3. ⌘K: "learn" lists each course
         let go = app.buttons["go-anywhere"].firstMatch

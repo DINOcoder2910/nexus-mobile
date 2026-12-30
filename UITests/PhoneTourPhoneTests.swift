@@ -38,6 +38,7 @@ final class PhoneTourPhoneTests: XCTestCase {
 
     /// Back to a tab's first screen: its button twice (the second pops its stack), after closing what is open over it.
     func home(_ tab: String) {
+        app.leaveBrowser()
         closeOver()
         let b = app.tabBars.buttons[tab]
         if b.waitForExistence(timeout: 3) {

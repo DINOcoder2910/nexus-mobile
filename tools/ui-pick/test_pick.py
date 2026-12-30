@@ -264,6 +264,16 @@ class AskingAgain(unittest.TestCase):
                                        (dict(done, conclusion='cancelled'), [self.GONE], 0, 'stop')):
             self.assertEqual(ask_again.decide(run, jobs, asked)[0], want, (run, jobs, asked))
 
+    def test_a_version_to_send(self):
+        done, ok = {'status': 'completed', 'conclusion': 'failure'}, {'name': 'app (macos-15-intel, try)', 'conclusion': 'success', 'runner_id': 3}
+        gone, hand = dict(self.GONE, name='app (macos-26, make)'), {'name': 'hand', 'conclusion': 'skipped', 'runner_id': 0}
+        for run, jobs, asked, want in (({'status': 'in_progress', 'conclusion': None}, [ok, gone], 0, 'wait'),
+                                       (done, [ok, gone, hand], 0, 'again'),
+                                       (done, [dict(ok, conclusion='failure'), gone], 0, 'stop'),
+                                       (done, [ok, dict(gone, conclusion='failure', runner_id=4)], 0, 'stop'),
+                                       (done, [ok, gone], ask_again.TRIES, 'stop')):
+            self.assertEqual(ask_again.decide_app(run, jobs, asked)[0], want, (run, jobs, asked))
+
     def test_each_branch_s_newest_check_that_still_moves(self):
         run = lambda i, branch, made, moved: {'id': i, 'head_branch': branch, 'created_at': f'2026-12-24T{made}:00Z', 'updated_at': f'2026-12-24T{moved}:00Z'}  # noqa: E731
         runs = [run(4, 'b', '03:00', '04:00'), run(3, 'a', '02:00', '04:30'), run(2, 'a', '01:00', '04:40'), run(1, 'c', '00:10', '00:50')]

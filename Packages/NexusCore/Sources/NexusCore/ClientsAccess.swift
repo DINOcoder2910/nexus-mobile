@@ -164,7 +164,7 @@ public struct ClientAccess: Equatable, Sendable {
     public var byCode: Bool { signIn == ["code"] }
     /// an invitation can be a link: the join page is the Community's
     public var hasLinks: Bool { client == "community" && !byCode }
-    public var title: String { byCode ? "Codes and versions" : "Invitations" }
+    public var title: String { byCode ? "Codes and access" : "Invitations" }
     public func isLink(_ i: ClientInvite) -> Bool { hasLinks && i.person == nil }
 
     /// The default link, then the ones that still let someone in, then the rest, each newest first.

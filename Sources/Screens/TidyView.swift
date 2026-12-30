@@ -75,7 +75,7 @@ struct TidyView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.accessibilityIdentifier("tidy-close") } }
         // its own Undo bar, as TaskDetailView's: the window's sits under this sheet, and a tap there closes the sheet (train 12 run 5)
-        .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        .modifier(SheetUndoBar())
         .task { await load() }
     }
 

@@ -222,7 +222,8 @@ final class TalkSession {
     }
 
     private func turnEnded(_ c: ClaudeConversation, _ g: Int) async {
-        let answer = c.items.last { $0.kind == .claude }?.text ?? ""
+        // (a secret from the Wallet isn't said aloud)
+        let answer = c.hidden.cover(c.items.last { $0.kind == .claude }?.text ?? "")
         let pending = c.items.filter(\.waits)
         var out = speak ? answer : ""
         if let first = pending.first {

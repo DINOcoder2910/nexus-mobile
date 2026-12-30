@@ -168,6 +168,8 @@ final class HangWatch: @unchecked Sendable {
             text += "\nWhat the app did last:\n" + recent.map { "  " + $0 }.joined(separator: "\n") + "\n"
         }
         text += String(format: "\nMain thread after %.1f s:\n", quiet) + describe(stack)
+        // (a test's folder goes with the next test: its report is read from what the app prints)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFresh") { print(text) }
         if let file = s.file { append(file, text); return file }
         guard let root else { return nil }
         let dir = root.appendingPathComponent("diagnostics", isDirectory: true)

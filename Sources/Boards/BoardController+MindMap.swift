@@ -255,7 +255,7 @@ extension BoardController {
         UIPasteboard.general.string = MindMap.asList(p.node) { MindMapView.name($0, titles) }
         toast("Copied as a list")
     }
-    static func copiedWords() -> String? { SourceTest.copied ?? UIPasteboard.general.string }
+    static func copiedWords() -> String? { SourceTest.copied ?? (WalletClipboard.holds ? nil : UIPasteboard.general.string) }
     /// What was copied, as branches of the picked node.
     func pasteBranches(_ words: String? = BoardController.copiedWords()) {
         guard !readOnly, let p = pickedNode else { return }

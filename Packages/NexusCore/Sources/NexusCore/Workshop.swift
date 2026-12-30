@@ -15,6 +15,15 @@ public enum Workshop {
             case .kit: return "In a kit"
             }
         }
+        /// what is still to do about one that isn't there yet
+        public var todo: String {
+            switch self {
+            case .print: return "to print"
+            case .buy: return "to buy"
+            case .make: return "to make"
+            case .kit: return "comes in a kit"
+            }
+        }
     }
 
     public enum Status: String, CaseIterable, Sendable {
@@ -54,6 +63,8 @@ public enum Workshop {
         public var settings: String
         public var size: String
         public var cost: Double?
+        /// the shop it comes from
+        public var supplier: String
         public var link: String
         public var note: String
         /// the day its last print failed, when nothing finished after it
@@ -63,10 +74,8 @@ public enum Workshop {
         public var printFiles: Int { files.filter { $0.kind == "print" }.count }
         /// how many are still to get
         public var left: Double { max(0, qty - ready) }
-        /// "2/4", or only how many there are of a part that comes inside something else
-        public var count: String { how == .kit ? Workshop.figure(qty) : "\(Workshop.figure(ready))/\(Workshop.figure(qty))" }
-        /// how it is got, and of what
-        public var line: String { [how.words, material].filter { !$0.isEmpty }.joined(separator: ", ") }
+        /// "2 of 4", or only how many there are of a part that comes inside something else
+        public var count: String { how == .kit ? Workshop.figure(qty) : "\(Workshop.figure(ready)) of \(Workshop.figure(qty))" }
     }
 
     public struct Step: Identifiable, Equatable, Sendable {
@@ -166,6 +175,38 @@ public enum Workshop {
         public var sum: Sum
         /// changed parts that wait for him to look
         public var made = 0
+        /// its 3D model in the data folder, and when that file last changed (0 from an older library)
+        public var model: String?
+        public var modelAt = 0.0
+        /// its parts, for the front's find (empty from an older library: `names(_:)` reads them from the build itself)
+        public var names: [PartName] = []
+
+        /// done, or put aside for now: apart from what is being built
+        public var resting: Bool { parked || stage == "done" || stage == "paused" }
+        /// "Paused" when it waits, nothing otherwise
+        public var paused: Bool { parked || stage == "paused" }
+    }
+
+    public struct PartName: Equatable, Sendable {
+        public var id: String
+        public var name: String
+        public init(id: String, name: String) { self.id = id; self.name = name }
+    }
+
+    /// what the front's find found: builds by name, and parts in any of them
+    public struct Found: Equatable, Sendable {
+        public struct Part: Identifiable, Equatable, Sendable {
+            public var build: String
+            public var buildName: String
+            public var part: String
+            public var name: String
+            public var id: String { build + "/" + part }
+        }
+        public var builds: [Card] = []
+        public var parts: [Part] = []
+        /// parts found past the ones listed
+        public var more = 0
+        public var isEmpty: Bool { builds.isEmpty && parts.isEmpty }
     }
 
     public struct Front: Equatable, Sendable {
@@ -218,19 +259,17 @@ public enum Workshop {
 
     /// Which parts the list shows.
     public enum Filter: String, CaseIterable, Sendable {
-        case all, missing, print, buy
+        case all, print, buy
         public var words: String {
             switch self {
             case .all: return "All"
-            case .missing: return "Not ready"
-            case .print: return "Printed"
-            case .buy: return "Bought"
+            case .print: return "Print"
+            case .buy: return "Buy"
             }
         }
         func takes(_ p: Part) -> Bool {
             switch self {
             case .all: return true
-            case .missing: return p.status != .ready
             case .print: return p.how == .print
             case .buy: return p.how == .buy
             }
@@ -250,8 +289,40 @@ public enum Workshop {
         Front(builds: (v["builds"]?.array ?? []).compactMap { b in
             guard let id = b["id"]?.string else { return nil }
             return Card(id: id, name: str(b, "name"), parked: b["parked"]?.bool ?? false, stage: str(b, "stage"), goal: str(b, "goal"), next: str(b, "next"),
-                        cover: b["cover"]?.string, coverAt: b["coverAt"]?.number ?? 0, lastLog: b["lastLog"]?.string, sum: sum(b["sum"]), made: Int(b["made"]?.number ?? 0))
+                        cover: b["cover"]?.string, coverAt: b["coverAt"]?.number ?? 0, lastLog: b["lastLog"]?.string, sum: sum(b["sum"]), made: Int(b["made"]?.number ?? 0),
+                        model: b["model"]?.string, modelAt: b["modelAt"]?.number ?? 0, names: partNames(b["names"]))
         }, projects: (v["projects"]?.array ?? []).compactMap { p in p["id"]?.string.map { Front.Named(id: $0, name: str(p, "name")) } })
+    }
+
+    private static func partNames(_ v: JSONValue?) -> [PartName] {
+        (v?.array ?? []).compactMap { (pair: JSONValue) -> PartName? in
+            guard let two = pair.array, two.count > 1, let id = two[0].string, let name = two[1].string else { return nil }
+            return PartName(id: id, name: name)
+        }
+    }
+
+    /// The front's find: every typed word is in the name, in any order, capitals or not. `names`: the parts of builds whose card has
+    /// none. At most `limit` parts are listed.
+    public static func find(_ text: String, in builds: [Card], names: [String: [PartName]] = [:], limit: Int = 60) -> Found {
+        let words = text.lowercased().split(whereSeparator: \.isWhitespace)
+        var out = Found()
+        guard !words.isEmpty else { return out }
+        func has(_ s: String) -> Bool {
+            let low = s.lowercased()
+            return words.allSatisfy { low.contains($0) }
+        }
+        for b in builds {
+            if has(b.name) { out.builds.append(b) }
+            let parts = b.names.isEmpty ? names[b.id] ?? [] : b.names
+            for p in parts where has(p.name + " " + p.id) {
+                if out.parts.count < limit {
+                    out.parts.append(Found.Part(build: b.id, buildName: b.name, part: p.id, name: p.name))
+                } else {
+                    out.more += 1
+                }
+            }
+        }
+        return out
     }
 
     public static func build(_ v: JSONValue) -> Build? {
@@ -274,7 +345,7 @@ public enum Workshop {
         return Part(id: id, name: name.isEmpty ? id.replacingOccurrences(of: "_", with: " ") : name, group: str(v, "group"),
                     how: How(rawValue: str(v, "how")) ?? .make, qty: v["qty"]?.number ?? 1, ready: v["ready"]?.number ?? 0,
                     status: Status(rawValue: str(v, "status")) ?? .missing, nodes: (v["nodes"]?.array ?? []).compactMap(\.string), files: files(v["files"]),
-                    material: str(v, "material"), settings: str(v, "settings"), size: str(v, "size"), cost: v["cost"]?.number, link: str(v, "link"),
+                    material: str(v, "material"), settings: str(v, "settings"), size: str(v, "size"), cost: v["cost"]?.number, supplier: str(v, "supplier"), link: str(v, "link"),
                     note: str(v, "note"), failed: failed)
     }
     private static func change(_ v: JSONValue) -> Change? {
@@ -300,16 +371,94 @@ public enum Workshop {
 
     // MARK: the lists
 
-    /// the parts under their group's name, in the list's own order ("2 of 5" ready beside each name)
-    public static func partGroups(_ b: Build, _ f: Filter, find: String) -> [Group<Part>] {
+    /// A build's parts as its page lists them: what is still needed first, then what is ready, each under its groups.
+    public struct PartLists: Equatable, Sendable {
+        /// "3 of 4 ready" beside each group, counted over the whole build whatever is looked for
+        public var needed: [Group<Part>]
+        public var ready: [Group<Part>]
+        public var neededCount: Int { needed.reduce(0) { $0 + $1.rows.count } }
+        public var readyCount: Int { ready.reduce(0) { $0 + $1.rows.count } }
+        /// Ready starts folded only when it is long and something is still needed
+        public var startsFolded: Bool { neededCount > 0 && readyCount > 8 }
+        public func has(_ id: String) -> Bool { (needed + ready).contains { $0.rows.contains { $0.id == id } } }
+    }
+
+    public static func partLists(_ b: Build, _ f: Filter = .all, find: String = "") -> PartLists {
         let words = find.lowercased().split(whereSeparator: \.isWhitespace)
         let rows = b.parts.filter { p in
             let all = "\(p.name) \(p.id) \(p.group) \(p.material)".lowercased()
             return f.takes(p) && words.allSatisfy { all.contains($0) }
         }
-        return grouped(rows) { $0.group.isEmpty ? "Everything else" : $0.group }.map { g in
-            Group(title: g.title, note: "\(g.rows.filter { $0.status == .ready }.count) of \(g.rows.count)", rows: g.rows)
+        func under(_ of: [Part], note: Bool) -> [Group<Part>] {
+            let groups = grouped(of) { $0.group }
+            return groups.map { g in
+                let mine = b.parts.filter { $0.group == g.title }
+                let have = mine.filter { $0.status == .ready }.count
+                // parts of no group need a name only beside others that have one
+                let title = !g.title.isEmpty ? g.title : groups.count > 1 ? "Everything else" : ""
+                return Group(title: title, note: note ? "\(have) of \(mine.count) ready" : "", rows: g.rows)
+            }
         }
+        return PartLists(needed: under(rows.filter { $0.status != .ready }, note: true), ready: under(rows.filter { $0.status == .ready }, note: false))
+    }
+
+    /// The part on the printer right now.
+    public struct Printing: Equatable, Sendable {
+        public var part: String
+        /// "printing", or "paused"
+        public var words: String
+        /// when it is done, as HH:MM
+        public var until: String?
+    }
+
+    /// which part of the build the printer is on, by the job's name; an old report says nothing
+    public static func printing(_ b: Build, _ now: Printer.Now?, at: Date) -> Printing? {
+        guard let now, now.busy, !Printer.stale(now, at: at) else { return nil }
+        let job = bare(now.job)
+        guard !job.isEmpty, let p = b.parts.first(where: { bare($0.name) == job || bare($0.id) == job }) else { return nil }
+        let paused = now.state == "PAUSE"
+        return Printing(part: p.id, words: paused ? "paused" : "printing", until: paused ? nil : now.eta)
+    }
+
+    /// a job's name without the plate and the file ending Bambu Studio adds (the laptop's printer/queueorder.ts)
+    private static func bare(_ s: String) -> String {
+        var t = s.lowercased()
+        for (find, by) in [(#"\.(gcode|3mf|stl)"#, ""), (#"[\s_-]*plate[\s_-]*\d+"#, ""), (#"[\s_-]+"#, " ")] {
+            t = t.replacingOccurrences(of: find, with: by, options: .regularExpression)
+        }
+        return t.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// how a part stands, in a word or two: beside its name on the model
+    public static func state(_ p: Part, _ on: Printing?) -> String {
+        if let on, on.part == p.id { return on.words }
+        return p.status.words.lowercased()
+    }
+
+    /// the small line under a part's name: how it stands, of what, from where, what it costs
+    public static func line(_ p: Part, _ on: Printing?, currency: String) -> String {
+        var out: [String] = []
+        if let on, on.part == p.id {
+            out.append(on.words)
+            if let u = on.until { out.append("done at \(AppsResults.clockAp(u))") }
+        } else {
+            switch p.status {
+            case .queued, .ordered: out.append(p.status.words.lowercased())
+            case .ready: out.append(p.how.words.lowercased())
+            case .missing: out.append(p.how.todo)
+            }
+        }
+        out += [p.material, p.supplier]
+        if let c = p.cost { out.append(money(c * p.qty, currency)) }
+        return out.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// How high the picked part may stand at the foot of the lists, at most. nil: too little of the list would be left over it, so it
+    /// takes the list's place (an iPhone); beside the model it always stands at the foot.
+    public static func foot(column: Double, tabs: Double, under: Bool) -> Double? {
+        let most = (column * 0.45).rounded()
+        if under && column - tabs - most < 160 { return nil }
+        return Swift.max(120, most)
     }
 
     /// what is printed, by filament, the ones still to print first

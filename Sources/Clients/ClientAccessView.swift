@@ -1,7 +1,7 @@
 import NexusCore
 import SwiftUI
 
-/// A client's Invitations (Codes and versions, where a code is the only way in), as the laptop's: who asks to come in, the links and codes
+/// A client's Invitations (Codes and access, where a code is the only way in), as the laptop's: who asks to come in, the links and codes
 /// he gave out and where each stands, who came in, and the versions they start from. The client's key is on the laptop alone, so a change
 /// made here is an ask the laptop carries out (ClientPresses), once this device is paired with it.
 struct ClientAccessView: View {
@@ -305,6 +305,25 @@ struct PressWaits: View {
         case .set: return "Changing"
         case .end: return "Ending access"
         case .no: return "Not now"
+        case .send: return "Sending"
+        case .work:
+            switch press.step {
+            case .fix: return "Starting"
+            case .more: return "Asking for a change"
+            case .stop: return "Stopping"
+            case .ship: return "Shipping"
+            case .close: return "Setting aside"
+            case .done: return "Marking it done"
+            case .open, nil: return "Opening again"
+            }
+        case .tryout: return "Sending it to try"
+        case .tryoutEnd: return "Ending the try-out"
+        case .update: return "Sending the update"
+        case .offer: return "Offering it"
+        case .stop: return "Stopping the offer"
+        case .post: return "Putting it on the board"
+        case .drop: return "Taking it off the board"
+        case .news: return "Sending the news"
         }
     }
 }

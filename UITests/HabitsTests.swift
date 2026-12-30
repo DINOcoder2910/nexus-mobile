@@ -1,4 +1,4 @@
-// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/{ShutdownSheet,WeeklyReviewSheet,PlanTools}.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
+// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/{ShutdownSheet,WeeklyReviewSheet,WeekReviewCard,PlanTools}.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
 import XCTest
 import UIKit
 
@@ -226,7 +226,7 @@ extension HabitsPadTests {
         open.tap()
         XCTAssertTrue(el("shutdown-intro").waitForExistence(timeout: 8), "Close the day didn't open")
         let start = app.buttons["checkin-start"].firstMatch
-        reach(start, inside: "shutdown-intro", "no Check in on Close the day")
+        reach(start, inside: "shutdown-intro", "no Talk it through on Close the day")
         shot("checkin-start")
         start.tap()
         let answer = el("checkin-a")
@@ -249,7 +249,11 @@ extension HabitsPadTests {
 
         // the report card, in Close the week
         app.buttons["shutdown-review"].firstMatch.tap()
-        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "Close the week didn't open")
+        let cardTab = el("review-tab-card")
+        XCTAssertTrue(cardTab.waitForExistence(timeout: 20), "Close the week didn't open")
+        XCTAssertTrue(el("review-skies").waitForExistence(timeout: 20), "the week isn't read")
+        cardTab.tap()
+        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 10), "the Report card didn't open")
         let card = el("rc-habits")
         reach(card, inside: "review-sum", "the report card has no Habits and sleep")
         XCTAssertTrue(card.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 5), "the report card doesn't list the habit")
@@ -269,7 +273,8 @@ extension HabitsPadTests {
         let undo = app.buttons["checkin-undo"].firstMatch
         reach(undo, inside: "shutdown-intro", "no Undo on the written-up day")
         undo.tap()
-        XCTAssertTrue(el("checkin-intro").waitForExistence(timeout: 8), "Undo didn't take the check-in back")
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 8), "Undo didn't take the check-in back")
+        XCTAssertTrue(app.buttons["checkin-start"].firstMatch.exists, "Talk it through is gone after Undo")
         app.buttons["Not yet"].firstMatch.tap()
     }
 
@@ -279,8 +284,9 @@ extension HabitsPadTests {
         app.skipFocusQuestion()
         let words = el("time-study-words")
         XCTAssertTrue(words.waitForExistence(timeout: 10), "nowhere to say what you are working on, on the Time screen")
+        app.buttons["time-study-class"].firstMatch.tap()
         let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "time-study-chip-")).firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 5), "no class chips under Start studying")
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "no classes in the field's menu")
         chip.tap()
         words.tap()
         words.typeText("Redox past paper\n")

@@ -181,6 +181,8 @@ struct GoAnywhereSheet: View {
             if !Device.isPhone { footer }
         }
         .background(glass ? Color.clear : Kit.paper)
+        // a task ticked, planned or deleted from its row's menu: the Undo shows here, not behind the box
+        .modifier(SheetUndoBar())
         .presentationBackground(glass ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Kit.paper))
         .presentationDetents([.large])
         .goWideOnPad()
@@ -486,7 +488,32 @@ struct GoAnywhereSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu { menu(it) }
         .accessibilityIdentifier(testId(it))
+    }
+
+    /// A result's hold menu: Open, with a task's or a file's own actions. What does something in place (an answer, a command, a new
+    /// task) has none.
+    @ViewBuilder
+    private func menu(_ it: Item) -> some View {
+        let open = Button { run(it) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        switch it.act {
+        case .task(let id), .tick(let id):
+            if let t = store.task(id) { TaskMenu(task: t, leaving: { leave($0) }) }
+        case .file(let path):
+            open
+            FileItems(url: store.folder.appendingPathComponent(path), rel: path, leaving: { leave($0) })
+        case .screen, .subjectTab, .board, .day, .recording, .idea, .mail, .earlierChat, .laptopChat:
+            open
+        default:
+            EmptyView()
+        }
+    }
+
+    /// Closes the box, then does what opens a page or a sheet of its own.
+    private func leave(_ f: @escaping @MainActor () -> Void) {
+        dismiss()
+        afterClose(f)
     }
 
     private func testId(_ it: Item) -> String {
@@ -598,7 +625,7 @@ struct GoAnywhereSheet: View {
             if !ClientsLibrary.shared.clients.isEmpty { place("clients", "Clients", "briefcase", .clients, sub: "what they say, what they asked for, their updates") }
             place("claude", "Claude", "sparkles", .claude)
         }
-        place("ideas", "Ideas", "lightbulb", .ideas, also: "Roadmap project status ship queue shipping what is shipping landed")
+        place("ideas", "Roadmap", "lightbulb", .ideas, also: "Ideas asks project status ship queue shipping what is shipping landed")
         place("time", "Time", "timer", .time, sub: "tracked time")
         if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
         if s.introCourse {
@@ -606,6 +633,10 @@ struct GoAnywhereSheet: View {
         }
         if s.isDataFolder { place("stickies", "Sticky notes", "note.text", .stickyNotes, sub: "the notes on your laptop's desktop", also: "stickies post-it") }
         if s.isDataFolder { place("workshop", "Workshop", "cube", .workshop(""), sub: "the things you build: 3D model, parts and cost, print files, build steps") }
+        // (the place alone: nothing in the Wallet is ever listed here)
+        if s.isDataFolder { place("wallet", "Wallet", "wallet.pass", .wallet, sub: "passes, cards, IDs, passwords and keys", also: "boarding pass ticket passport card pin password key") }
+        if s.isDataFolder { place("smarthome", "Smart home", "lightbulb.2", .smartHome, sub: "the lights, speakers, wake-up light and schedules", also: "lamp lamps bulb alexa echo homepod") }
+        place("travel", "Travel", "airplane", .travel, sub: "currencies, a live translator, Japanese phrases", also: "currency converter translate translator camera japan trip yen exchange rate")
         if s.isDataFolder { place("printer", "3D printer", "printer", .printer, sub: "live, its camera, the print archive") }
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
@@ -704,6 +735,8 @@ struct GoAnywhereSheet: View {
         // a small tool's word in front: its answers before everything else, what is found by the same words under them (the laptop's)
         let tooled: [Item] = toolNow.map { tools.rows($0.tool, $0.rest) } ?? []
         out.append(contentsOf: tooled)
+        // an amount of money ("1000 yen"): what it is in the other currency
+        out.append(contentsOf: tools.money(q))
         // a feature's name: first, for Tab (or a tap) to go into it
         if let f = GoAnywhere.feature(q) {
             out.append(Item(id: "tab:" + f.rawValue, title: f.verb, sub: (Device.isPhone ? "tap, then type: " : "Tab, then type: ") + f.hint.lowercased(),
@@ -785,7 +818,7 @@ struct GoAnywhereSheet: View {
         out.append(contentsOf: claudeChats(q))
         if !settingsFirst { out.append(contentsOf: settings) }
         if q.count >= 3 {
-            let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
+            let paragraphs: [(section: String, text: String)] = GuideChapters.all.map { (section: $0.title, text: $0.text) }
             for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
                 out.append(Item(id: "g:\(k)", title: h.text, sub: h.section, icon: "questionmark.circle", head: k == 0 ? "In the guide" : nil,
                                 act: .screen(.guide)))
@@ -1110,7 +1143,7 @@ struct GoAnywhereSheet: View {
             seen += 1
             if seen > 60_000 { break }
             let ext = u.pathExtension.lowercased()
-            if ext == "board" { e.skipDescendants(); continue }
+            if ext == "board" || e.level == 1 && WalletFiles.has(u.lastPathComponent) { e.skipDescendants(); continue }
             guard fileKinds.contains(ext) else { continue }
             let full = u.resolvingSymlinksInPath().standardizedFileURL.path
             if full.hasPrefix(base.path + "/") { out.append(String(full.dropFirst(base.path.count + 1))) }
@@ -1205,6 +1238,8 @@ struct GoAnywhereSheet: View {
         claudeAsk = nil
         claudeAfter = ""
         if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
+        // (a paragraph of the guide: the chapter it is in)
+        if it.id.hasPrefix("g:"), let c = GuideChapters.named(it.sub ?? "") { GuideDoor.shared.ask = .chapter(c.id) }
         dismiss()
         switch act {
         case .screen(let s): go(s)
@@ -1215,7 +1250,7 @@ struct GoAnywhereSheet: View {
         case .task(let id): afterClose { store.openTaskId = id }
         case .capture(let text): afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil, text: text) }
         case .newTask: afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
-        case .ask(let text): afterClose { ClaudeChatSession.open(looking: nil, draft: text) }
+        case .ask(let text): afterClose { ClaudeChatSession.open(looking: nil, draft: text, typed: true) }
         case .day(let iso):
             store.calendarDay = iso
             go(.calendar)
@@ -1258,8 +1293,8 @@ struct GoAnywhereSheet: View {
         case .addIdea(let text):
             let said = Ideas.captureKind(text, hasFacts: false)
             let words: String = said.kind == "idea" ? said.text : text
-            let ok: Bool = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Ideas")
-            if let a = asked { handToClaude(a, made: ok ? "the idea “\(words)” (in Ideas)" : nil) }
+            let ok: Bool = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Roadmap")
+            if let a = asked { handToClaude(a, made: ok ? "the idea “\(words)” (on Roadmap)" : nil) }
         case .claudeDo(let words): handToClaude(words, made: nil)
         case .startTimer(let title, let goal, let subject): TimeTracker.shared.start(title: title, goal: goal, subject: subject, store: store)
         case .startTaskTimer(let id, let goal):
@@ -1481,7 +1516,7 @@ struct GoAnywhereSheet: View {
         }
         func ideaRow() {
             guard writable, !q.isEmpty else { return }
-            out.append(Item(id: "fx:idea", title: "Add “\(q)” to Ideas", sub: "your list of ideas", icon: "lightbulb", act: .addIdea(q)))
+            out.append(Item(id: "fx:idea", title: "Add “\(q)” to Roadmap", sub: "your list of asks and ideas", icon: "lightbulb", act: .addIdea(q)))
         }
         switch f {
         case .capture:
@@ -1562,7 +1597,7 @@ struct GoAnywhereSheet: View {
             for x in found {
                 out.append(Item(id: "i:" + x.id, title: x.title ?? x.text, sub: x.topic.map { "Idea · \($0)" } ?? "Idea", icon: "lightbulb", act: .idea(x.id)))
             }
-            if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Ideas", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
+            if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Roadmap", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
         case .settings:
             // Settings' sections the words find, the way its own find field does (a typo forgiven); a tap opens Settings showing them
             let found: [SettingsFind.Section] = SettingsFind.found(q)

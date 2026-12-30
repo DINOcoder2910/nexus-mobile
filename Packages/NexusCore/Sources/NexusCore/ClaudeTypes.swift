@@ -62,6 +62,8 @@ public struct ClaudeRequest: Sendable {
     /// May search and read the web (Applications' school research): API mode adds the server-side web search and fetch tools; plan mode asks
     /// the relay for its web tools.
     public var web = false
+    /// Plan mode: the hub keeps no session of it (a conversation that looked in the Wallet; hello says `quiet`). It goes with all its messages.
+    public var quiet = false
     /// What it is for, as Token use counts it (nexus docs/data-format.md "Token use"): given, or the Swift file that asked, in words.
     public var job: String
     /// Which part of Nexus asks, for What runs where (Engines.parts: "ask", "explain", "dictation"); nil: always the Plan / API switch's.
@@ -283,8 +285,9 @@ public enum ClaudeWire {
             ("maxTokens", .number(Double(r.maxTokens))),
         ]
         if let e = r.effort { o.append(("effort", .string(e))) }
-        if let s = r.sessionId { o.append(("sessionId", .string(s))) }
+        if let s = r.sessionId, !r.quiet { o.append(("sessionId", .string(s))) }
         if r.web { o.append(("web", .bool(true))) }
+        if r.quiet { o.append(("quiet", .bool(true))) }
         o.append(("job", .string(r.job))) // (the hub counts the relay's tokens under it: tokenshare.js)
         return .object(o)
     }

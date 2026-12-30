@@ -6,6 +6,8 @@ import NexusCore
 /// Plan with Claude placing a slipped task, the day brief. Nothing here runs in a normal launch.
 enum ClaudeDemo {
     static let active = ProcessInfo.processInfo.arguments.contains("-NexusClaudeDemo")
+    /// Its conversations aren't kept, unless a check looks at what is (WalletClaudeTests).
+    static let keeps = !active || ProcessInfo.processInfo.arguments.contains("-NexusTestClaudeKept")
 
     static func stream(_ req: ClaudeRequest, onText: @escaping (String) -> Void) async -> ClaudeReply {
         let text = reply(req)
@@ -39,12 +41,41 @@ enum ClaudeDemo {
         if last.contains("(Nexus Econ grade)") { return econGrade }
         if last.contains("(Nexus Econ drill)") { return econDrill }
         if last.contains("(Nexus Econ examples)") { return econExamples }
+        if let said = inWallet(req) { return said }
         if let did = acting(req) { return did }
         // Claude's answers with Nexus parts (Dec 15 2026): told about ```ui blocks it answers with one; off, in words
         if last.contains("How did my week go") { return req.system.contains("```ui") ? weekParts : "A steady week: 11.5 hours, most of it Chemistry. Shall I plan next week?" }
         if last.contains("Plan next week") && !last.contains("<result") { return "I'll plan next week around Chemistry when you open Plan with Claude on Today." }
         if let inbox = result("read inbox.yaml", in: last) { return fileInbox(inbox) }
         return "I'll look at your Inbox first.\n<read path=\"inbox.yaml\"/>"
+    }
+
+    /// Claude in the made-up Wallet: reads the insurance's hidden number (after a file of his when the message says "Inbox", which makes the
+    /// conversation one that has read from outside), renames a card, or says what it still sees.
+    static func inWallet(_ req: ClaudeRequest) -> String? {
+        let last = req.messages.last?.text ?? ""
+        let asked = req.messages.last { $0.role == "user" && !$0.text.hasPrefix("<result of=") }?.text ?? ""
+        if asked.contains("still see the number") {
+            return req.messages.contains { $0.text.contains("SAMPLE-policy") } ? "Yes, I still see it." : "No, there are only dots now."
+        }
+        let rename = asked.contains("Rename the bank card")
+        guard asked.contains("insurance number") || rename else { return nil }
+        guard req.system.contains("wallet_find") else { return "There is no Wallet here." }
+        if last.contains("The Wallet is closed") { return "I’d look for the travel insurance. Open the Wallet, then ask me again." }
+        if last.contains("He pressed Not now") { return "All right, I’ll leave it." }
+        if last.contains("<result of=\"do wallet_change\">") { return "It’s called Main card now." }
+        if let read = result("do wallet_read", in: last) {
+            guard let v = try? JSONValue.parse(read), let n = v["hidden"]?.string else { return "I couldn’t read it. \(read)" }
+            // (as a person would write it out, so the dots have spaces to see through)
+            return "The number is \(n.replacingOccurrences(of: "-", with: " - "))."
+        }
+        if let found = result("do wallet_find", in: last) {
+            guard let v = try? JSONValue.parse(found.components(separatedBy: "\n")[0]), let id = v["id"]?.string else { return "I can’t find it. \(found)" }
+            return rename ? "<do action=\"wallet_change\">{\"id\": \"\(id)\", \"name\": \"Main card\"}</do>" : "<do action=\"wallet_read\">{\"id\": \"\(id)\", \"secret\": \"hidden\"}</do>"
+        }
+        // (not "Inbox" alone: the first message carries how many are in the Inbox)
+        if asked.contains("Look at my Inbox"), !last.contains("<result of=") { return "<read path=\"inbox.yaml\"/>" }
+        return "<do action=\"wallet_find\">{\"words\": \"\(rename ? "Sample Bank" : "insurance")\"}</do>"
     }
 
     /// Claude doing things in Nexus (ClaudeDo, Dec 23 2026): it finds a task and ticks it, looks whether it is open, or proposes an event;

@@ -1,7 +1,7 @@
-// covers: Sources/Habits/*.swift, NC/{HabitBoard,HabitPicture}.swift
+// covers: Sources/Habits/*.swift, NC/{HabitBoard,HabitDraft,HabitPicture}.swift
 import XCTest
 
-/// Habits as the laptop's page of Dec 23 2026: today's rings, twelve weeks and the nights on a clock, on five weeks of made habits
+/// What Habits draws and what a press does (its layout and the open habit: HabitsLayoutTests): today's rings, twelve weeks and the nights on a clock, on five weeks of made habits
 /// (`-NexusTestHabits`, `-NexusTestManyHabits`). Screenshots are "habits-look-…" (iPad) and "phone-habits-look-…" (iPhone).
 class HabitsLookTests: XCTestCase {
     var app = XCUIApplication()
@@ -62,7 +62,7 @@ class HabitsLookTests: XCTestCase {
     func testTodaysRings() {
         open()
         shot("today")
-        XCTAssertTrue(el("habits-lede").label.contains("of 6 today"), "the line under the title: \(el("habits-lede").label)")
+        XCTAssertTrue(el("habits-lede").label.contains("of 6 done today"), "the bar's line: \(el("habits-lede").label)")
         XCTAssertTrue(el("habit-press-phone").label.contains("kept so far"), "Phone in bed isn't kept so far")
         app.buttons["habit-press-water"].firstMatch.tap()
         waitLabel(el("habit-sub-water"), "6 of 8 glasses", "a press is one more glass")
@@ -90,7 +90,8 @@ class HabitsLookTests: XCTestCase {
         app.buttons["habit-change-run"].firstMatch.tap()
         XCTAssertTrue(el("habit-form-name").waitForExistence(timeout: 5), "Change didn't open the habit")
         shot("change")
-        app.buttons["Cancel"].firstMatch.tap()
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() } else { app.buttons["detail-close"].firstMatch.tap() }
+        XCTAssertTrue(el("habit-form-name").waitForNonExistence(timeout: 5), "the habit stayed open")
     }
 
     /// The calendar and the clock: a day tapped says itself; on the iPhone ‹ shows the six weeks before.

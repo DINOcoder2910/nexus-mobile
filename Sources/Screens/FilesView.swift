@@ -17,17 +17,13 @@ struct FilesView: View {
     var go: (Screen) -> Void = { _ in }
 
     @State private var entries: [FileEntry] = []
-    @State private var preview: URL?
-    @State private var pdf: PdfOpen?
-    /// an .epub open on top of this folder, so Back is the folder (`go` from a folder's own page changes nothing on the iPad)
-    @State private var book: BookOpen?
-    @State private var solid: ModelOpen?
+    /// the file tapped, opened by `opensFiles` (FileOpener)
+    @State private var opening: String?
     @State private var renaming: FileEntry?
     @State private var newName = ""
     @State private var deleting: FileEntry?
     @State private var makingFolder = false
     @State private var showHidden = false
-    @State private var zip: FileEntry?
     /// the file whose links show (LinkedSheet)
     @State private var linked: FileEntry?
     @State private var smaller: SmallerAsk?
@@ -86,10 +82,10 @@ struct FilesView: View {
         .onAppear { takeFile() }
         .onChange(of: store.fileOpen) { _, _ in takeFile() }
         .refreshable { reload() }
-        .quickLookPreview($preview)
-        .pdfPage($pdf)
-        .navigationDestination(item: $book) { BookView(path: $0.path) }
-        .modelPage($solid)
+        .opensFiles($opening, go: go) { folder in
+            reload()
+            if let folder { reveal = folder }
+        }
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName)
             Button("Rename") { if let e = renaming { rename(e, to: newName) } }
@@ -112,33 +108,6 @@ struct FilesView: View {
         // Make smaller: its box, and the folder listed again when a file was made or taken away (Sources/Smaller)
         .sheet(item: $smaller) { SmallerSheet(ask: $0) }
         .onChange(of: SmallerJobs.shared.changed) { _, _ in reload() }
-        // a .zip opens as what it holds (ZipView.swift)
-        .sheet(item: $zip) { e in
-            NavigationStack { ZipView(url: e.url, rel: e.rel) { folder, open in unpacked(folder, open: open) } }
-        }
-    }
-
-    /// after Unpack here (or a tapped file in a zip): say where it went with Undo (to the bin), then open the file
-    private func unpacked(_ folder: String, open: String?) {
-        store.didWrite(listChanged: true, touched: [folder])
-        reload()
-        reveal = folder
-        let name = (folder as NSString).lastPathComponent
-        store.toast = .init(message: "Unpacked into “\(name)”", action: .init(label: "Undo", testId: "zip-undo") {
-            do { try toBin(folder); store.toast = .init(message: "Undone: unpack") } catch { store.problem = "Couldn't undo it: \(error.localizedDescription)" }
-        })
-        guard let open else { return }
-        let url = store.folder.appendingPathComponent(open)
-        // after the sheet has gone, or the preview has nothing to sit on
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            if PdfOpen.isPDF(url) { pdf = PdfOpen(path: open) } else { show(url) }
-        }
-    }
-
-    /// into the bin of this device's Nexus folder (.trash/<time>/<path>), as Delete does
-    private func toBin(_ rel: String) throws {
-        try FilesBin.put(rel, store)
-        reload()
     }
 
     // MARK: a row
@@ -174,19 +143,8 @@ struct FilesView: View {
     @ViewBuilder
     private func menu(_ e: FileEntry) -> some View {
         if !e.isFolder || e.isBoard { Button { open(e) } label: { Label("Open", systemImage: "arrow.up.forward.square") } }
-        if !e.isFolder && PdfOpen.isPDF(e.url) {
-            Button { store.writeOn(pdf: e.rel) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
-                .disabled(store.snapshot.readOnlyReason != nil)
-        }
         if !e.isFolder || e.isBoard {
-            Button { linked = e } label: { Label("What it’s linked to", systemImage: "link") }.accessibilityIdentifier("file-linked")
-        }
-        if !e.isFolder { Button { PdfShare.present(e.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
-        if !e.isFolder { SmallerMenu(url: e.url, rel: e.rel) { smaller = $0 }.disabled(store.snapshot.readOnlyReason != nil) }
-        if !e.isFolder && !DropFolder.isDropPath(e.rel) {
-            Button { DropView.copyIn([e.url], scoped: false, store: store, sync: sync) } label: { Label("Send to your other devices", systemImage: "paperplane") }
-                .accessibilityIdentifier("files-send-drop")
-                .disabled(store.snapshot.readOnlyReason != nil)
+            FileItems(url: e.url, rel: e.rel, isBoard: e.isBoard, linked: { linked = e }, smaller: { smaller = $0 })
         }
         if e.canChange {
             Button { newName = e.name; renaming = e } label: { Label("Rename…", systemImage: "pencil") }
@@ -211,31 +169,13 @@ struct FilesView: View {
     private func takeFile() {
         guard let rel = store.fileOpen else { return }
         store.fileOpen = nil
-        let url = store.folder.appendingPathComponent(rel)
-        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else if LatexPage.opens(rel) { openTex(rel) } else if BookPage.opens(rel) { book = BookOpen(path: rel) } else { show(url) }
-    }
-
-    /// a 3D model on its page (ModelPage), anything else in Quick Look
-    private func show(_ url: URL) {
-        if ModelOpen.opens(url) { solid = ModelOpen(url: url) } else { preview = url }
+        opening = rel
     }
 
     private func open(_ e: FileEntry) {
         if e.isBoard { store.openBoard = .init(path: e.rel, focus: nil); return }
         if e.isFolder { return } // its row is a link
-        // a PDF opens on its page (Write on it, its markscheme, what it goes with), anything else in Quick Look
-        if PdfOpen.isPDF(e.url) { pdf = PdfOpen(path: e.rel); return }
-        if e.ext == "zip" { zip = e; return }
-        if LatexPage.opens(e.rel) { openTex(e.rel); return }
-        if BookPage.opens(e.rel) { book = BookOpen(path: e.rel); return }
-        show(e.url)
-    }
-
-    /// A .tex or .bib in the LaTeX editor; Quick Look when this build's core has none.
-    private func openTex(_ rel: String) {
-        Task { @MainActor in
-            if await LatexHere.shared.look(store.folder) { go(.latex(rel)) } else { preview = store.folder.appendingPathComponent(rel) }
-        }
+        opening = e.rel
     }
 
     private func rename(_ e: FileEntry, to want: String) {
@@ -315,6 +255,125 @@ struct FilesView: View {
         store.didWrite(listChanged: true, touched: touched)
         store.toast = .init(message: touched.count == 1 ? "Brought in “\((touched[0] as NSString).lastPathComponent)”" : "Brought in \(touched.count) files")
         reload()
+    }
+}
+
+/// Opens a file of the data folder over the page that lists it (Files, a class's pages): a PDF on its page (Write on it, its
+/// markscheme, what it goes with), a zip as what it holds, a .tex in the LaTeX editor, a book, a 3D model on its page (ModelPage),
+/// anything else in Quick Look.
+private struct FileOpener: ViewModifier {
+    @Environment(NexusStore.self) private var store
+    @Binding var file: String?
+    let go: (Screen) -> Void
+    let changed: (String?) -> Void
+
+    private struct Zip: Identifiable { let rel: String; var id: String { rel } }
+    @State private var preview: URL?
+    @State private var pdf: PdfOpen?
+    /// an .epub open on top of this folder, so Back is the folder (`go` from a folder's own page changes nothing on the iPad)
+    @State private var book: BookOpen?
+    @State private var solid: ModelOpen?
+    @State private var zip: Zip?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: file, initial: true) { _, rel in
+                guard let rel else { return }
+                file = nil
+                open(rel)
+            }
+            .quickLookPreview($preview)
+            .pdfPage($pdf)
+            .navigationDestination(item: $book) { BookView(path: $0.path) }
+            .modelPage($solid)
+            // a .zip opens as what it holds (ZipView.swift)
+            .sheet(item: $zip) { z in
+                NavigationStack { ZipView(url: url(z.rel), rel: z.rel) { folder, open in unpacked(folder, open: open) } }
+            }
+    }
+
+    private func url(_ rel: String) -> URL { store.folder.appendingPathComponent(rel) }
+
+    private func open(_ rel: String) {
+        let u = url(rel)
+        if PdfOpen.isPDF(u) { pdf = PdfOpen(path: rel); return }
+        if u.pathExtension.lowercased() == "zip" { zip = Zip(rel: rel); return }
+        if LatexPage.opens(rel) { openTex(rel); return }
+        if BookPage.opens(rel) { book = BookOpen(path: rel); return }
+        show(u)
+    }
+
+    private func show(_ u: URL) {
+        if ModelOpen.opens(u) { solid = ModelOpen(url: u) } else { preview = u }
+    }
+
+    /// A .tex or .bib in the LaTeX editor; Quick Look when this build's core has none.
+    private func openTex(_ rel: String) {
+        Task { @MainActor in
+            if await LatexHere.shared.look(store.folder) { go(.latex(rel)) } else { preview = url(rel) }
+        }
+    }
+
+    /// after Unpack here (or a tapped file in a zip): say where it went with Undo (to the bin), then open the file
+    private func unpacked(_ folder: String, open: String?) {
+        store.didWrite(listChanged: true, touched: [folder])
+        changed(folder)
+        let name = (folder as NSString).lastPathComponent
+        store.toast = .init(message: "Unpacked into “\(name)”", action: .init(label: "Undo", testId: "zip-undo") {
+            do {
+                try FilesBin.put(folder, store)
+                changed(nil)
+                store.toast = .init(message: "Undone: unpack")
+            } catch { store.problem = "Couldn't undo it: \(error.localizedDescription)" }
+        })
+        guard let open else { return }
+        let u = url(open)
+        // after the sheet has gone, or the preview has nothing to sit on
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if PdfOpen.isPDF(u) { pdf = PdfOpen(path: open) } else { show(u) }
+        }
+    }
+}
+
+extension View {
+    /// Opens the file `file` names (a data-folder path) and empties it again. `changed`: a zip was unpacked into that folder, or
+    /// (nil) that was undone.
+    func opensFiles(_ file: Binding<String?>, go: @escaping (Screen) -> Void, changed: @escaping (String?) -> Void = { _ in }) -> some View {
+        modifier(FileOpener(file: file, go: go, changed: changed))
+    }
+}
+
+/// What a file offers wherever it is listed: Files' ⋯ and hold menu, and a search result's. `linked` and `smaller` open sheets of
+/// the page the row is on; without them they stay away.
+struct FileItems: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(SyncService.self) private var sync
+    let url: URL
+    let rel: String
+    var isBoard = false
+    var linked: (() -> Void)? = nil
+    var smaller: ((SmallerAsk) -> Void)? = nil
+    /// The menu stands in a sheet: closes it, then does what opens a page of its own.
+    var leaving: ((@escaping @MainActor () -> Void) -> Void)? = nil
+
+    var body: some View {
+        let locked = store.snapshot.readOnlyReason != nil
+        if !isBoard && PdfOpen.isPDF(url) {
+            Button { if let leaving { leaving { store.writeOn(pdf: rel) } } else { store.writeOn(pdf: rel) } } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
+                .disabled(locked)
+        }
+        if let linked {
+            Button(action: linked) { Label("What it’s linked to", systemImage: "link") }.accessibilityIdentifier("file-linked")
+        }
+        if !isBoard {
+            Button { PdfShare.present(url) } label: { Label("Share…", systemImage: "square.and.arrow.up") }
+            if let smaller { SmallerMenu(url: url, rel: rel, open: smaller).disabled(locked) }
+            if !DropFolder.isDropPath(rel) {
+                Button { DropView.copyIn([url], scoped: false, store: store, sync: sync) } label: { Label("Send to your other devices", systemImage: "paperplane") }
+                    .accessibilityIdentifier("files-send-drop")
+                    .disabled(locked)
+            }
+        }
     }
 }
 
@@ -427,6 +486,8 @@ struct FileEntry: Identifiable, Equatable {
         for u in urls {
             let name = u.lastPathComponent
             let r = rel.isEmpty ? name : rel + "/" + name
+            // the Wallet's sealed files, hidden ones shown or not: nothing to open here, and a delete would go to every device
+            if WalletFiles.has(r) { continue }
             if !showHidden && (name.hasPrefix(".") || SyncPaths.isIgnored(r)) { continue }
             let v = try? u.resourceValues(forKeys: Set(keys))
             let folder = v?.isDirectory ?? false

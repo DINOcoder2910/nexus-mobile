@@ -1,4 +1,4 @@
-// covers: Sources/Boards/TaskNotesBoard.swift, Sources/Common/TaskDetailView.swift, Sources/Writing/{RichTextField,RichEditor+Tasks}.swift
+// covers: Sources/Boards/TaskNotesBoard.swift, Sources/Common/{TaskDetailView,TaskFactLines}.swift, Sources/Writing/{RichTextField,RichEditor+Tasks}.swift
 import XCTest
 
 /// A task's notes are a board (Dec 17, as the laptop's task panel): the panel's Notes has "Make the notes a board", which makes the
@@ -48,7 +48,7 @@ final class TaskNotesBoardTests: XCTestCase {
         let bold = note.staticTexts.matching(NSPredicate(format: "label CONTAINS 'goggles'")).firstMatch
         XCTAssertTrue(bold.waitForExistence(timeout: 5), "the typed words aren't in the note")
         shot("task-note-rich-ipad")
-        app.buttons["Done"].firstMatch.tap()
+        closePanel(in: app)
         // opened again: the words were kept
         let lab = app.staticTexts["Lab report"].firstMatch
         XCTAssertTrue(lab.waitForExistence(timeout: 10), "the panel didn't close")
@@ -93,7 +93,7 @@ final class TaskNotesBoardTests: XCTestCase {
         XCTAssertFalse(again.staticTexts.matching(NSPredicate(format: "label CONTAINS '/task'")).firstMatch.exists, "the note kept /task beside its chip")
     }
 
-    /// The panel swiped away while the caret is still in the note: the words are kept, as Done keeps them.
+    /// The panel swiped away while the caret is still in the note: the words are kept, as Close keeps them.
     func testASwipeDownKeepsTheNote() {
         openLab()
         let note = panelNote()
@@ -101,9 +101,9 @@ final class TaskNotesBoardTests: XCTestCase {
         sleep(1)
         app.typeText("Ask about the graph axes ")
         XCTAssertTrue(note.staticTexts.matching(NSPredicate(format: "label CONTAINS 'axes'")).firstMatch.waitForExistence(timeout: 8), "the typed words aren't in the note")
-        // the sheet's bar, between Done and the switch in its middle
-        let done = app.buttons["Done"].firstMatch
-        let grip = done.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0))
+        // the panel's head, in the room left of ★, ⋯ and ×
+        let star = app.buttons["panel-star"].firstMatch
+        let grip = star.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -24, dy: 0))
         grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: 700)))
         XCTAssertTrue(el("panel-title").waitForNonExistence(timeout: 8), "the swipe didn't close the panel")
         let lab = app.staticTexts["Lab report"].firstMatch

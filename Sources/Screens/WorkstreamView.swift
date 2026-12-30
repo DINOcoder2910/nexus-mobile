@@ -1,10 +1,10 @@
 import SwiftUI
 import NexusCore
 
-/// A workstream's page (nil = the Inbox): its open tasks as a tree, Someday, recently done, its notes.md and its files.
+/// A workstream's page (the Inbox has its own, Sources/Inbox): its open tasks as a tree, Someday, recently done, its notes.md and its files.
 struct WorkstreamView: View {
     @Environment(NexusStore.self) private var store
-    let workstreamId: String?
+    let workstreamId: String
     /// the Tasks part of a subject's page: that page has the name, where it stands and the bar's + and ⋯ already
     let inPage: Bool
 
@@ -23,24 +23,23 @@ struct WorkstreamView: View {
         var id: String { path }
     }
 
-    init(workstreamId: String?, inPage: Bool = false) {
+    init(workstreamId: String, inPage: Bool = false) {
         self.workstreamId = workstreamId
         self.inPage = inPage
     }
 
     private var ws: Workstream? { store.workstream(workstreamId) }
-    private var name: String { ws?.name ?? (workstreamId == nil ? "To sort" : "Inbox") }
+    private var name: String { ws?.name ?? "Workstream" }
 
     var body: some View {
         List {
-            if workstreamId != nil && ws == nil {
+            if ws == nil {
                 Section {
                     EmptyNote(title: "This workstream is not in the folder", detail: "It may have been renamed or moved on the laptop.", icon: "questionmark.folder")
                         .listRowBackground(Color.clear)
                 }
             } else {
                 if !inPage { headerSection }
-                if workstreamId == nil { ToSortSections() }
                 tasksSection
                 studySection
                 SpanishWorkstreamSection(workstreamId: workstreamId)
@@ -51,21 +50,13 @@ struct WorkstreamView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listTop(!inPage)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .titleOnScroll(name, on: !inPage)
         .refreshable { store.reload() }
-        .task(id: "\(workstreamId ?? "")|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
-        .sheet(isPresented: Binding(get: { editingNotes != nil }, set: { if !$0 { editingNotes = nil } })) {
-            if let w = ws {
-                let base = editingNotes ?? ""
-                NotesEditor(title: "\(w.name) notes", text: base) { new in
-                    let note = store.writeText(w.folder + "/notes.md", new, base: base, message: "Notes saved: \(w.name)")
-                    load()
-                    return note
-                }
-            }
-        }
+        .task(id: "\(workstreamId)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
+        .workstreamNotes(ws, editing: $editingNotes, saved: load)
         .spanishAutoSetup(workstreamId)
         .toolbar {
             if !inPage {
@@ -73,23 +64,20 @@ struct WorkstreamView: View {
                     Button(action: add) { Label("Add a task", systemImage: "plus") }
                         .disabled(store.snapshot.readOnlyReason != nil)
                 }
-                // Claude, behind the ⋯ menu: about this workstream, and File my Inbox on the Inbox
+                // Claude, behind the ⋯ menu: about this workstream
                 ToolbarItem(placement: .secondaryAction) {
                     Button {
                         let w = store.workstream(workstreamId)
-                        ClaudeChatSession.open(looking: w.map { "\($0.name) (\($0.folder))" } ?? "the Inbox (inbox.yaml)")
+                        ClaudeChatSession.open(looking: w.map { "\($0.name) (\($0.folder))" } ?? "")
                     } label: {
                         Label("Ask Claude about this", systemImage: "sparkles")
                     }
                 }
             }
-            if workstreamId == nil {
-                ToolbarItem(placement: .secondaryAction) { FileInboxButton() }
-            }
         }
     }
 
-    /// Every task of this workstream (or the Inbox), any depth, in file order.
+    /// Every task of this workstream, any depth, in file order.
     private var all: [NexusTask] {
         let s = store.snapshot
         return s.order.compactMap { s.tasks[$0] }.filter { $0.shows(in: workstreamId) }
@@ -107,16 +95,12 @@ struct WorkstreamView: View {
         return Section {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    Circle().fill(workstreamId == nil ? Color.secondary : store.color(workstream: workstreamId)).frame(width: 14, height: 14)
+                    Circle().fill(store.color(workstream: workstreamId)).frame(width: 14, height: 14)
                     Text(name).font(.nx(.title2, .semibold))
                     if ws?.parked == true { Chip(text: "Parked", icon: "pause.circle", strong: true) }
                     Spacer(minLength: 0)
                 }
                 Text(facts.joined(separator: " · ")).font(.nx(.subheadline)).foregroundStyle(.secondary)
-                if workstreamId == nil {
-                    Text("What waits on you: dates to confirm, tasks Nexus couldn't place, and new files in Drop.")
-                        .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                }
             }
             .padding(.vertical, 4)
             .listRowBackground(Color.clear)
@@ -127,64 +111,21 @@ struct WorkstreamView: View {
 
     private var tasksSection: some View {
         let s = store.snapshot
-        let open = store.planning.top(of: workstreamId).filter { !$0.done && !$0.someday }
-        // the Inbox: a task set for later (Not now) waits out of the list until its day, as on the laptop
-        let later = workstreamId == nil ? open.filter { InboxLater.isLater($0, today: store.today) } : []
-        let tops = later.isEmpty ? open : open.filter { !InboxLater.isLater($0, today: store.today) }
+        let tops = store.planning.top(of: workstreamId).filter { !$0.done && !$0.someday }
         let rows = TaskTree.rows(tops, in: s, folded: folded, keep: { !$0.done && !$0.someday })
         let folds = rows.contains { $0.hasKids }
         return Section {
             if tops.isEmpty {
-                Text(workstreamId == nil ? "Nothing here: everything found its place." : "No open tasks.")
-                    .foregroundStyle(.secondary)
+                Text("No open tasks.").foregroundStyle(.secondary)
             }
             ForEach(rows) { r in
-                // the Inbox: File in <its subject> and Move to…, as on the laptop; under the words on the iPhone, where beside them
-                // a title had a third of the row and "File in Chemistry HL" was cut
-                let files = workstreamId == nil && r.level == 0
-                if files && Device.isPhone {
-                    // (with no subject to offer, Move to… stands beside the words: alone under them it left an empty line)
-                    let offers = InboxFiling.guess(r.task, store: store) != nil
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .top, spacing: 6) {
-                            TaskTreeRow(row: r, folded: $folded, folds: folds)
-                            if !offers { InboxFileControls(task: r.task) }
-                        }
-                        HStack(spacing: 6) {
-                            InboxFrom(task: r.task)
-                            if offers {
-                                Spacer(minLength: 0)
-                                InboxFileControls(task: r.task)
-                            }
-                        }
-                        .padding(.leading, folds ? 36 : 12)
-                    }
+                TaskTreeRow(row: r, folded: $folded, folds: folds)
                     .taskSwipes(r.task, store: store)
-                    .contextMenu { if store.canEdit(r.task) { InboxLater.menu(r.task, store: store) } }
-                } else {
-                HStack(alignment: .top, spacing: 6) {
-                    TaskTreeRow(row: r, folded: $folded, folds: folds)
-                    if files {
-                        InboxFrom(task: r.task).padding(.top, 4)
-                        InboxFileControls(task: r.task).padding(.top, 2)
-                    }
-                }
-                .taskSwipes(r.task, store: store)
-                .contextMenu {
-                    if workstreamId == nil && r.level == 0 && store.canEdit(r.task) { InboxLater.menu(r.task, store: store) }
-                }
-                }
             }
-            if !later.isEmpty {
-                Text("\(later.count) set for later: back on \(Days.label(InboxLater.back(later, today: store.today)))")
-                    .font(.nx(.footnote)).foregroundStyle(Kit.faint)
-                    .accessibilityIdentifier("inbox-later-count")
-            }
-            if workstreamId == nil { InboxFileAllButton(rows: tops) }
             Button(action: add) { Label("Add a task", systemImage: "plus") }
                 .disabled(store.snapshot.readOnlyReason != nil)
         } header: {
-            SectionTitle(title: workstreamId == nil ? "Tasks to place" : "Tasks", count: inPage ? nil : tops.count)
+            SectionTitle(title: "Tasks", count: inPage ? nil : tops.count)
         }
     }
 
@@ -243,7 +184,7 @@ struct WorkstreamView: View {
 
     @ViewBuilder
     private var studySection: some View {
-        if let id = workstreamId, let study = StudyLibrary.shared.study(id) {
+        if let study = StudyLibrary.shared.study(workstreamId) {
             Section {
                 StudyPageRow(study: study)
                 DeckRows(study: study)
@@ -332,11 +273,6 @@ struct WorkstreamView: View {
     }
 
     private func load() {
-        // the Inbox is To sort: its To confirm, New in Drop and each task's second guess, read with it
-        if workstreamId == nil {
-            ToSortDrops.shared.reload(store)
-            Task { await RadarModel.shared.load(store); await InboxGuesses.shared.load(store) }
-        }
         guard let w = ws else { notes = nil; files = []; return }
         StudyLibrary.shared.refreshIfChanged(store)
         let notesPath = w.folder + "/notes.md"
@@ -361,6 +297,34 @@ struct WorkstreamView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A workstream's notes.md open to write in (here, and at the end of a class's Tasks: ClassTasks).
+private struct WorkstreamNotesSheet: ViewModifier {
+    @Environment(NexusStore.self) private var store
+    let workstream: Workstream?
+    @Binding var editing: String?
+    let saved: () -> Void
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+            if let w = workstream {
+                let base = editing ?? ""
+                NotesEditor(title: "\(w.name) notes", text: base) { new in
+                    let note = store.writeText(w.folder + "/notes.md", new, base: base, message: "Notes saved: \(w.name)")
+                    saved()
+                    return note
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    /// `editing`: the notes as they were when he pressed Edit; nil closes it
+    func workstreamNotes(_ w: Workstream?, editing: Binding<String?>, saved: @escaping () -> Void) -> some View {
+        modifier(WorkstreamNotesSheet(workstream: w, editing: editing, saved: saved))
     }
 }
 

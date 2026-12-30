@@ -28,8 +28,7 @@ class WatchingTests: XCTestCase {
         // the show's page, as any page: no mode until he turns it on
         let address = el("browser-address")
         XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
-        address.tap()
-        address.typeText("https://shows.test/watch/sky-harbour-2/episode-3/\n")
+        app.typeAddress("https://shows.test/watch/sky-harbour-2/episode-3/\n")
         let server = app.webViews.buttons["Server 2"].firstMatch
         XCTAssertTrue(server.waitForExistence(timeout: 20), "the show's page didn't open")
         XCTAssertFalse(el("watch-show").exists, "the mode is on without being asked for")
@@ -107,7 +106,7 @@ class WatchingTests: XCTestCase {
         XCTAssertTrue(app.webViews.buttons["Server 2"].firstMatch.waitForExistence(timeout: 15), "the page went with the mode")
 
         // the start page: Continue watching, where he is now (episode 5 is over, so 6)
-        el("browser-start").tap()
+        app.browserTool("browser-start").tap()
         let card = app.buttons.matching(identifier: "browser-watching-card").firstMatch
         find(card)
         XCTAssertTrue(waitLabel(card, "Sky Harbour Season 2, Episode 6 next", 10), "the show isn't first, at its next episode: \(card.label)")
@@ -116,11 +115,15 @@ class WatchingTests: XCTestCase {
         XCTAssertTrue(waitLabel(el("watch-line"), "Episode 6", 20), "the card didn't open the next episode with the mode on")
 
         if phone {
-            // no tabs here: a stopped page opens in place, in one tap, from the bar
+            // a stopped page opens in a tab of its own, in one tap, from the bar; the show is where it was in its tab
             app.webViews.buttons["Leave the show"].firstMatch.tap()
             XCTAssertTrue(waitLabel(el("watch-just-stopped"), "moved.test", 5), "leaving the show wasn't stopped")
             el("watch-just-stopped").tap()
             XCTAssertTrue(app.webViews.staticTexts["A page on moved.test"].firstMatch.waitForExistence(timeout: 15), "the stopped page didn't open")
+            el("browser-tabs").tap()
+            press(el("browser-tab-1-close"), "the stopped page has no card")
+            press(el("browser-tab-0"), "the show has no card")
+            XCTAssertTrue(waitLabel(el("watch-line"), "Episode 6", 15), "the show isn't where it was")
         }
 
         // Back from the first page is the start page; a show can be taken away, and put back

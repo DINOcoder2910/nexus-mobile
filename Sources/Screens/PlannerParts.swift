@@ -33,7 +33,7 @@ struct DayBandView: View {
     let width: CGFloat
     let open: Bool
     let toggle: () -> Void
-    let openEvent: (CalEvent) -> Void
+    let openEvent: (EventSheet?) -> Void
     static let words: CGFloat = 12
 
     var body: some View {
@@ -62,7 +62,7 @@ struct DayBandView: View {
     }
 
     private func event(_ e: CalEvent) -> some View {
-        Button { openEvent(e) } label: {
+        Button { openEvent(e.sheet) } label: {
             (Text(clock(e)) + Text(e.title).foregroundColor(Kit.ink).fontWeight(.medium))
                 .font(.nx(size: Self.words)).foregroundStyle(Kit.muted)
                 .lineLimit(2).multilineTextAlignment(.leading)
@@ -71,6 +71,7 @@ struct DayBandView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu { EventMenu(event: e) { openEvent($0) } }
         .accessibilityIdentifier("plan-event")
     }
 

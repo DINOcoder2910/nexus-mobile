@@ -166,6 +166,10 @@ extension BoardController {
             b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in if let self, let to = self.boardBack { self.goToBoard(to) } })
             b.accessibilityIdentifier = "board-back"
             b.accessibilityLabel = "Back to " + BoardOnBoard.name(from)
+            // the swipe from the left edge goes there too, before it closes the board (SwipeBack.swift)
+            let mark = SwipeBackMark()
+            mark.go = { [weak self] in if let self, let to = self.boardBack { self.goToBoard(to) } }
+            b.addSubview(mark)
             view.insertSubview(b, belowSubview: bar)
             boards.back = b
         }

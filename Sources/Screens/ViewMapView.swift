@@ -1,379 +1,331 @@
 import SwiftUI
 import NexusCore
 
-/// How Nexus works › View map (Dec 10 2026, the laptop's How Nexus works › View map; nexus desktop/src/screens/ViewMap.tsx): every
-/// screen of Nexus on the iPad, the iPhone and the laptop, the presses it takes from the sidebar or the tab bar (the path in words),
-/// what is inside it and where its buttons lead, and on top the suggestions of where things could move. The iPad and iPhone map is
-/// made from this app's code by tools/viewmap/gen.mjs (Resources/Tools/guide/viewmap.json); the laptop's map and the suggestions
-/// are a copy of the laptop's (viewmap-laptop.json, by tools/features/copy.sh).
+/// How Nexus works › View map: what he asked it to show, kept while he looks at another tab.
+@MainActor @Observable
+final class ViewMapModel {
+    static let map = ViewMap(mobile: GuideFile.text("viewmap"), laptop: GuideFile.text("viewmap-laptop"))
+    static let own = Device.isPhone ? "iphone" : "ipad"
+
+    var find = ""
+    var device = ViewMapModel.own
+    var show = ViewMap.Show.all
+    var picked: MapPick?
+    /// the screen whose way in the picture lights: it stays lit after the iPhone's Back, so he sees it on the tree
+    var lit: String?
+    var goTo: String?
+
+    var whole: Bool { show == .all && find.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    func pick(_ id: String) { (picked, lit) = (.row(id), id) }
+    func close() { (picked, lit) = (nil, nil) }
+    func turn(to device: String) {
+        close()
+        self.device = device
+    }
+    /// A screen another one names: picked, and its row in sight even when a filter or the find had it out.
+    func jump(_ id: String) {
+        if !Self.map.shown(device, show: show, find: find).contains(where: { $0.screens.contains { $0.id == id } }) { (show, find) = (.all, "") }
+        pick(id)
+        goTo = id
+    }
+}
+
+/// where the list's suggestions start
+private let viewSuggestions = "part/suggestions"
+
+/// How Nexus works › View map (redrawn Dec 28 2026, the laptop's desktop/src/screens/ViewMap.tsx): every screen of Nexus on the iPad,
+/// the iPhone and the laptop with the presses to it, a row each or as a Picture (ViewMapPicture); the groups at the left, the picked
+/// screen at the side with where its buttons lead, and under the list where things could move. The iPad and iPhone map is made from
+/// this app's code by tools/viewmap/gen.mjs (Resources/Tools/guide/viewmap.json); the laptop's and the suggestions are a copy of the
+/// laptop's (viewmap-laptop.json, by tools/features/copy.sh).
 struct ViewMapView: View {
-    struct Link: Identifiable { let id: Int; let to: String; let label: String }
-    struct MapScreen: Identifiable {
-        let id: String
-        let label: String
-        let group: String
-        let how: [String]
-        let presses: Int?
-        let quick: Bool
-        let cards: [String]
-        let settings: [String]
-        let tabs: [String]
-        let links: [Link]
-        let from: [String]
-    }
-    struct Suggestion: Identifiable { let id: String; let title: String; let now: String; let move: String; let why: String; let devices: [String]; let status: String; let on: [String: Bool]; let roadmap: String? }
-    struct MapGroup: Identifiable { let title: String; var list: [MapScreen]; var id: String { title } }
+    @Bindable var model: ViewMapModel
 
-    enum Show: String, CaseIterable, Identifiable {
-        case all = "Everything", deep = "3+ presses", settings = "In Settings", none = "No button"
-        var id: String { rawValue }
-    }
+    @Environment(\.space) private var space
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var panes = PanesState()
+    /// Roadmap's rows: a suggestion he OK'd shows its row's status (NexusCore MapStatus)
+    @State private var roadmap: [Idea]?
+    /// List or Picture, kept between visits
+    @AppStorage("nexus.viewmap.look") private var look = "list"
 
-    @State private var device = Device.isPhone ? "iphone" : "ipad"
-    @State private var show: Show = .all
-    @State private var find = ""
-    @State private var open: String?
-    /// List (rows in words) or Picture (the same map as a tree, ViewMapPicture), kept between visits
-    @AppStorage("nexus.viewmap.look") private var look: String = "list"
-    @State private var pendingJump: String?
-    /// Roadmap's rows (nexus-ideas.yaml), read as the map opens: an OK'd suggestion shows its row's status (NexusCore MapStatus)
-    @State private var roadmapIdeas: [Idea]?
-    @Environment(NexusStore.self) private var store
-
-    static let deviceNames: [String: String] = ["laptop": "Laptop", "ipad": "iPad", "iphone": "iPhone"]
-    static let order = ["Everywhere", "Sidebar", "Tab bar", "Inbox", "More", "Sidebar foot", "Sidebar, bottom", "A class", "Study tools", "Settings", "No sidebar row", "Opened from a page", "Opened over a page", "Your files"]
-
-    private static func json(_ name: String) -> JSONValue? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "json", subdirectory: "Tools/guide"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        return try? JSONValue.parse(text)
-    }
-    private static func strings(_ v: JSONValue?) -> [String] {
-        var out: [String] = []
-        for x in v?.array ?? [] { if let t = x.string { out.append(t) } }
-        return out
-    }
-    private static func screens(_ v: JSONValue?) -> [MapScreen] {
-        var out: [MapScreen] = []
-        for s in v?["screens"]?.array ?? [] {
-            guard let id = s["id"]?.string, let label = s["label"]?.string else { continue }
-            var links: [Link] = []
-            var i: Int = 0
-            for l in s["links"]?.array ?? [] {
-                guard let to = l["to"]?.string else { continue }
-                let words: String = l["label"]?.string ?? ""
-                links.append(Link(id: i, to: to, label: words.hasPrefix("(") ? "" : words))
-                i += 1
-            }
-            var presses: Int? = nil
-            if let n = s["presses"]?.number { presses = Int(n) }
-            let quick: Bool = s["ctrlK"]?.bool == true || s["goAnywhere"]?.bool == true
-            out.append(MapScreen(id: id, label: label, group: s["group"]?.string ?? "", how: strings(s["how"]), presses: presses,
-                                 quick: quick, cards: strings(s["cards"]), settings: strings(s["settings"]),
-                                 tabs: strings(s["tabs"]), links: links, from: strings(s["from"])))
-        }
-        return out
-    }
-    /// each device's screens, read once
-    static let maps: [String: [MapScreen]] = {
-        let mobile = json("viewmap"), laptop = json("viewmap-laptop")
-        return ["ipad": screens(mobile?["ipad"]), "iphone": screens(mobile?["iphone"]), "laptop": screens(laptop?["laptop"])]
-    }()
-    static let suggestions: [Suggestion] = {
-        var out: [Suggestion] = []
-        for p in json("viewmap-laptop")?["proposals"]?.array ?? [] {
-            guard let id = p["id"]?.string, let title = p["title"]?.string else { continue }
-            out.append(Suggestion(id: id, title: title, now: p["now"]?.string ?? "", move: p["move"]?.string ?? "", why: p["why"]?.string ?? "",
-                                  devices: strings(p["devices"]), status: p["status"]?.string ?? "proposed", on: landed(p), roadmap: p["roadmap"]?.string))
-        }
-        return out
-    }()
-
-    /// where a suggestion's move is in (Dec 11: four sat at "Being built" after they shipped): the laptop's as the laptop's build
-    /// read it (`on`, by nexus tools/viewmap.mjs), the iPad's and iPhone's from this build's own maps (its `landed` screen or path)
-    private static func landed(_ p: JSONValue) -> [String: Bool] {
-        var out: [String: Bool] = [:]
-        if let b = p["on"]?["laptop"]?.bool { out["laptop"] = b }
-        let mobile = json("viewmap")
-        for d in ["ipad", "iphone"] {
-            guard let proof = p["landed"]?[d] else { continue }
-            let screen: String? = proof["screen"]?.string
-            let how: String? = proof["how"]?.string
-            var found: Bool = false
-            for s in screens(mobile?[d]) {
-                let idOK: Bool = screen == nil || s.id == screen
-                let howOK: Bool = how == nil || s.how.joined(separator: " › ") == how
-                if idOK && howOK { found = true; break }
-            }
-            out[d] = found
-        }
-        return out
-    }
-    /// "Done", "On the laptop · iPad in the next update", or the status as written
-    static func statusWords(_ p: Suggestion, ideas: [Idea]?) -> String {
-        let status: String = MapStatus.live(written: p.status, roadmap: p.roadmap, ideas: ideas)
-        if (status == "doing" || status == "approved") && !p.on.isEmpty {
-            var inn: [String] = []
-            var out: [String] = []
-            for d in p.devices where p.on[d] != nil {
-                if p.on[d] == true { inn.append(deviceNames[d] ?? d) } else { out.append(deviceNames[d] ?? d) }
-            }
-            if !inn.isEmpty && out.isEmpty { return "Done" }
-            if !inn.isEmpty { return "On the \(inn.joined(separator: " and ")) · \(out.joined(separator: " and ")) in the next update" }
-        }
-        switch status {
-        case "proposed": return "Waiting on your OK"
-        case "approved": return "OK’d"
-        case "doing": return "Being built"
-        case "done": return "Done"
-        case "declined": return "Not doing"
-        default: return status
-        }
-    }
-
-    private var list: [MapScreen] { Self.maps[device] ?? [] }
-    private var shown: [MapScreen] {
-        let words = find.lowercased().split(separator: " ").map(String.init)
-        return list.filter { s in
-            switch show {
-            case .all: break
-            case .deep: if (s.presses ?? 0) < 3 { return false }
-            case .settings: if s.group != "Settings" { return false }
-            case .none: if s.presses != nil { return false }
-            }
-            if words.isEmpty { return true }
-            let t: String = Self.words(of: s)
-            return words.allSatisfy { t.contains($0) }
-        }
-    }
-    /// everything a find looks through: the name, the path, the tabs, what is inside, the settings and the buttons
-    private static func words(of s: MapScreen) -> String {
-        var parts: [String] = [s.label]
-        parts.append(contentsOf: s.how)
-        parts.append(contentsOf: s.tabs)
-        parts.append(contentsOf: s.cards)
-        parts.append(contentsOf: s.settings)
-        for l in s.links { parts.append(l.label) }
-        return parts.joined(separator: " ").lowercased()
-    }
-    private var groups: [MapGroup] {
-        var out: [MapGroup] = []
-        for s in shown {
-            if let i = out.firstIndex(where: { $0.title == s.group }) { out[i].list.append(s) } else { out.append(MapGroup(title: s.group, list: [s])) }
-        }
-        let rank = { (g: String) in Self.order.firstIndex(of: g) ?? 99 }
-        return out.sorted { rank($0.title) < rank($1.title) }
-    }
-    /// "40 one press · 51 two · 22 three or more · 3 with no button"
-    private var summary: String {
-        var one: Int = 0, two: Int = 0, more: Int = 0, none: Int = 0
-        for s in list {
-            if let n = s.presses {
-                if n <= 1 { one += 1 } else if n == 2 { two += 1 } else { more += 1 }
-            } else {
-                none += 1
+    private enum Line: Identifiable {
+        case sum, head(ViewMap.Group), screen(ViewMap.Screen), ideas, idea(ViewMap.Idea), end
+        var id: String {
+            switch self {
+            case .sum: return "part/sum"
+            case .head(let g): return "part/" + g.id
+            case .screen(let s): return s.id
+            case .ideas: return viewSuggestions
+            case .idea(let p): return "idea/" + p.id
+            case .end: return "part/end"
             }
         }
-        return "\(one) one press · \(two) two · \(more) three or more · \(none) with no button"
     }
 
     var body: some View {
-        // the look, the device and the filter stay pinned above the map, so a row opened far down never scrolls them away
-        // (train 12 runs 3 to 5: the Laptop choice scrolled off with the list and no drag brought it back for the test)
-        VStack(spacing: 0) {
-            controls
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-            if look == "pic" { pictureBody } else { listBody }
-        }
-        .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a screen or button")
-        .navigationTitle("View map")
-        .task {
-            let file = store.folder.appendingPathComponent(Ideas.file)
-            let parsed: Ideas.Parsed = await Task.detached(priority: .utility) { Ideas.parse(try? FolderAccess.read(file)) }.value
-            roadmapIdeas = parsed.items
-        }
-    }
-
-    @ViewBuilder private var lookPicker: some View {
-        Picker("Look", selection: $look) {
-            Text("List").tag("list")
-            Text("Picture").tag("pic")
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("vm-look")
-    }
-
-    private var controls: some View {
-        VStack(spacing: 8) {
-            lookPicker
-            Picker("Device", selection: $device) {
-                ForEach(["ipad", "iphone", "laptop"], id: \.self) { d in Text("\(Self.deviceNames[d] ?? d) \(Self.maps[d]?.count ?? 0)").tag(d) }
+        let groups = ViewMapModel.map.shown(model.device, show: model.show, find: model.find)
+        Panes(picked: $model.picked, state: $panes) {
+            VStack(spacing: 0) {
+                top(groups)
+                if look == "pic" {
+                    ViewMapPicture(list: ViewMapModel.map.screens(model.device), device: model.device, shown: Set(groups.flatMap(\.screens).map(\.id)), lit: model.lit) { id in
+                        if model.picked == .row(id) { model.close() } else { model.pick(id) }
+                    }
+                    .id(model.device)
+                } else {
+                    list(groups)
+                }
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("vm-device")
-            Picker("Show", selection: $show) {
-                ForEach(Show.allCases) { s in Text(s.rawValue).tag(s) }
+        } side: { pick in
+            side(pick)
+        } left: {
+            parts(groups)
+        }
+        .modifier(MapRoadmapRows(rows: $roadmap))
+        .modifier(GuideFind(words: $model.find, prompt: "Find a screen or button"))
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { filter } }
+    }
+
+    // MARK: its parts
+
+    /// List or Picture, and the left column's menu where that one has no room
+    private func top(_ groups: [ViewMap.Group]) -> some View {
+        let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        return across {
+            if panes.leftFolded { partsMenu(groups) }
+            KitSwitch(items: [("list", "List"), ("pic", "Picture")], selection: $look)
+                .padding(.leading, panes.leftFolded && !type.isAccessibilitySize ? 0 : space.colPad).padding(.trailing, space.colPad)
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("vm-look")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { Kit.line.frame(height: 1) }
+    }
+
+    /// (a part is a place in the list: from the picture it turns to that)
+    private func toPart(_ id: String) {
+        look = "list"
+        model.goTo = id
+    }
+
+    private func parts(_ groups: [ViewMap.Group]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(groups) { g in GuideNavRow(name: g.name, count: g.screens.count, id: "vm-part-" + g.id) { toPart("part/" + g.id) } }
+                if model.whole {
+                    Color.clear.frame(height: space.partGap)
+                    GuideNavRow(name: "Where things could move", count: ViewMapModel.map.ideas.count, id: "vm-part-ideas") { toPart(viewSuggestions) }
+                }
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("vm-show")
+            .padding(.horizontal, space.colPad - 10)
+            .padding(.vertical, 12)
         }
     }
 
-    private var pictureBody: some View {
-        let ids: Set<String> = Set(shown.map { $0.id })
-        return VStack(alignment: .leading, spacing: 8) {
-            ViewMapPicture(list: list, device: device, match: { s in ids.contains(s.id) }, toList: { id in
-                show = .all
-                find = ""
-                open = id
-                pendingJump = id
-                look = "list"
-            })
-            .id(device)
-        }
-    }
-
-    private var listBody: some View {
-        ScrollViewReader { proxy in
-            List {
+    private func partsMenu(_ groups: [ViewMap.Group]) -> some View {
+        GuidePickMenu(title: model.show == .all ? "Every screen" : model.show.name, count: groups.reduce(0) { $0 + $1.screens.count }, id: "vm-parts") {
+            Section {
+                ForEach(groups) { g in GuideMenuItem(name: "\(g.name) (\(g.screens.count))", on: false, id: "vm-part-" + g.id) { toPart("part/" + g.id) } }
+            }
+            if model.whole {
                 Section {
-                    Text("Every screen, the presses it takes from the \(device == "iphone" ? "tab bar" : "sidebar"), what is inside it and where its buttons go. Made from Nexus's own code, so new screens show up by themselves.")
-                        .font(.nx(.subheadline)).foregroundStyle(.secondary)
-                        .id("vm-top")
-                    Text(summary)
-                        .font(.nx(.footnote)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("vm-sum")
-                }
-                if show == .all && find.isEmpty && !Self.suggestions.isEmpty {
-                    Section {
-                        ForEach(Self.suggestions) { p in suggestion(p) }
-                    } header: { Text("Where things could move") } footer: { Text("Suggestions from this map. Each says where it stands, and shows Done by itself once its move is in.") }
-                }
-                if groups.isEmpty {
-                    Text(find.isEmpty ? "No screen matches." : "No screen matches “\(find)”.").foregroundStyle(.secondary)
-                }
-                ForEach(groups) { g in
-                    Section(g.title) {
-                        ForEach(g.list) { s in row(s, proxy) }
-                    }
+                    GuideMenuItem(name: "Where things could move (\(ViewMapModel.map.ideas.count))", on: false, id: "vm-part-ideas") { toPart(viewSuggestions) }
                 }
             }
+        }
+    }
+
+    private var filter: some View {
+        let device = MapDevice.names[model.device] ?? model.device
+        return MapFilterMenu(words: model.show == .all ? device : "\(device), \(model.show.name)", on: model.device != ViewMapModel.own || model.show != .all, id: "vm-view") {
+            Section("Device") {
+                ForEach(MapDevice.order, id: \.self) { d in
+                    GuideMenuItem(name: "\(MapDevice.names[d] ?? d) (\(ViewMapModel.map.screens(d).count))", on: model.device == d, id: "vm-dev-" + d) { model.turn(to: d) }
+                }
+            }
+            Section("Show") {
+                ForEach(ViewMap.Show.allCases, id: \.self) { s in
+                    GuideMenuItem(name: s == .all ? s.name : "\(s.name) (\(ViewMapModel.map.count(model.device, s)))", on: model.show == s, id: "vm-show-" + s.rawValue) { model.show = s }
+                }
+            }
+        }
+    }
+
+    // MARK: the list
+
+    private func lines(_ groups: [ViewMap.Group]) -> [Line] {
+        var out: [Line] = [.sum]
+        for g in groups {
+            out.append(.head(g))
+            for s in g.screens { out.append(.screen(s)) }
+        }
+        if model.whole {
+            out.append(.ideas)
+            for p in ViewMapModel.map.ideas { out.append(.idea(p)) }
+            out.append(.end)
+        }
+        return out
+    }
+
+    private func list(_ groups: [ViewMap.Group]) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    Color.clear.frame(height: 1).id("vm-top")
+                    ForEach(lines(groups)) { l in line(l) }
+                    if groups.isEmpty { MapNote(words: model.find.isEmpty ? "No screen matches." : "No screen matches “\(model.find)”.", id: "vm-none") }
+                }
+                // (the iPhone's + and the iPad's feedback button float over the foot)
+                .padding(.bottom, 80)
+            }
+            .scrollDismissesKeyboard(.immediately)
             // another device's map starts at its top, not where the last one was scrolled to (train 12 run 8)
-            .onChange(of: device) { _, _ in proxy.scrollTo("vm-top", anchor: .top) }
-            .onAppear {
-                guard let id = pendingJump else { return }
-                pendingJump = nil
-                DispatchQueue.main.async { withAnimation { proxy.scrollTo(id, anchor: .center) } }
-            }
+            .onChange(of: model.device) { _, _ in proxy.scrollTo("vm-top", anchor: .top) }
+            .onChange(of: model.show) { _, _ in proxy.scrollTo("vm-top", anchor: .top) }
+            .onChange(of: model.find) { _, _ in proxy.scrollTo("vm-top", anchor: .top) }
+            .modifier(MapScroll(goTo: $model.goTo, anchor: model.goTo?.hasPrefix("part/") == true ? .top : .center, proxy: proxy))
         }
     }
 
-    private func suggestion(_ p: Suggestion) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(p.title).font(.nx(.body, .semibold)).accessibilityIdentifier("vm-idea")
-                Spacer(minLength: 6)
-                Text(Self.statusWords(p, ideas: roadmapIdeas)).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("vm-idea-status")
-            }
-            Text("**Now** \(p.now)").font(.nx(.footnote))
-            Text("**Move** \(p.move)").font(.nx(.footnote)).foregroundStyle(Color.accentColor)
-            Text("**Why** \(p.why)").font(.nx(.footnote)).foregroundStyle(.secondary)
-            Text(p.devices.compactMap { Self.deviceNames[$0] }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.tertiary)
+    @ViewBuilder private func line(_ l: Line) -> some View {
+        switch l {
+        case .sum: MapNote(words: ViewMapModel.map.summary(model.device), id: "vm-sum")
+        case .head(let g): MapHead(name: g.name, count: g.screens.count)
+        case .screen(let s):
+            MapRow(title: s.label, words: path(s), on: model.lit == s.id, id: "vm-row-" + s.id) { model.pick(s.id) } lead: { PressesDot(presses: s.presses) }
+        case .ideas: MapHead(name: "Where things could move", count: ViewMapModel.map.ideas.count)
+        case .idea(let p):
+            MapRow(title: p.title, mark: stands(p), waits: status(p) == "proposed", on: model.picked == .idea(p.id), id: "vm-idea") {
+                (model.picked, model.lit) = (.idea(p.id), nil)
+            } lead: { EmptyView() }
+        case .end: MapNote(words: "Made from Nexus’s own code, so new screens show up by themselves.", id: "vm-end")
         }
-        .padding(.vertical, 3)
     }
 
-    /// the presses dot: one press in the accent, three or more in orange, none as an empty ring
-    private func dot(_ n: Int?) -> some View {
-        let tone: Color
-        let fill: Color
-        let ring: Double
-        if let n = n {
-            tone = n >= 3 ? Color.orange : (n <= 1 ? Color.accentColor : Color.secondary)
-            fill = tone.opacity(0.16)
-            ring = 0
+    private var byName: String { model.device == "laptop" ? "Ctrl K" : "Go anywhere" }
+    private func path(_ s: ViewMap.Screen) -> String {
+        if !s.how.isEmpty { return s.how.joined(separator: " › ") }
+        return s.quick ? "only \(byName) or a link" : "from inside a page"
+    }
+
+    // MARK: the side
+
+    private func status(_ p: ViewMap.Idea) -> String { MapStatus.live(written: p.status, roadmap: p.roadmap, ideas: roadmap) }
+    private func stands(_ p: ViewMap.Idea) -> String { ViewMap.statusWords(p, status: status(p)) }
+
+    @ViewBuilder private func side(_ pick: MapPick) -> some View {
+        switch pick {
+        case .row(let id): if let s = ViewMapModel.map.screen(id, model.device) { screen(s) }
+        case .idea(let id): if let p = ViewMapModel.map.ideas.first(where: { $0.id == id }) { idea(p) }
+        }
+    }
+
+    @ViewBuilder private func screen(_ s: ViewMap.Screen) -> some View {
+        // (the list's has no foot, so no line for one)
+        if look == "pic" {
+            Detail(s.label, id: s.id, onClose: { model.close() }) { about(s) } head: { presses(s) } foot: {
+                Button("In the list") {
+                    look = "list"
+                    model.jump(s.id)
+                    if panes.leftFolded { model.picked = nil }
+                }
+                .buttonStyle(KitButtonStyle(small: true))
+                .accessibilityIdentifier("vm-pic-tolist")
+            }
         } else {
-            tone = Color.secondary
-            fill = Color.clear
-            ring = 0.4
+            Detail(s.label, id: s.id, onClose: { model.close() }) { about(s) } head: { presses(s) }
         }
-        let text: String = n.map { String($0) } ?? "–"
-        return Text(text)
-            .font(.nx(.caption, .semibold))
-            .frame(minWidth: 22, minHeight: 22)
-            .background(Circle().fill(fill))
-            .overlay(Circle().stroke(Color.secondary.opacity(ring), lineWidth: 1))
-            .foregroundStyle(tone)
     }
 
-    private func name(_ id: String) -> String {
-        if let s = list.first(where: { $0.id == id }) { return s.label }
-        return id
-    }
-
-    private func names(_ ids: [String]) -> String {
-        var out: [String] = []
-        for id in ids {
-            if let s = list.first(where: { $0.id == id }) { out.append(s.label) }
+    private func presses(_ s: ViewMap.Screen) -> some View {
+        HStack(spacing: 8) {
+            PressesDot(presses: s.presses)
+            Text(s.pressWords).font(.nx(.footnote)).foregroundStyle(Kit.muted)
         }
-        return out.joined(separator: " · ")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(s.pressWords)
+        .accessibilityIdentifier("vm-presses")
     }
 
-    @ViewBuilder private func row(_ s: MapScreen, _ proxy: ScrollViewProxy) -> some View {
-        let isOpen = open == s.id
-        VStack(alignment: .leading, spacing: 6) {
-            Button { withAnimation(.snappy(duration: 0.2)) { open = isOpen ? nil : s.id } } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    dot(s.presses)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.label).font(.nx(.body)).foregroundStyle(.primary)
-                        Text(s.how.isEmpty ? (s.quick ? "only Go anywhere or a link inside a page" : "opened from inside a page") : s.how.joined(separator: " › "))
-                            .font(.nx(.caption)).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 4)
-                    if s.quick { Text(device == "laptop" ? "Ctrl K" : "⌘K").font(.nx(.caption2)).foregroundStyle(.tertiary) }
-                    Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(.tertiary)
+    @ViewBuilder private func about(_ s: ViewMap.Screen) -> some View {
+        DetailFacts([
+            DetailFact("Way in", s.how.isEmpty ? (s.quick ? "No button: \(byName) or a link" : "Opened from inside a page") : s.how.joined(separator: " › ")),
+            DetailFact("By name", s.quick ? "\(byName) finds it" : nil),
+            DetailFact("Its tabs", s.tabs.joined(separator: ", ")),
+            DetailFact("On", MapDevice.words(ViewMapModel.map.devices(of: s.id))),
+        ])
+        if !s.links.isEmpty {
+            DetailPart("Its buttons lead to") {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(s.links.indices, id: \.self) { i in place(s.links[i].to, by: s.links[i].label, id: "vm-link") }
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("vm-row-\(s.id)")
-            if isOpen {
-                VStack(alignment: .leading, spacing: 4) {
-                    if !s.tabs.isEmpty { Text("**Its tabs** \(s.tabs.joined(separator: " · "))").font(.nx(.footnote)) }
-                    if !s.cards.isEmpty { Text("**Inside** \(s.cards.joined(separator: " · "))").font(.nx(.footnote)) }
-                    if !s.settings.isEmpty { Text("**\(s.settings.count) settings** \(s.settings.joined(separator: " · "))").font(.nx(.footnote)) }
-                    if !s.links.isEmpty {
-                        Text("From here").font(.nx(.footnote, .semibold))
-                        ForEach(s.links) { l in
-                            Button { jump(l.to, proxy) } label: {
-                                HStack(spacing: 4) {
-                                    if !l.label.isEmpty { Text(l.label).foregroundStyle(.secondary) }
-                                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                                    Text(name(l.to))
-                                }
-                                .font(.nx(.footnote))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("vm-link")
-                        }
-                    }
-                    if !s.from.isEmpty {
-                        Text("**Reached from** \(names(s.from))").font(.nx(.footnote)).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.leading, 32)
             }
         }
-        .id(s.id)
+        if !s.from.isEmpty {
+            DetailPart("Reached from") {
+                VStack(alignment: .leading, spacing: 0) { ForEach(s.from, id: \.self) { id in place(id, by: "", id: "vm-from") } }
+            }
+        }
+        if !s.cards.isEmpty { DetailPart("Inside") { Text(s.cards.joined(separator: ", ")).textSelection(.enabled) } }
+        if !s.settings.isEmpty { DetailPart("\(s.settings.count) settings") { Text(s.settings.joined(separator: ", ")).textSelection(.enabled) } }
     }
 
-    /// a link opens the screen it leads to, and scrolls there
-    private func jump(_ id: String, _ proxy: ScrollViewProxy) {
-        show = .all
-        find = ""
-        open = id
-        DispatchQueue.main.async { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+    /// another screen, with the words of the button to it
+    private func place(_ to: String, by label: String, id: String) -> some View {
+        let name = ViewMapModel.map.screen(to, model.device)?.label ?? to
+        return Button { if look == "pic" { model.pick(to) } else { model.jump(to) } } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).fontWeight(.medium)
+                if !label.isEmpty && label != name { Text(label).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: space.tap, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder private func idea(_ p: ViewMap.Idea) -> some View {
+        if let at = ViewMapModel.map.place(of: p, from: model.device) {
+            Detail(p.title, id: p.id, onClose: { model.close() }) { about(p) } head: { EmptyView() } foot: {
+                Button("Show on the map") {
+                    if at.device != model.device { model.turn(to: at.device) }
+                    look = "list"
+                    model.jump(at.screen)
+                    if panes.leftFolded { model.picked = nil }
+                }
+                .buttonStyle(KitButtonStyle(small: true))
+                .accessibilityIdentifier("vm-idea-show")
+            }
+        } else {
+            Detail(p.title, id: p.id, onClose: { model.close() }) { about(p) }
+        }
+    }
+
+    @ViewBuilder private func about(_ p: ViewMap.Idea) -> some View {
+        DetailPart("Now") { Text(p.now).textSelection(.enabled) }
+        DetailPart("Move") { Text(p.move).textSelection(.enabled) }
+        DetailPart("Why") { Text(p.why).textSelection(.enabled) }
+        DetailFacts([DetailFact("Stands") { Text(stands(p)).accessibilityIdentifier("vm-idea-status") },
+                     DetailFact("On", MapDevice.words(p.devices)), DetailFact("Size", p.small ? "a small move" : "a bigger change")])
+    }
+}
+
+/// The presses to a screen: up to one in the accent, three or more in amber, none as an empty ring.
+struct PressesDot: View {
+    let presses: Int?
+
+    var body: some View {
+        let n = presses ?? -1
+        Text(presses.map(String.init) ?? "–").font(.nx(.caption, .semibold)).monospacedDigit()
+            .foregroundStyle(n < 0 || n == 2 ? Kit.muted : n > 2 ? Theme.soon : Theme.accent)
+            .frame(minWidth: 24, minHeight: 24)
+            .background(n < 0 ? Color.clear : n > 2 ? Kit.warnWash : n == 2 ? Kit.hover : Kit.accentWash, in: Circle())
+            .overlay { if n < 0 { Circle().stroke(Kit.line, lineWidth: 1) } }
+            .accessibilityLabel(presses.map { $0 == 1 ? "1 press" : "\($0) presses" } ?? "no button")
     }
 }

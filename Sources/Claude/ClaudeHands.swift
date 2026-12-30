@@ -45,6 +45,7 @@ enum ClaudeHands {
     static func undo(_ u: ClaudeDo.Undo) async throws -> String? {
         if let steps = u.calendar { try AppServices.calendar.claudeUndo(steps); return nil }
         if u.closeTab != nil || u.showTab != nil || u.openAgain != nil { try undoTabs(u); return nil }
+        if let name = u.wallet { return try await WalletModel.shared.claudeUndo(name) }
         let store = AppServices.store
         if let why = store.snapshot.readOnlyReason { throw ClaudeDo.Problem(why) }
         let folder = store.folder
@@ -57,6 +58,14 @@ enum ClaudeHands {
     // MARK: the Browser's tabs
 
     static func webTabs() -> String {
+        if Device.isPhone {
+            let tabs = PhoneWebTabs.shared
+            let lines: [String] = tabs.ids.compactMap { id in
+                guard let m = BrowserModel.peek(id), !m.showStart, !m.address.isEmpty else { return nil }
+                return "\(NavTabs.number(id)): \(m.title.isEmpty ? m.address : m.title), \(m.address)\(id == tabs.active ? " (in front)" : "")"
+            }
+            return lines.isEmpty ? "No web page is open." : lines.joined(separator: "\n")
+        }
         guard hasTabs, let tabs = NavTabs.front else {
             let m = BrowserModel.shared
             return m.showStart || m.address.isEmpty ? "No web page is open." : "Open in the Browser: \(m.title), \(m.address)"

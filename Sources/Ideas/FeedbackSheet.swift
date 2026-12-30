@@ -30,7 +30,7 @@ struct FeedbackSheet: View {
                 Section {
                     WrittenField(text: $text, placeholder: "An app issue or a wish", oneLine: false, minHeight: 72, id: "feedback-input", focus: $focused)
                 } footer: {
-                    Text("Goes to Ideas › App feedback, from \(start.screen) on this \(Device.name)\(pictures.isEmpty ? "" : pictures.count == 1 ? ", with the picture" : ", with the \(pictures.count) pictures"). Claude works through them when you ask.")
+                    Text("Goes to Roadmap › App feedback, from \(start.screen) on this \(Device.name)\(pictures.isEmpty ? "" : pictures.count == 1 ? ", with the picture" : ", with the \(pictures.count) pictures"). Claude works through them when you ask.")
                         .accessibilityIdentifier("feedback-where")
                 }
                 // one row: the add buttons and the pictures together, so neither is ever a row the lazy Form hasn't drawn yet
@@ -137,7 +137,7 @@ struct FeedbackSheet: View {
             catch { store.problem = "Couldn't save the pictures: \(error.localizedDescription)"; return }
             file = rel
         }
-        if IdeasFile.add(words, store: store, file: file, screen: start.screen, undo: "Sent to Ideas › " + Ideas.feedbackTopic) { dismiss() }
+        if IdeasFile.add(words, store: store, file: file, screen: start.screen, undo: "Sent to Roadmap › " + Ideas.feedbackTopic) { dismiss() }
     }
 }
 
@@ -146,6 +146,8 @@ enum FeedbackPictures {
     /// The key window as it looks now, taken before the sheet covers it.
     @MainActor
     static func screen() -> UIImage? {
+        // (never the Wallet: this picture goes into the data folder)
+        if WalletCover.shared.viewUp { return nil }
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
         guard let w = windows.first(where: \.isKeyWindow) ?? windows.first, w.bounds.width > 0 else { return nil }
         let r = UIGraphicsImageRenderer(bounds: w.bounds)
@@ -211,7 +213,7 @@ extension Screen {
         case .boards, .boardSearch: return "Notebooks"
         case .settings: return "Settings"
         case .study: return "Study"
-        case .ideas: return "Ideas"
+        case .ideas: return "Roadmap"
         case .time: return "Time"
         case .home: return "Home"
         case .guide: return "How Nexus works"
@@ -227,6 +229,9 @@ extension Screen {
         case .habits: return "Habits"
         case .stickyNotes: return "Sticky notes"
         case .printer: return "3D printer"
+        case .smartHome: return "Smart home"
+        case .wallet: return "Wallet"
+        case .travel: return "Travel"
         case .workshop(let w): return w.isEmpty ? "Workshop" : "Workshop › " + ws(w)
         case .notices: return "Notifications"
         case .history: return "History"
@@ -234,6 +239,7 @@ extension Screen {
         case .voice: return "My writing voice"
         case .reports: return "Reports"
         case .clients: return "Clients"
+        case .client(let id): return "Clients › " + (ClientsLibrary.shared.list?[id]?.name ?? id)
         case .studio: return "Studio"
         case .library: return "Research library"
         case .mytools(let id): return MyTools.shared.list.first { $0.id == id }?.name ?? "Your tools"
@@ -245,7 +251,7 @@ extension Screen {
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"
         case .studyTheme(let w, _), .studyUnit(let w, _): return ws(w) + " › Study"
-        case .bankQuestion(let w, _, _), .bank(let w, _), .bankSet(let w, _): return ws(w) + " › Question bank"
+        case .bankQuestion(let w, _, _), .bank(let w, _), .bankSet(let w, _), .bankPaper(let w, _), .bankTest(let w, _): return ws(w) + " › Question bank"
         case .learn(IntroCourse.id, _): return IntroCourse.name
         case .learn(let w, _): return ws(w) + " › Learn"
         case .launcher: return "Go"

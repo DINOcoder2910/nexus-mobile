@@ -54,3 +54,8 @@ public enum Brain {
         return needs ? "\"\(v.replacingOccurrences(of: "\"", with: "\\\""))\"" : v
     }
 }
+
+/// (a page can be opened on one: its id says which)
+extension Brain.Item: Hashable {
+    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}

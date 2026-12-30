@@ -18,6 +18,8 @@ enum SortIt {
         /// changes to what is there already, for Claude (kept in the Brain meanwhile)
         var rest = ""
         var problem: String?
+        /// why Claude couldn't, in its own words
+        var why: String?
         /// Claude sorted it (false: kept in the Brain only, or not even that)
         var sorted = false
         /// Claude said they are a paper's photos: they all went to the question bank (`more` with them)
@@ -123,11 +125,17 @@ enum SortIt {
     /// `more`: the photos after the first (a paper's pages): Claude sees the first and knows how many came; they go with it only to
     /// the question bank (papers from photos), so the caller keeps them elsewhere otherwise.
     /// `ask`: the Capture box's Claude field, his words for Claude about what this capture makes (never sorted; captureApply `ask`)
-    static func run(words: String, photo: UIImage?, more: [UIImage] = [], voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil, ask: String = "") async -> Outcome {
+    /// `file`: a picture already moved into brain/files (Drop's Sort it), instead of `photo`
+    static func run(words: String, photo: UIImage?, more: [UIImage] = [], file: String? = nil, voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil, ask: String = "") async -> Outcome {
         var out = Outcome()
+        // whoever calls this looks for "add to wallet" first; a way in that forgot still sends none of it to the Brain or Claude
+        if case .yes = WalletCatch.read(words) { out.problem = "That is for the Wallet, so it wasn’t kept here. Add it from Capture."; return out }
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
-        if let photo, let data = jpeg(photo) {
+        if let file {
+            keep.append(("file", .string(file)))
+            keep.append(("place", .string("Drop")))
+        } else if let photo, let data = jpeg(photo) {
             keep.append(("photo", .string(data.base64EncodedString())))
         } else if voice {
             keep.append(("kind", .string("voice")))
@@ -151,6 +159,7 @@ enum SortIt {
             if out.filed.isEmpty { out.filed = [keptLine] }
         } catch {
             out.filed = [keptLine]
+            out.why = error.localizedDescription
             out.problem = "Kept in your Brain; Claude couldn't sort it just now (\(error.localizedDescription))."
         }
         return out

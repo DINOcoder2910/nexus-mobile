@@ -27,6 +27,7 @@ final class MathsPrepTests: XCTestCase {
 
     /// Taps what has this identifier, scrolling the list it is in until it can be tapped (BankTests.tap).
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
+        if app.studyTap(id) { return }
         let e = el(id)
         _ = e.waitForExistence(timeout: 8)
         let l = list ?? app.collectionViews.firstMatch
@@ -78,7 +79,7 @@ final class MathsPrepTests: XCTestCase {
                       "question 3 isn't back to redo")
         app.collectionViews.firstMatch.swipeUp()
         sleep(1)
-        XCTAssertTrue(el("mp-res-3").waitForExistence(timeout: 5), "no By topic row for Geometry and trig")
+        XCTAssertTrue(el("mp-res-3").waitForExistence(timeout: 5), "no By unit row for Geometry and trig")
         shot("pad-maths-papers-below")
         // redo question 3 against the markscheme first: a new paper may ask it again and, marked short today, it would wait
         // three more days (PR #88's run)

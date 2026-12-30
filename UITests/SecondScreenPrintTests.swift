@@ -112,7 +112,7 @@ class SecondScreenPrintPadTests: XCTestCase {
         // a tap on the print opens the printer
         scrollTo(app.buttons["printer-open"].firstMatch)
         app.buttons["printer-open"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Smart home"].waitForExistence(timeout: 10), "the printer opens, a section of Smart home")
+        XCTAssertTrue(app.navigationBars["3D printer"].waitForExistence(timeout: 10), "the printer's page opens")
     }
 
     func testAFailedPrintWaitsUntilItIsClosed() {

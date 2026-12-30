@@ -70,11 +70,22 @@ struct TileLabel: View {
     var big = false
 
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).font(big ? .nx(.title2, .semibold) : .nx(.title3, .semibold)).frame(height: big ? 32 : 26)
-            Text(title).font(.nx(big ? .headline : .subheadline, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        if big || Device.isPhone {
+            VStack(spacing: big ? 6 : 3) { picture; words }
+                .frame(maxWidth: .infinity, minHeight: big ? 96 : 44)
+        } else {
+            // the button's own padding makes it 50 or so tall
+            HStack(spacing: 8) { picture; words }
+                .frame(maxWidth: .infinity, minHeight: 36)
         }
-        .frame(maxWidth: .infinity, minHeight: big ? 96 : 64)
+    }
+
+    private var picture: some View {
+        Image(systemName: icon).font(big ? .nx(.title2, .semibold) : .nx(.title3, .semibold)).frame(height: big ? 32 : 22)
+    }
+
+    private var words: some View {
+        Text(title).font(.nx(big ? .headline : .subheadline, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 
