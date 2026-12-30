@@ -74,10 +74,10 @@ class StretchTests: XCTestCase {
     }
 
     func span(_ name: String) {
-        let b = el("plan-span").buttons[name].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(name) in the span switch")
-        b.tap()
-        sleep(2)
+        app.planSpan(name)
+        sleep(1)
+        // the iPhone has the bars behind the week's one line
+        if phone && name != "Month" { app.openPlanLine() }
     }
 
     // MARK: the days as the app says them

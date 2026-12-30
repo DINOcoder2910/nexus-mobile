@@ -113,9 +113,8 @@ class FourViewsTests: XCTestCase {
         go("Planner")
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
         if el("show-all").exists { el("show-all").tap() }
-        let week = el("plan-span").buttons["Week"].firstMatch
-        if week.exists && week.isHittable { week.tap() }
-        sleep(1)
+        app.planSpan("Week")
+        app.openPlanDays()
         XCTAssertTrue(el("plan-card").waitForExistence(timeout: 8), "no planned card")
         XCTAssertFalse(app.buttons["Deadline: Redox worksheet"].exists, "the Redox worksheet's deadline shows beside its card")
         XCTAssertFalse(app.buttons["Deadline: Q1–5"].exists, "Q1–5's deadline shows beside its card")

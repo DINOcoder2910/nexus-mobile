@@ -68,22 +68,28 @@ class PlannerAllTests: XCTestCase {
         launch(dark: dark)
         go("Planner")
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
-        el("plan-span").buttons["All"].firstMatch.tap()
+        app.planSpan("All")
         XCTAssertTrue(el("plan-all-sum").waitForExistence(timeout: 10), "All didn't open")
         // the days are what the next test class expects to find
-        defer { el("plan-span").buttons["Week"].firstMatch.tap() }
+        defer { app.planSpan("Week") }
         sleep(1)
         XCTAssertFalse(el("bank").exists, "the same tasks in a bank under it")
         shot("planall-\(mode)")
 
-        let days = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'plan-all-day-'"))
+        let days = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'plan-all-day-' OR identifier BEGINSWITH 'week-day-'"))
         XCTAssertEqual(days.count, 7, "a week of days to drop on")
-        let head = el("plan-all-head-none"), before = noDay()
+        let head = el(phone ? "fold-all-none" : "plan-all-head-none"), before = noDay()
         XCTAssertGreaterThan(before, 0, "the sample has no task with no day")
         let window = app.windows.firstMatch.frame
         var ups = 0
         while (!head.exists || head.frame.maxY > window.maxY * 0.6) && ups < 14 { app.swipeUp(velocity: .slow); ups += 1 }
         XCTAssertTrue(days.element(boundBy: 3).isHittable, "the days left the screen")
+        if phone && head.value as? String == "Closed" {
+            shot("planall-folded-\(mode)")
+            head.tap()
+            sleep(1)
+        }
+        defer { if phone && head.exists && head.isHittable && head.value as? String == "Open" { head.tap() } }
         // the first one clear of the week of days, which stays on top of the list
         let clear = max(head.frame.maxY - 2, days.element(boundBy: 3).frame.maxY + 8)
         let row = all("task-row").allElementsBoundByIndex.first { $0.frame.minY > clear && $0.frame.maxY < window.maxY - 90 }
@@ -100,7 +106,7 @@ class PlannerAllTests: XCTestCase {
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Done'")).firstMatch.exists, "the drag ticked the task")
         shot("planall-dropped-\(mode)")
         var downs = 0
-        while !el("plan-span").isHittable && downs < 14 { app.swipeDown(velocity: .fast); downs += 1 }
+        while !phone && !el("plan-span").isHittable && downs < 14 { app.swipeDown(velocity: .fast); downs += 1 }
     }
 
     func testPlannerAllLight() { run(dark: false) }

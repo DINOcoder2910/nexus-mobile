@@ -25,16 +25,17 @@ struct PlanSwitch: View {
 
     private func go(_ to: Way) {
         guard to != on else { return }
-        switch to {
-        case .lanes:
-            Self.planner()
-        case .time:
-            if calMode == CalMode.list.rawValue { calMode = Device.isPhone ? CalMode.day.rawValue : CalMode.week.rawValue }
-            WindowRouter.shared.link = URL(string: "nexus://calendar")
-        case .agenda:
-            calMode = CalMode.list.rawValue
-            WindowRouter.shared.link = URL(string: "nexus://calendar")
+        if to == .lanes { Self.planner() } else { Self.calendar(list: to == .agenda, mode: $calMode) }
+    }
+
+    /// The Calendar on its hours, or on its list (the iPhone's Planner has both in its view menu).
+    static func calendar(list: Bool, mode: Binding<String>) {
+        if list {
+            mode.wrappedValue = CalMode.list.rawValue
+        } else if mode.wrappedValue == CalMode.list.rawValue {
+            mode.wrappedValue = Device.isPhone ? CalMode.day.rawValue : CalMode.week.rawValue
         }
+        WindowRouter.shared.link = URL(string: "nexus://calendar")
     }
 }
 

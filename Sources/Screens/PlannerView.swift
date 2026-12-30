@@ -9,8 +9,10 @@ import NexusCore
 /// closed on a narrower one, where it comes over the days. Drag a card to another day, a bank card onto a day to plan it, a card back to
 /// the bank to take its day off. Show (a button; its row stays while something is hidden) hides planned work, deadlines, events, what he
 /// is working on, a subject or a calendar (each device keeps its own, as the laptop does). The week's goals are WeekGoalsRow.swift. The
-/// sums are NexusCore WeekPlan's and the Show row NexusCore PlannerShow, the same as the laptop's. Narrow (the iPhone) the days stack
-/// under a strip of them (tap a day to go to it) with the bank under them, and the Month is a small grid: tap a day for its cards.
+/// sums are NexusCore WeekPlan's and the Show row NexusCore PlannerShow, the same as the laptop's. In a narrow window on the iPad the days
+/// stack under a strip of them (tap a day to go to it) with the bank under them, and the Month is a small grid: tap a day for its cards.
+/// The iPhone's page (Dec 30 2026, `phonePage`, PlannerPhone.swift) is made of the shared parts (Kit/PhonePage.swift): the week's name in
+/// the bar, the week as a strip, one quiet line, and each day a section that folds.
 struct PlannerView: View {
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var cal
@@ -19,7 +21,7 @@ struct PlannerView: View {
     @State private var eventSheet: EventSheet?
     @Environment(\.space) private var space
     /// The bank, on the iPhone and on a page wide enough for it beside a whole week (PlanColumnsPlan.roomy).
-    @AppStorage("plannerBankOpen") private var bankRoomy = true
+    @AppStorage("plannerBankOpen") private var bankRoomy = !Device.isPhone
     /// The bank on a narrower page, where it takes the days' room or comes over them: he opens it when he needs it.
     @AppStorage("plannerBankNarrow") private var bankNarrow = false
     /// The iPad page's width (0 until it is known).
@@ -53,11 +55,27 @@ struct PlannerView: View {
     /// what he is working on over some days: the bars, their drag and editor (Sources/Calendar/Stretches.swift)
     @State private var stretches = StretchBoard()
 
+    // the iPhone's page
+    @Environment(\.verticalSizeClass) private var tall
+    @AppStorage("calMode") private var calMode = Device.isPhone ? CalMode.day.rawValue : CalMode.week.rawValue
+    /// The days he opened or shut himself (NexusCore DayFolds).
+    @AppStorage(PhonePage.foldKey("planner", "days")) private var dayFolds = ""
+    /// The line of goals and what he works on is open.
+    @AppStorage(PhonePage.foldKey("planner", "week")) private var weekOpen = false
+    /// The days open by themselves, as the page came up: a tick or a drop doesn't open or shut a day under his finger.
+    @State private var opensItself: Set<String> = []
+    /// The quiet lines open in the days ("events 2026-12-30"), while the page stands.
+    @State private var linesOpen: Set<String> = []
+    /// The day of the strip he pressed last.
+    @State private var looked: String?
+    @State private var jumping = false
+
     enum Filter: String, CaseIterable { case all = "All", soon = "Due soon", key = "Key dates", slipped = "Slipped", noDate = "No date" }
     enum BankGroup: String, CaseIterable { case soonest = "Soonest", workstream = "Workstream", deadline = "Deadline" }
     static let spans: [(Int, String)] = [(2, "2 days"), (3, "3 days"), (7, "Week"), (35, "Month"), (0, "All")]
 
     private var stacked: Bool { sizeClass == .compact }
+    private var phone: Bool { Device.isPhone && stacked }
     private var all: Bool { span == 0 }
     private var days: Int { !all && Self.spans.contains { $0.0 == span } ? span : 7 }
     private var show: PlannerShow { PlannerShow(text: showText) }
@@ -74,16 +92,16 @@ struct PlannerView: View {
         let shown = show.apply(w)
         let monday: String? = all ? nil : WeekGoals.monday(of: w.days.map(\.date))
         Group {
-            if stacked { phonePage(w, shown, evs, monday) } else { padPage(w, shown, evs, monday) }
+            if phone { phonePage(w, shown, evs, monday) } else if stacked { narrowPage(w, shown, evs, monday) } else { padPage(w, shown, evs, monday) }
         }
         .background(Kit.page)
         .task(id: "\(monday ?? "")|\(store.snapshot.loadedAt.timeIntervalSince1970)") { goals = monday.map { WeekGoalsRow.read(store, $0) } ?? [] }
         .navigationTitle("Planner")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if stacked { ToolbarItem(placement: .topBarTrailing) { toolsMenu } }
-            // on the iPhone it takes the title's place (the tab says Planner's name would be cut to "Pla…" beside it)
-            PlanSwitchBar(on: .lanes)
+            if stacked && !phone { ToolbarItem(placement: .topBarTrailing) { toolsMenu } }
+            // (the iPhone has it in its view menu)
+            if !phone { PlanSwitchBar(on: .lanes) }
         }
         .sheet(isPresented: $finding) { FindTimeSheet { day in start = day } }
         .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
@@ -144,8 +162,8 @@ struct PlannerView: View {
         }
     }
 
-    /// The iPhone's: the head, the days under each other edge to edge, then the bank.
-    private func phonePage(_ w: WeekPlan.Week, _ shown: WeekPlan.Week, _ evs: [String: [CalEvent]], _ monday: String?) -> some View {
+    /// A narrow window's on the iPad: the head, the days under each other edge to edge, then the bank.
+    private func narrowPage(_ w: WeekPlan.Week, _ shown: WeekPlan.Week, _ evs: [String: [CalEvent]], _ monday: String?) -> some View {
         GeometryReader { geo in
             ScrollViewReader { page in
             ScrollView {
@@ -166,7 +184,7 @@ struct PlannerView: View {
                             withAnimation(Kit.spring) { page.scrollTo(Self.dayId(day), anchor: .top) }
                         }
                     }
-                    if bankOpen { phoneBank(w) }
+                    if bankOpen { narrowBank(w) }
                 }
                 .padding(.top, 6).padding(.bottom, 80)
                 .accessibilityElement(children: .contain)
@@ -178,15 +196,292 @@ struct PlannerView: View {
         }
     }
 
+    // MARK: the iPhone's page
+
+    private static let side: CGFloat = 18
+
+    /// The week's name in the bar, the week as a strip that stays, one quiet line, then the days, each folding, and the bank.
+    private func phonePage(_ w: WeekPlan.Week, _ shown: WeekPlan.Week, _ evs: [String: [CalEvent]], _ monday: String?) -> some View {
+        let dates: [String] = shown.days.map(\.date)
+        let first: String = dates.first ?? w.today, last: String = dates.last ?? w.today
+        let itself: String = "\(first)|\(days)|\(w.today)|\(store.snapshot.isDataFolder)"
+        return GeometryReader { geo in
+            ScrollViewReader { page in
+                VStack(spacing: 0) {
+                    // (All needs its days to drop on even with the iPhone on its side)
+                    if days <= 7 && (all || tall != .compact) { phoneStrip(shown, first) { look(at: $0, dates, page) } }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Color.clear.frame(height: 0).id("plan-top")
+                            if all {
+                                PlannerAll(week: w, hot: $hot, phone: true, acts: start == nil ? nil : AnyView(todayPress))
+                            } else {
+                                phoneNote(shown)
+                                if showing || show.any { showRow(w, evs).padding(.horizontal, Self.side).padding(.vertical, 6) }
+                                phoneWeek(dates, monday, w.today)
+                                if days == 35 {
+                                    month(shown, evs, width: geo.size.width - 2 * space.colPad).padding(.top, 8)
+                                } else {
+                                    ForEach(shown.days, id: \.date) { d in phoneDay(d, shown, evs).id(Self.dayId(d.date)) }
+                                        .padding(.top, 4)
+                                }
+                                phoneBank(w).id("plan-bank")
+                            }
+                        }
+                        .padding(.bottom, PhonePlus.room)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("planner")
+                    }
+                    .coordinateSpace(.named(PageOfHeads.space))
+                    .refreshable { store.reload() }
+                }
+                .toolbar { phoneTools(w, page) }
+                .onChange(of: showing) { _, on in if on { withAnimation(.snappy) { page.scrollTo("plan-top", anchor: .top) } } }
+                .onChange(of: goalsOpen) { _, on in if on { withAnimation(.snappy) { page.scrollTo("plan-top", anchor: .top) } } }
+            }
+        }
+        .phoneHead(all ? "All tasks" : days == 7 && start == nil ? "This week" : Self.range(first, last), id: "plan-jump", wordsId: "week-range",
+                   hint: "Go to another week", taken: 156, step: { n in withAnimation(.snappy) { step(n) } }, press: { jumping = true })
+        .sheet(isPresented: $jumping) {
+            PlannerJump(today: w.today, days: dates, week: days == 7) { n in step(n) } go: { day in
+                start = day == w.today ? nil : day
+                picked = days == 35 ? day : nil
+                looked = nil
+                if let day, days < 35 { fold(day, open: true) }
+            }
+        }
+        .onChange(of: itself, initial: true) {
+            opensItself = DayFolds.byThemselves(w.days.map { d in (day: d.date, something: d.planned.contains { !$0.isRepeat } || !d.loneDeadlines.isEmpty) }, today: w.today)
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func phoneTools(_ w: WeekPlan.Week, _ page: ScrollViewProxy) -> some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu {
+                Picker("Days", selection: Binding(get: { all ? 0 : days }, set: { n in span = n; picked = nil; looked = nil })) {
+                    ForEach(Self.spans, id: \.0) { s in Label(s.1, systemImage: Self.icon(s.0)).tag(s.0) }
+                }
+                Divider()
+                Button { PlanSwitch.calendar(list: false, mode: $calMode) } label: { Label("Calendar", systemImage: "calendar.day.timeline.left") }
+                    .accessibilityIdentifier("planner-calendar")
+                Button { PlanSwitch.calendar(list: true, mode: $calMode) } label: { Label("Agenda", systemImage: "list.bullet") }
+                    .accessibilityIdentifier("planner-agenda")
+            } label: { Image(systemName: Self.icon(all ? 0 : days)) }
+                .accessibilityLabel("View")
+                .accessibilityValue(Self.spans.first { $0.0 == (all ? 0 : days) }?.1 ?? "Week")
+                .accessibilityIdentifier("plan-view")
+            if !all {
+                // (the bank is at the page's end: the press opens it and goes there, its heading shuts it)
+                Button { bankRoomy = true; reach("plan-bank", page) } label: { Image(systemName: "tray") }
+                    .accessibilityLabel("Task bank")
+                    .accessibilityValue("\(w.bank.count) to plan")
+                    .accessibilityIdentifier("bank-toggle")
+            }
+            toolsMenu
+        }
+    }
+
+    private static func icon(_ span: Int) -> String {
+        switch span {
+        case 2: return "rectangle.split.2x1"
+        case 3: return "rectangle.split.3x1"
+        case 35: return "square.grid.3x3"
+        case 0: return "checklist"
+        default: return "calendar"
+        }
+    }
+
+    /// Seven days from the first shown; 2 and 3 days are the ones picked in it.
+    private func phoneStrip(_ shown: WeekPlan.Week, _ first: String, press: @escaping (String) -> Void) -> some View {
+        let week: [String] = (0..<7).map { Days.add(first, $0) }
+        let strip: [WeekPlan.Day] = days == 7 ? shown.days
+            : show.apply(PlanNumbers.week(store, start: first, days: 7, events: PlanNumbers.events(cal, from: first, through: week[6]))).days
+        let loads: [String: WeekPlan.Day] = Dictionary(strip.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
+        return PhoneWeekStrip(week: week, today: shown.today, picked: days == 7 ? [looked ?? shown.today] : Set(shown.days.map(\.date)), loads: loads,
+                              drops: WeekStripDrop(hot: $hot) { ids, day in
+                                  hot = nil
+                                  return all ? PlannerAll.take(ids, on: day, store) : drop(ids, on: day, shown)
+                              }, pick: press) { n in
+            let next: String = Days.add(first, 7 * n)
+            start = next == store.today ? nil : next
+            looked = nil
+        }
+    }
+
+    /// A day pressed on the strip: its section opens and comes up. From All he is back in the week; a day past the 2 or 3 shown is the
+    /// first of the next ones.
+    private func look(at day: String, _ dates: [String], _ page: ScrollViewProxy) {
+        if all { span = 7 }
+        if !dates.contains(day) { start = day == store.today ? nil : day }
+        looked = day
+        fold(day, open: true)
+        reach(Self.dayId(day), page)
+    }
+
+    /// Scrolls to a part once it is drawn.
+    private func reach(_ id: String, _ page: ScrollViewProxy) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(80))
+            withAnimation(Kit.spring) { page.scrollTo(id, anchor: .top) }
+        }
+    }
+
+    private var todayPress: some View {
+        PhoneNoteButton(title: "Today", id: "week-today") { withAnimation(Kit.spring) { start = nil; picked = nil; looked = nil } }
+    }
+
+    /// "2h 45m planned, today is over", with Even out, and Today when he is away from it.
+    private func phoneNote(_ w: WeekPlan.Week) -> some View {
+        let over: [WeekPlan.Day] = w.overDays
+        func name(_ d: WeekPlan.Day, short: Bool) -> String { d.date == w.today ? "today" : TodayView.weekday(d.date, short: short) }
+        let few: String = over.count > 2 ? "\(over.count) days are over"
+            : Self.join(over.map { name($0, short: over.count > 1) }) + (over.count == 1 ? " is over" : " are over")
+        let span: String = days == 7 ? "" : days == 35 ? " in these five weeks" : " in these \(days) days"
+        let whole: String = TimeWords.about(w.load) + " planned" + span
+            + (over.isEmpty ? ". Every day fits its free time." : ", " + Self.join(over.map { name($0, short: false) }) + (over.count == 1 ? " is over" : " are over"))
+        let lead: Text = Text(TimeWords.about(w.load) + " planned").foregroundColor(Kit.ink)
+        let rest: Text = over.isEmpty ? Text(", every day fits") : Text(", ") + Text(few).foregroundColor(Theme.soon)
+        return PhoneNote {
+            (lead + rest).foregroundStyle(Kit.muted).lineLimit(2)
+                .accessibilityLabel(whole)
+                .accessibilityIdentifier("week-sum")
+        } acts: {
+            if !over.isEmpty && store.snapshot.readOnlyReason == nil {
+                let dates: [String] = over.map(\.date)
+                PhoneNoteButton(title: "Even out", id: "even-week", said: dates.count == 1 ? "Even out \(TodayView.weekday(dates[0]))" : "Even out the week",
+                                hint: "Moves what doesn't fit to days with room, before each deadline") { EvenOutButton.run(dates, store, cal) }
+            }
+            if start != nil { todayPress }
+        }
+    }
+
+    /// The week's goals and what he works on over these days, behind one line, there only when there are any.
+    @ViewBuilder
+    private func phoneWeek(_ dates: [String], _ monday: String?, _ today: String) -> some View {
+        let first: String = dates.first ?? today, last: String = dates.last ?? today
+        // (the Month has the bars in its weeks)
+        let bars: Bool = days <= 7 && stretches.shown(dates, show)
+        let goalsToo: Bool = monday != nil && (!goals.isEmpty || goalsOpen)
+        if bars || goalsToo {
+            let on: Int = bars ? stretches.base.filter { !$0.done && $0.from <= last && $0.to >= first }.count : 0
+            PhoneLine(page: "planner", id: "week", openTitle: bars && goalsToo ? "Goals and working on" : bars ? "Working on" : "Goals") {
+                Text(on == 0 && !goalsToo ? "Working on" : DayLine.week(goals: goals.count, met: goals.filter(\.done).count, working: on))
+                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+            } content: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if goalsToo, let monday { WeekGoalsRow(monday: monday, stacked: true, goals: $goals, open: $goalsOpen).padding(.horizontal, Self.side) }
+                    if bars {
+                        StretchStrip(board: stretches, days: dates, today: today, show: show, look: dates.count > 3 ? .slim : .strip)
+                            .padding(.horizontal, 8)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("stretch-card")
+                    }
+                }
+                .padding(.bottom, 8)
+            }
+        }
+    }
+
+    private func fold(_ day: String, open: Bool) {
+        var f = DayFolds(text: dayFolds)
+        f.set(day, open: open, today: store.today)
+        dayFolds = f.text
+    }
+
+    /// A quiet line in a day, open or not.
+    private func lineOpen(_ key: String) -> Binding<Bool> {
+        Binding(get: { linesOpen.contains(key) }, set: { on in if on { linesOpen.insert(key) } else { linesOpen.remove(key) } })
+    }
+
+    /// A day: its heading folds it and takes a task dropped on it, open or shut. `alone`: the day picked under the Month; shut, it goes.
+    private func phoneDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]], alone: Bool = false) -> some View {
+        let open: Bool = alone || DayFolds(text: dayFolds).open(d.date) ?? opensItself.contains(d.date)
+        let isToday: Bool = d.date == w.today
+        let events: [CalEvent] = shownEvents(evs, d.date)
+        let cards: [NexusTask] = d.planned.filter { !$0.isRepeat }
+        let line: String = DayLine.words(load: TimeWords.dur(d.load), free: TimeWords.about(d.free), tasks: cards.count, repeats: d.planned.count - cards.count,
+                                          due: d.loneDeadlines.count, events: events.count, open: open)
+        let words: String = d.past && line == "nothing yet" ? "nothing" : line
+        return VStack(alignment: .leading, spacing: 0) {
+            PhoneFold("\(TodayView.weekday(d.date, short: true)) \(Int(d.date.suffix(2)) ?? 0)", page: "planner", id: "day-\(d.date)", count: words,
+                      ink: isToday ? Theme.accent : d.past ? Kit.muted : Kit.ink,
+                      said: Days.label(d.date) + (isToday ? ", today" : "") + ", " + d.spoken + (open && d.load > 0 ? "" : ", " + words),
+                      held: Binding(get: { open }, set: { on in if alone { picked = nil } else { fold(d.date, open: on) } })) {
+                dayRows(d, w, events, cards)
+            }
+        }
+        .padding(.horizontal, Self.side).padding(.bottom, open ? 8 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(hot == d.date ? Theme.accent.opacity(0.12) : Color.clear)
+        .contentShape(Rectangle())
+        .modifier(DayDrop(enabled: true, day: d.date, hot: $hot) { ids in self.drop(ids, on: d.date, w) })
+    }
+
+    /// What is on it: the events as a line, the deadlines, the tasks, and what comes back as a line.
+    @ViewBuilder
+    private func dayRows(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ events: [CalEvent], _ cards: [NexusTask]) -> some View {
+        let timed: [CalEvent] = events.filter { !$0.allDay }.sorted { $0.start < $1.start }
+        let inOrder: [CalEvent] = events.filter(\.allDay) + timed
+        let due: [NexusTask] = DayBand.keyFirst(d.loneDeadlines) { $0.key }
+        let at: Int? = w.days.firstIndex { $0.date == d.date }
+        let back: [NexusTask] = RepeatDays.of(w.days.map(\.planned), days: w.days.map(\.date)).filter { r in at.map { r.line.days[$0] } ?? false }.map(\.task)
+        if inOrder.count == 1 {
+            DayEventRow(event: inOrder[0], day: d.date, alone: true) { eventSheet = $0 }
+        } else if inOrder.count > 1 {
+            let clock: String = timed.first.map { Self.eventClock($0, d.date).trimmingCharacters(in: .whitespaces) } ?? ""
+            DayQuietLine(icon: "calendar", words: DayLine.events(inOrder.count, first: clock), id: "day-events", open: lineOpen("events " + d.date)) {
+                ForEach(inOrder) { e in DayEventRow(event: e, day: d.date) { eventSheet = $0 } }
+            }
+        }
+        ForEach(due) { t in DayDueRow(task: t) }
+        ForEach(cards) { t in
+            TaskRow(task: t, calm: .init(byDay: true, inset: 0), when: TodayPlan.clock(t.time(on: d.date)).map { .init(text: TimeWords.clockAp($0)) },
+                    day: d.date, showWorkstream: false, showCrumb: false, showTime: false, swipes: .none)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("plan-card")
+        }
+        if !back.isEmpty {
+            DayQuietLine(icon: "arrow.triangle.2.circlepath", words: DayLine.comesBack(back.count), id: "day-repeats", open: lineOpen("repeats " + d.date)) {
+                ForEach(back) { t in DayRepeatRow(task: t, day: d.date) }
+            }
+        }
+        if inOrder.isEmpty && due.isEmpty && cards.isEmpty && back.isEmpty {
+            Text(show.shows(.plan) ? "Nothing planned" : "Planned work is hidden").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                .frame(minHeight: 36, alignment: .leading)
+        }
+    }
+
+    /// The task bank at the page's end. A planned card dropped on it, open or shut, loses its day.
+    private func phoneBank(_ w: WeekPlan.Week) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PhoneFold("Task bank", page: "planner", id: "bank", count: "\(w.bank.count) to plan", held: $bankRoomy) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Hold one and drag it onto a day.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    ScrollView(.horizontal, showsIndicators: false) { filters(w) }
+                    tools
+                    bankCards(w)
+                }
+            }
+        }
+        .padding(.horizontal, Self.side).padding(.top, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(BankDrop(w: w, hot: $hot))
+    }
+
     /// What is used now and then: ⋯ at the bar's end.
     private var toolsMenu: some View {
         Menu {
             Button { finding = true } label: { Label("Find time", systemImage: "magnifyingglass") }
                 .accessibilityIdentifier("find-time")
+            if phone && !all {
+                Button { withAnimation(Kit.snap) { showing.toggle() } } label: { Label(showing ? "Close what is shown" : "Choose what is shown", systemImage: "slider.horizontal.3") }
+                    .accessibilityIdentifier("plan-show-button")
+            }
             Button { reviewing = true } label: { Label("Weekly review", systemImage: "calendar.badge.checkmark") }
                 .accessibilityIdentifier("weekly-review")
             if !all && goals.isEmpty && !goalsOpen && store.snapshot.readOnlyReason == nil {
-                Button { withAnimation(Kit.snap) { goalsOpen = true } } label: { Label("Set goals for the week", systemImage: "flag") }
+                Button { withAnimation(Kit.snap) { goalsOpen = true; if phone { weekOpen = true } } } label: { Label("Set goals for the week", systemImage: "flag") }
                     .accessibilityIdentifier("week-goals-button")
             }
             StretchAddItem(board: stretches, today: store.today)
@@ -245,7 +540,7 @@ struct PlannerView: View {
         }
     }
 
-    /// The iPhone's head: the days and ‹ Today ›, how many, and what they come to.
+    /// A narrow window's head: the days and ‹ Today ›, how many, and what they come to.
     private func header(_ w: WeekPlan.Week) -> some View {
         let first: String = w.days.first?.date ?? w.today, last: String = w.days.last?.date ?? w.today
         let over: [String] = w.overDays.map(\.date)
@@ -635,7 +930,7 @@ struct PlannerView: View {
         return TimeWords.clock(m).replacingOccurrences(of: ":00", with: "") + " "
     }
 
-    // MARK: the days stacked (the iPhone)
+    // MARK: the days stacked (a narrow window on the iPad)
 
     private func stackedDays(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], jump: @escaping (String) -> Void) -> some View {
         VStack(spacing: 0) {
@@ -647,7 +942,7 @@ struct PlannerView: View {
     /// Where the strip's day goes to.
     static func dayId(_ day: String) -> String { "plan-day-" + day }
 
-    /// A day of the iPhone. `repeats`: what comes back as rows of its own (the Month's picked day, which has no strip above it).
+    /// A day there. `repeats`: what comes back as rows of its own (the Month's picked day, which has no strip above it).
     private func stackedDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]], repeats: Bool = false) -> some View {
         let wash: Color = hot == d.date ? Theme.accent.opacity(0.12) : d.date == w.today ? Kit.accentWash.opacity(0.7) : Color.clear
         // a Rectangle, not `.overlay(wash)`: iOS rounds a plain colour laid over inside a rounded card, and the page showed at the corners
@@ -716,7 +1011,8 @@ struct PlannerView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("month")
             .padding(.horizontal, stacked ? space.colPad : 0)
-            if stacked, let sel { stackedDay(sel, w, evs, repeats: true).accessibilityIdentifier("month-picked") }
+            if phone, let sel { phoneDay(sel, w, evs, alone: true).accessibilityElement(children: .contain).accessibilityIdentifier("month-picked") }
+            else if stacked, let sel { stackedDay(sel, w, evs, repeats: true).accessibilityIdentifier("month-picked") }
         }
     }
 
@@ -826,8 +1122,8 @@ struct PlannerView: View {
         .modifier(BankDrop(w: w, hot: $hot))
     }
 
-    /// The iPhone's: under the days, on the page.
-    private func phoneBank(_ w: WeekPlan.Week) -> some View {
+    /// A narrow window's: under the days, on the page.
+    private func narrowBank(_ w: WeekPlan.Week) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Task bank").font(.nx(size: 17, .semibold, display: true)).foregroundStyle(Kit.ink)

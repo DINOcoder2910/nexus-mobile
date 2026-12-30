@@ -127,10 +127,8 @@ class DayLoadTests: XCTestCase {
 
         go("Planner")
         XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
-        let week = el("plan-span").buttons["Week"].firstMatch
-        if week.exists && week.isHittable { week.tap() }
-        sleep(1)
-        let head = el("day-head")
+        app.planSpan("Week")
+        let head = phone ? app.planDays.firstMatch : el("day-head")
         XCTAssertTrue(head.waitForExistence(timeout: 5), "no day head")
         // (the minute may have turned since the Calendar said it: the planned time is what must agree)
         let planned = today.components(separatedBy: " planned").first ?? today
@@ -142,7 +140,8 @@ class DayLoadTests: XCTestCase {
         sleep(1)
         // (the iPad's heads don't move at all, only the lanes under them)
         if phone { XCTAssertLessThan(head.frame.minY, before, "the page didn't scroll") } else { XCTAssertEqual(head.frame.minY, before, accuracy: 2, "the heads went with the lanes") }
-        XCTAssertTrue(head.isHittable, "the day's head left the screen while its day is still there")
+        // (the iPhone's days fold: their week stays in the strip)
+        XCTAssertTrue(phone ? app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'week-day-'")).firstMatch.isHittable : head.isHittable, "the days left the screen")
         shot("load-planner-scrolled-\(mode)")
     }
 

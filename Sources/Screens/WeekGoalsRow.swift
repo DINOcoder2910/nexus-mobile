@@ -166,7 +166,9 @@ struct EvenOutButton: View {
         }
     }
 
-    private func go() {
+    private func go() { Self.run(days, store, cal) }
+
+    static func run(_ days: [String], _ store: NexusStore, _ cal: CalendarStore) {
         guard let span = WeekPlan.evenSpan(days) else { return }
         let evs = PlanNumbers.events(cal, from: span.start, through: Days.add(span.start, span.count - 1))
         let w = PlanNumbers.week(store, start: span.start, days: span.count, events: evs)
