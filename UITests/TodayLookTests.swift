@@ -54,7 +54,8 @@ class TodayLookTests: XCTestCase {
 
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
-        launch(dark: dark)
+        // (a folder of its own on the iPhone, where Slipped is gone once another test has moved the sample's one task)
+        launch(dark: dark, extra: phone ? ["-NexusTestFresh", UUID().uuidString] : [])
         XCTAssertTrue(el(phone ? "fold-todo" : "today-sum").exists, "no summary line")
         XCTAssertTrue(el("key-date").exists, "no key date on the line (the sample has a starred deadline)")
         shot("look-today-\(mode)")

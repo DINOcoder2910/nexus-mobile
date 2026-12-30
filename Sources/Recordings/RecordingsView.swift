@@ -60,7 +60,7 @@ struct RecordingsView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationTitle("Recordings")
-            .phoneName("Recordings", taken: 156)
+            .phoneName("Recordings", taken: 166)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { bar(rows) }
             .sheet(item: $how) { RecordingHowSheet(what: $0) }

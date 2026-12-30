@@ -238,9 +238,10 @@ class ClaudePlacePadTests: XCTestCase {
         guard list.waitForExistence(timeout: 5) else { return XCTFail("\(why): nothing to scroll") }
         // short held drags, down the page and then back up it: a swipe runs on after the finger, further on a slow Mac, and went past a
         // one-line row (the cap line, Dec 22 2026)
+        // (a row under the iPhone's tab bar says it can be pressed, and the press goes to the tab)
         for down in [true, false] {
             var n = 0
-            while !(e.exists && e.isHittable) && n < 20 {
+            while !(e.exists && e.isHittable && !(phone && e.frame.midY > app.frame.height * 0.86)) && n < 20 {
                 let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: down ? 0.7 : 0.45))
                 let to = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: down ? 0.45 : 0.7))
                 from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.2)

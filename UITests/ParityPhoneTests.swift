@@ -46,6 +46,7 @@ final class ParityPhoneTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "no row of views")
         sleep(1)
         shot("phone-calendar-views")
+        XCTAssertTrue(app.descendants(matching: .any)["cal-more"].firstMatch.exists, "the days' name pushed the bar's own ⋯ away")
         let week = app.buttons.matching(NSPredicate(format: "label == 'Week' AND identifier != 'calendar-view'")).firstMatch
         XCTAssertTrue(week.waitForExistence(timeout: 5), "the iPhone's views have no Week")
         week.tap()
@@ -56,6 +57,7 @@ final class ParityPhoneTests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons["Today"].waitForExistence(timeout: 5), "a swipe didn't go to the next week, or nothing leads back to today")
         sleep(2)
         shot("phone-week-next")
+        XCTAssertTrue(app.descendants(matching: .any)["cal-more"].firstMatch.exists, "beside Today the bar's own ⋯ is gone")
     }
 
     /// Home, Files, How Nexus works and Share into Nexus, from the More tab.

@@ -264,6 +264,8 @@ class WorkshopTests: XCTestCase {
         press("change-keep", "Keep it")
         XCTAssertTrue(el("toast-undo-action").waitForExistence(timeout: 15), "kept, with Undo")
         XCTAssertFalse(el("change-row-c1").exists, "it no longer waits")
+        // (the Undo bar lies over the iPhone's rows, and one under it still says it can be pressed)
+        if phone { _ = el("toast-undo-action").waitForNonExistence(timeout: 20) }
         row("part-row-Crank", "the crank arm's row")
         XCTAssertTrue(app.buttons["part-change"].firstMatch.waitForExistence(timeout: 5), "its before and after stay on the part")
         press("part-ask", "Change this part")

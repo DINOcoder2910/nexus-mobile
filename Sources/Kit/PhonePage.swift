@@ -44,7 +44,7 @@ private struct PhoneHead<Choices: View>: ViewModifier {
 
     private var room: CGFloat {
         _ = tall
-        return max(120, UIScreen.main.bounds.width - 32 - (pushed ? 52 : 0) - taken)
+        return PhonePage.nameRoom(width: UIScreen.main.bounds.width, pushed: pushed, taken: taken)
     }
 
     func body(content: Content) -> some View {
@@ -114,7 +114,7 @@ private struct StepActions: ViewModifier {
 
 extension View {
     /// The page's name, large, in the bar's own row (after Back). With `press` it is a button with a small chevron. Beside
-    /// `.navigationTitle`. `dot`: the colour it goes by, before the name. `taken`: the width of the buttons at the right (two icons unless said), which the name never pushes off.
+    /// `.navigationTitle`. `dot`: the colour it goes by, before the name. `taken`: the width of the buttons at the right (two icons unless said; one 60, three 166, 60 more for each after), which the name never pushes off: a point too few and iOS puts them all behind a ⋯ of its own (`PhonePage.nameRoom`).
     func phoneHead(_ title: String, dot: Color? = nil, id: String? = nil, wordsId: String? = nil, hint: String? = nil, taken: CGFloat = 112,
                    step: ((Int) -> Void)? = nil, press: (() -> Void)? = nil) -> some View {
         modifier(PhoneHead<EmptyView>(title: title, dot: dot, id: id, wordsId: wordsId, hint: hint, taken: taken, press: press, step: step))

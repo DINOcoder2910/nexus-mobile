@@ -7,6 +7,12 @@ public enum PhonePage {
     public static let foldPrefix = "fold."
     public static func foldKey(_ page: String, _ id: String) -> String { "\(foldPrefix)\(page).\(id)" }
 
+    /// The widest a page's name may be in the bar's own row, beside Back (`pushed`) and the buttons' `taken`. Measured on iOS 26: 16 at each
+    /// side, Back with its gap 56, 4 before the name and 14 after it. A name any wider makes iOS put buttons away behind its own ⋯.
+    public static func nameRoom(width: Double, pushed: Bool, taken: Double) -> Double {
+        max(96, width - 36 - 14 - (pushed ? 56 : 0) - taken)
+    }
+
     /// The days to count for the strip and the grid at once: from the first of both to the last.
     public static func reach(_ shown: [String], _ week: [String]) -> [String] {
         let all = shown + week

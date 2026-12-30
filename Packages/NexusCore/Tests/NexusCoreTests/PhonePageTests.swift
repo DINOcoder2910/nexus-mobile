@@ -8,6 +8,20 @@ final class PhonePageTests: XCTestCase {
         return f.low
     }
 
+    /// The Planner's week and the bank's three buttons went behind the system's ⋯ (Dec 30 2026): the name, its margins and the buttons
+    /// have to fit the screen together.
+    func testTheNameLeavesTheButtonsTheirRoom() {
+        for width in [375.0, 390, 402, 440] {
+            for (pushed, taken) in [(true, 166.0), (true, 112), (false, 166), (false, 178)] {
+                let room = PhonePage.nameRoom(width: width, pushed: pushed, taken: taken)
+                XCTAssertGreaterThanOrEqual(room, 96)
+                XCTAssertLessThanOrEqual(16 + (pushed ? 60 : 4) + room + 14 + taken + 16, width, "\(width) \(pushed) \(taken)")
+            }
+        }
+        XCTAssertGreaterThanOrEqual(PhonePage.nameRoom(width: 402, pushed: true, taken: 166), 127, "This week and its arrow, whole")
+        XCTAssertEqual(PhonePage.nameRoom(width: 320, pushed: true, taken: 226), 96, "never nothing")
+    }
+
     func testTheFootGoesOnTheWayDownAndComesBackOnTheWayUp() {
         XCTAssertFalse(after([0, 10, 20]), "a little way down is not yet a scroll")
         XCTAssertTrue(after([0, 20, 40]))

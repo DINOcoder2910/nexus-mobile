@@ -128,7 +128,10 @@ struct SubjectPage: View {
                 // the workstream's menu (the laptop's ⋯ on a subject page)
                 Menu {
                     if phone && isProject(w) { projectMenu(w) }
-                    if isClass(w) { classMenu(w) }
+                    if isClass(w) { classMenu(w) } else if phone && canLearn(w) {
+                        learnAndReview(w)
+                        Divider()
+                    }
                     WorkstreamMenu(workstream: w, actions: wsActions)
                     if isProject(w) && trials == 0 && store.snapshot.readOnlyReason == nil {
                         Button { withAnimation(Kit.spring) { tab.wrappedValue = .tests } } label: { Label("Start a test log", systemImage: "chart.bar") }
@@ -176,14 +179,9 @@ struct SubjectPage: View {
         }
     }
 
-    /// What the bar's buttons take of its row: about 45 points each, with ⋯ always there.
+    /// What the bar's buttons take of its row (`PhonePage.nameRoom`), with ⋯ always there; Learn and Review are in it on the iPhone.
     private func barRoom(_ w: Workstream) -> CGFloat {
-        guard !isProject(w) && !isClass(w) else { return 112 }
-        var room: CGFloat = 112
-        if LearnMap.learnable(w) && !Self.isOff(w.id, .study) { room += 46 }
-        if lib.due(w.id) > 0 { room += 104 }
-        if IA.kind(w) != nil { room += 46 }
-        return room
+        !isProject(w) && !isClass(w) && IA.kind(w) != nil ? 166 : 112
     }
 
     /// The first of the iPhone's ⋯: what left the band and the bar.
@@ -216,7 +214,8 @@ struct SubjectPage: View {
         if isProject(w) { projectBar(w) }
         if !(phone && isProject(w)) { addTask(w) }
         // the subject's Learn course, all its lessons, from any part of its page (it was Study › its shelf › Learn the course)
-        if LearnMap.learnable(w) && !SubjectPage.isOff(w.id, .study) {
+        // (with + and Add feedback they don't fit beside the name on the iPhone: there they are in ⋯, as on a class's page)
+        if !phone && LearnMap.learnable(w) && !SubjectPage.isOff(w.id, .study) {
             Button { go(.learn(w.id, "")) } label: {
                 // its word too on the iPad; the iPhone's bar has room for the mark only
                 if Device.isPhone { Label("Learn", systemImage: "graduationcap") } else { Label("Learn", systemImage: "graduationcap").labelStyle(.titleAndIcon) }
@@ -224,7 +223,7 @@ struct SubjectPage: View {
             .accessibilityIdentifier("subject-page-learn")
         }
         let due = lib.due(w.id)
-        if due > 0 {
+        if !phone && due > 0 {
             Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Text("Review \(due)") }
                 .buttonStyle(.kitPrimary)
         }
@@ -316,6 +315,16 @@ struct SubjectPage: View {
         Button { noteActions.ask() } label: { Label("New note", systemImage: "square.and.pencil") }
             .disabled(store.snapshot.readOnlyReason != nil)
             .accessibilityIdentifier("class-new-note")
+        learnAndReview(w)
+        if Device.isPhone && lib.study(w.id) != nil { ClassStartLength() }
+        Divider()
+    }
+
+    private func canLearn(_ w: Workstream) -> Bool { (LearnMap.learnable(w) && !Self.isOff(w.id, .study)) || lib.due(w.id) > 0 }
+
+    /// the menu's rows for the subject's course and the cards due
+    @ViewBuilder
+    private func learnAndReview(_ w: Workstream) -> some View {
         if LearnMap.learnable(w) && !Self.isOff(w.id, .study) {
             Button { go(.learn(w.id, "")) } label: { Label("Learn", systemImage: "graduationcap") }
                 .accessibilityIdentifier("subject-page-learn")
@@ -324,8 +333,6 @@ struct SubjectPage: View {
         if due > 0 {
             Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Label("Review \(due)", systemImage: "rectangle.on.rectangle") }
         }
-        if Device.isPhone && lib.study(w.id) != nil { ClassStartLength() }
-        Divider()
     }
 
     // MARK: a side project

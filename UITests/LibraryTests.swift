@@ -55,7 +55,10 @@ class LibraryPadTests: XCTestCase {
         XCTAssertTrue(sources.waitForExistence(timeout: 10), "the IA's page has no Sources")
         XCTAssertTrue(el("page-source").exists, "Sources lists no paper")
         let count = app.staticTexts["page-sources-count"].firstMatch
-        XCTAssertTrue(count.exists && count.label == "0 of 1 read", "Sources doesn't say 0 of 1 read: \(count.exists ? count.label : "none")")
+        // (the iPhone's fold says it in its heading)
+        let head = app.buttons["fold-sources"].firstMatch
+        let says = count.exists ? count.label : head.exists ? head.label : "none"
+        XCTAssertTrue(says.contains("0 of 1 read"), "Sources doesn't say 0 of 1 read: \(says)")
         shot("ia-sources")
         let read = app.buttons["page-source-read"].firstMatch
         XCTAssertTrue(read.exists, "no reading status on the source")

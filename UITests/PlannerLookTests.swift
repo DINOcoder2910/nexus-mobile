@@ -83,10 +83,12 @@ class PlannerLookTests: XCTestCase {
             sleep(3)
             app.terminate()
         }
-        openPlanner(dark: true, with: ["-NexusTestPlanWeek", "-NexusTestSchoolWeek"])
+        // (the iPhone's Working on is shut at first; testGoalsAndEvenOut, just before, leaves it open, and the days start 230 points lower)
+        let week = ["-NexusTestPlanWeek", "-NexusTestSchoolWeek"] + (phone ? ["-fold.planner.week", "<false/>"] : [])
+        openPlanner(dark: true, with: week)
         shot("planner-shape-week-dark")
         app.terminate()
-        openPlanner(dark: false, with: ["-NexusTestPlanWeek", "-NexusTestSchoolWeek"])
+        openPlanner(dark: false, with: week)
         let screen = app.windows.firstMatch.frame
         // (the iPhone's bank is a section at the page's end)
         if !phone && el("bank").exists { el("bank-toggle").tap(); sleep(1) }
@@ -113,7 +115,13 @@ class PlannerLookTests: XCTestCase {
         let ticks = app.buttons.matching(identifier: "plan-repeat-tick")
         XCTAssertGreaterThan(ticks.count, 2, "no line of ticks (two tasks come back every day)")
         let open = ticks.matching(NSPredicate(format: "label BEGINSWITH 'Mark done'")).count
-        let one = ticks.element(boundBy: 1)
+        // on the iPhone the first day's rings may stand under the bar by now, where a press does nothing: one in the middle of the screen
+        let middle = phone ? (0..<ticks.count).first { i in
+            let f = ticks.element(boundBy: i).frame
+            return f.minY > screen.height * 0.3 && f.maxY < screen.height * 0.8
+        } : 1
+        guard let middle else { return XCTFail("no ring stands clear of the bars") }
+        let one = ticks.element(boundBy: middle)
         let label = one.label.replacingOccurrences(of: "Mark done: ", with: "")
         one.tap()
         let done = ticks.matching(NSPredicate(format: "label == %@", "Mark not done: " + label)).firstMatch
@@ -350,7 +358,8 @@ class PlannerLookTests: XCTestCase {
             // the iPhone's bank is a section: its heading shuts it, the tray opens it again
             let fold = el("fold-bank")
             for _ in 0..<6 where !fold.isHittable { app.swipeDown(velocity: .slow) }
-            fold.tap()
+            // (its first line: the element's frame can reach over the cards under it, and its middle is a card)
+            fold.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).withOffset(CGVector(dx: 0, dy: 22)).tap()
             XCTAssertTrue(el("bank-filter-All").waitForNonExistence(timeout: 5), "the heading didn't shut the bank")
             toggle.tap()
             XCTAssertTrue(el("bank-filter-All").waitForExistence(timeout: 5), "the tray didn't open the bank")

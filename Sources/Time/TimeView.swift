@@ -41,7 +41,7 @@ struct TimeView: View {
             .navigationTitle("Time")
             .navigationBarTitleDisplayMode(.inline)
             .barKeepsTheme()
-            .phoneName("Time", taken: TimeTracker.shared.current != nil || !quiet.id.isEmpty ? 160 : 112)
+            .phoneName("Time", taken: TimeTracker.shared.current != nil || !quiet.id.isEmpty ? 166 : 112)
             .toolbar { bar }
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
             // the habits (for the Study habit's goal and streak), read again when the folder changes

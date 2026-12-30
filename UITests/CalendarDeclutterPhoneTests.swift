@@ -116,6 +116,8 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
 
         let bar = app.tabBars.firstMatch.frame.minY
         let late = el("cal-fold-late")
+        // (in the evening the day opens near its end, too near for a scroll that sends the bar away)
+        for _ in 0..<2 { hours?.swipeDown() }
         for _ in 0..<5 { hours?.swipeUp() }
         sleep(1)
         XCTAssertTrue(late.exists, "the late hours' row isn't there")

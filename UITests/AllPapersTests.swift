@@ -80,7 +80,8 @@ class AllPapersTests: XCTestCase {
         }
         shot("all-papers-exams")
         all.tap()
-        XCTAssertTrue(el("all-papers-lede").waitForExistence(timeout: 15), "All papers didn't open")
+        // (one line on the iPhone, which opens to the rest)
+        XCTAssertTrue(el(phone ? "line-about" : "all-papers-lede").waitForExistence(timeout: 15), "All papers didn't open")
         let row = el("all-papers-row")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "All papers lists no paper of Chemistry's bank")
         sleep(1)

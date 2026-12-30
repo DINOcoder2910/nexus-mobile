@@ -15,7 +15,9 @@ final class TodayTasksPhoneTests: XCTestCase {
     private func shot(_ name: String) { tableShot("phone-declutter-" + name) }
 
     private func open(_ place: String, dark: Bool, until sign: String) {
-        app.launchForTables(["-NexusTestFresh", UUID().uuidString, "-NexusTestSchoolDay", "-NexusTestAlsoUpNext", "-NexusTestFoot"] + (dark ? ["-NexusTestDark"] : []))
+        app.launchForTables(["-NexusTestFresh", UUID().uuidString, "-NexusTestSchoolDay", "-NexusTestAlsoUpNext", "-NexusTestFoot",
+                             "-tasksView", "list", "-tasksGroup", "when"]  // (a look another test left stays on this simulator)
+                             + (dark ? ["-NexusTestDark"] : []))
         XCTAssertTrue(app.goStraight(to: place, until: app.el(sign)), "\(place) didn't open")
         sleep(2)
     }

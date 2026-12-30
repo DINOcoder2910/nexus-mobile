@@ -66,7 +66,7 @@ struct BankQuestionView: View {
         }
         .navigationTitle(d?.label ?? BankRow.qName(q))
         .navigationBarTitleDisplayMode(.inline)
-        .phoneName(d?.label ?? BankRow.qName(q), taken: 210)
+        .phoneName(d?.label ?? BankRow.qName(q), taken: 226)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { go(order, i - 1) } label: { Label("Previous question", systemImage: "chevron.up") }

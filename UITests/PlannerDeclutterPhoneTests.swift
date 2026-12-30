@@ -131,8 +131,11 @@ final class PlannerDeclutterPhoneTests: XCTestCase {
         for (span, picture) in [("3 days", "3days"), ("Month", "month"), ("All", "all")] {
             app.planSpan(span)
             shot(picture)
+            XCTAssertTrue(el("plan-tools").exists, "\(span): the name pushed the bar's own ⋯ away")
+            if span != "All" { XCTAssertTrue(el("bank-toggle").exists, "\(span): the name pushed Task bank away") }
         }
         app.planSpan("Week")
+        XCTAssertTrue(el("plan-tools").exists && el("bank-toggle").exists, "the week's name pushed a button away")
         el("planner-calendar").tap()
         XCTAssertTrue(el("calendar-view").waitForExistence(timeout: 10), "the bar's Calendar didn't open it")
     }

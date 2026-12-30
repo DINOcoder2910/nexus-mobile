@@ -243,7 +243,7 @@ struct PlannerView: View {
             }
         }
         .phoneHead(all ? "All tasks" : days == 7 && start == nil ? "This week" : Self.range(first, last), id: "plan-jump", wordsId: "week-range",
-                   hint: "Go to another week", taken: 156, step: { n in withAnimation(.snappy) { step(n) } }, press: { jumping = true })
+                   hint: "Go to another week", taken: 166, step: { n in withAnimation(.snappy) { step(n) } }, press: { jumping = true })
         .sheet(isPresented: $jumping) {
             PlannerJump(today: w.today, days: dates, week: days == 7) { n in step(n) } go: { day in
                 start = day == w.today ? nil : day
@@ -472,8 +472,13 @@ struct PlannerView: View {
                     .accessibilityIdentifier("week-film")
             }
         } label: {
-            Image(systemName: "ellipsis").foregroundStyle(Kit.muted)
-                .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
+            // (the iPhone's bar gives a button its own room: a frame there is 20 points the week's name hasn't got)
+            if phone {
+                Image(systemName: "ellipsis")
+            } else {
+                Image(systemName: "ellipsis").foregroundStyle(Kit.muted)
+                    .frame(width: space.tap, height: space.tap).contentShape(Rectangle())
+            }
         }
         .accessibilityLabel("Plan tools")
         .accessibilityIdentifier("plan-tools")
