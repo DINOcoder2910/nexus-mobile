@@ -7,19 +7,22 @@ import SwiftUI
 
 // MARK: the bar
 
-/// Gives its one child no more than `width` (a bar asks an item for its ideal width, so a long name would push the buttons off).
+/// Its one child at its own width, but no wider than `width` (a long name would push the buttons off). It says that width whatever it
+/// is offered: iOS 26's bar asks an item how small it can be, and a name that answered was cut to "…".
 private struct AtMost: Layout {
     let width: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let s = subviews.first else { return .zero }
-        let whole = s.sizeThatFits(.unspecified)
-        let least = min(whole.width, width, proposal.width ?? width)
-        return CGSize(width: least, height: whole.height)
+        let whole: CGSize = s.sizeThatFits(.unspecified)
+        return CGSize(width: min(whole.width.rounded(.up), width), height: whole.height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        guard let s = subviews.first else { return }
+        // (one that fits is asked for its own size, so nothing in it can give way; only a longer one gets a width to shrink into)
+        let fits: Bool = s.sizeThatFits(.unspecified).width <= width
+        s.place(at: bounds.origin, proposal: fits ? .unspecified : ProposedViewSize(width: width, height: nil))
     }
 }
 
@@ -59,6 +62,7 @@ private struct PhoneHead<Choices: View>: ViewModifier {
 
     private var head: some View {
         AtMost(width: room) { pressable }
+            .fixedSize()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
