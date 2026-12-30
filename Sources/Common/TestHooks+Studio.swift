@@ -19,6 +19,9 @@ extension TestHooks {
         if let i = args.firstIndex(of: "-NexusTestStudioSets"), i + 1 < args.count {
             studioSets(store, root, from: URL(fileURLWithPath: args[i + 1], isDirectory: true))
         }
+        if let i = args.firstIndex(of: "-NexusTestStudioForms"), i + 1 < args.count {
+            studioForms(store, root, from: URL(fileURLWithPath: args[i + 1], isDirectory: true))
+        }
         guard let i = args.firstIndex(of: "-NexusTestStudio"), i + 1 < args.count, args[i + 1] != "none" else { return }
         let from = URL(fileURLWithPath: args[i + 1], isDirectory: true)
 
@@ -85,6 +88,32 @@ extension TestHooks {
             for f in files { try? fm.copyItem(at: from.appendingPathComponent(f), to: dir.appendingPathComponent(f)) }
             try? FolderAccess.write(dir.appendingPathComponent("set.json"), text)
         }
+        store.reload()
+    }
+
+    /// `-NexusTestStudioForms <folder>` (UITests/StudioForm, StudioFormTests): a survey with a link and new answers, a quiz without one,
+    /// one nobody has answered, and one whose answers can't be read. The link leads nowhere.
+    private static func studioForms(_ store: NexusStore, _ root: URL, from: URL) {
+        let fm = FileManager.default
+        StudioFormSeen.forget()
+        func put(_ rel: String, _ text: String) { try? FolderAccess.write(root.appendingPathComponent(rel), text) }
+        func copy(_ name: String, _ rel: String) { try? fm.copyItem(at: from.appendingPathComponent(name), to: root.appendingPathComponent(rel)) }
+        func form(_ folder: String, _ project: String, _ name: String, answered: Bool, link: String = "null") {
+            do {
+                try fm.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+                let form: String = try String(contentsOf: from.appendingPathComponent("studioform-\(name).json"), encoding: .utf8)
+                put("\(folder)/form.json", "{\"v\":1,\"project\":\"\(project)\",\"form\":\(form),\"at\":1798000000000,\"link\":\(link)}")
+            } catch { store.problem = "The test's form isn't readable: \(error.localizedDescription)" }
+            copy("studioform-\(name).jpg", "\(folder)/thumb.jpg")
+            if answered { copy("studioform-\(name)-answers.json", "\(folder)/answers.json") }
+        }
+        // (he last looked after the first four of its eight answers)
+        form("f-club", "Club survey", "club", answered: true,
+             link: #"{"url":"https://nexus.halfsoldered.com/form#0123456789abcdef.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ","on":true,"seen":1798010800000}"#)
+        form("f-quiz", "Circuits quiz", "quiz", answered: true)
+        form("f-none", "Not asked yet", "club", answered: false)
+        form("f-half", "Half a file", "quiz", answered: false)
+        put("f-half/answers.json", "{\"v\":1,\"list\":[")
         store.reload()
     }
 }

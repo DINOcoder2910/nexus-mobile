@@ -1,0 +1,47 @@
+{
+ "v": 1,
+ "title": "Circuits, before the test",
+ "view": "page",
+ "quiz": {
+  "show": "end"
+ },
+ "look": {
+  "paper": "#ffffff",
+  "ink": "#16181d",
+  "accent": "#1f5eff",
+  "head": "Bricolage Grotesque",
+  "body": "Inter"
+ },
+ "questions": [
+  {
+   "id": "ohm",
+   "kind": "number",
+   "ask": "A 12 V supply drives 0.5 A through a motor. What is its resistance?",
+   "unit": "Ω",
+   "right": 24,
+   "points": 2,
+   "why": "R = V / I, so 12 / 0.5."
+  },
+  {
+   "id": "ser",
+   "kind": "choice",
+   "ask": "Two equal resistors in parallel have…",
+   "options": [
+    {
+     "id": "a",
+     "text": "half the resistance of one"
+    },
+    {
+     "id": "b",
+     "text": "twice the resistance of one"
+    },
+    {
+     "id": "c",
+     "text": "the same as one"
+    }
+   ],
+   "right": "a",
+   "why": "There are two ways through."
+  }
+ ]
+}
