@@ -129,27 +129,39 @@ struct PhoneFold<Trail: View, Content: View>: View {
     let id: String
     var count: String?
     var tint: Color?
+    /// The name's own colour (today's, what is late).
+    var ink: Color
+    /// What VoiceOver says for the heading, where the name and the count are too short for it.
+    var said: String?
+    /// The page keeps itself whether it is open (a day of the Planner, whose key would pile up); nil: kept by its id.
+    var held: Binding<Bool>?
     @ViewBuilder let trail: Trail
     @ViewBuilder let content: () -> Content
-    @AppStorage private var open: Bool
+    @AppStorage private var kept: Bool
 
-    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, startsOpen: Bool = true,
-         @ViewBuilder trail: () -> Trail, @ViewBuilder content: @escaping () -> Content) {
+    private var open: Bool { held?.wrappedValue ?? kept }
+    private func toggle() { if let held { held.wrappedValue.toggle() } else { kept.toggle() } }
+
+    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, ink: Color = Kit.ink, said: String? = nil,
+         startsOpen: Bool = true, held: Binding<Bool>? = nil, @ViewBuilder trail: () -> Trail, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.id = id
         self.count = count
         self.tint = tint
+        self.ink = ink
+        self.said = said
+        self.held = held
         self.trail = trail()
         self.content = content
-        _open = AppStorage(wrappedValue: startsOpen, PhonePage.foldKey(page, id))
+        _kept = AppStorage(wrappedValue: startsOpen, PhonePage.foldKey(page, id))
     }
 
     var body: some View {
         HStack(spacing: 8) {
-            Button { withAnimation(.snappy(duration: 0.25)) { open.toggle() } } label: {
+            Button { withAnimation(.snappy(duration: 0.25)) { toggle() } } label: {
                 HStack(spacing: 8) {
                     if let tint { RoundedRectangle(cornerRadius: 3).fill(tint).frame(width: 10, height: 10) }
-                    Text(title).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
+                    Text(title).font(.nx(.headline, .semibold)).foregroundStyle(ink).lineLimit(1)
                     if let count { Text(count).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1).layoutPriority(-1) }
                     Spacer(minLength: 8)
                     FoldChevron(open: open)
@@ -158,6 +170,7 @@ struct PhoneFold<Trail: View, Content: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(said ?? [title, count].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(.isHeader)
             .accessibilityValue(open ? "Open" : "Closed")
             .accessibilityIdentifier("fold-\(id)")
@@ -168,9 +181,9 @@ struct PhoneFold<Trail: View, Content: View>: View {
 }
 
 extension PhoneFold where Trail == EmptyView {
-    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, startsOpen: Bool = true,
-         @ViewBuilder content: @escaping () -> Content) {
-        self.init(title, page: page, id: id, count: count, tint: tint, startsOpen: startsOpen, trail: { EmptyView() }, content: content)
+    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, ink: Color = Kit.ink, said: String? = nil,
+         startsOpen: Bool = true, held: Binding<Bool>? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title, page: page, id: id, count: count, tint: tint, ink: ink, said: said, startsOpen: startsOpen, held: held, trail: { EmptyView() }, content: content)
     }
 }
 
@@ -229,6 +242,45 @@ struct PhoneLine<Lead: View, Content: View>: View {
     }
 }
 
+/// The quiet line where there is nothing to open: the words, and at the right what can be done about them (`PhoneNoteButton`).
+struct PhoneNote<Lead: View, Acts: View>: View {
+    @ViewBuilder let lead: Lead
+    @ViewBuilder let acts: Acts
+    @Environment(\.space) private var space
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                lead.font(.nx(.subheadline)).frame(maxWidth: .infinity, alignment: .leading)
+                acts
+            }
+            .padding(.horizontal, 18)
+            .frame(minHeight: max(44, space.row))
+            Rectangle().fill(Kit.line).frame(height: 1).accessibilityHidden(true)
+        }
+    }
+}
+
+/// A press at the end of a `PhoneNote`, in the accent.
+struct PhoneNoteButton: View {
+    let title: String
+    let id: String
+    var said: String?
+    var hint: String?
+    let press: () -> Void
+
+    var body: some View {
+        Button(action: press) {
+            Text(title).font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(said ?? title)
+        .accessibilityHint(hint ?? "")
+        .accessibilityIdentifier(id)
+    }
+}
+
 /// As tall as what it holds, up to `most`; from there it scrolls.
 struct UpTo<Content: View>: View {
     let most: CGFloat
@@ -246,6 +298,13 @@ struct UpTo<Content: View>: View {
 
 // MARK: the week
 
+/// What a day of the strip does with a task dropped on it (the Planner's).
+struct WeekStripDrop {
+    /// the day a drag is over
+    let hot: Binding<String?>
+    let take: ([String], String) -> Bool
+}
+
 /// Seven days side by side: the letter, the number and how full the day is. A press picks one; a swipe goes a week on.
 struct PhoneWeekStrip: View {
     let week: [String]
@@ -253,6 +312,8 @@ struct PhoneWeekStrip: View {
     let picked: Set<String>
     /// How full each day is (empty: not said).
     var loads: [String: WeekPlan.Day] = [:]
+    /// A task can be dropped on a day.
+    var drops: WeekStripDrop?
     let pick: (String) -> Void
     let turn: (Int) -> Void
 
@@ -262,6 +323,8 @@ struct PhoneWeekStrip: View {
             ForEach(week, id: \.self) { d in
                 Button { withAnimation(.snappy) { pick(d) } } label: { day(d, scale) }
                     .buttonStyle(.plain)
+                    .background(drops?.hot.wrappedValue == d ? Theme.accent.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .modifier(DayDrop(enabled: drops != nil, day: d, hot: drops?.hot ?? .constant(nil)) { ids in drops?.take(ids, d) ?? false })
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(spoken(d))
                     .accessibilityAddTraits(picked.contains(d) ? [.isButton, .isSelected] : .isButton)

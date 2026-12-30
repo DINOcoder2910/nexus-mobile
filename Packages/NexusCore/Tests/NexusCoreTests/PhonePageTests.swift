@@ -45,4 +45,42 @@ final class PhonePageTests: XCTestCase {
         XCTAssertEqual(PhonePage.reach(["2027-01-02", "2027-01-03", "2027-01-04"], week), week + ["2027-01-04"])
         XCTAssertEqual(PhonePage.foldKey("calendar", "allday"), "fold.calendar.allday")
     }
+
+    func testAPlannersDayStaysAsHeLeftItAndOldOnesGo() {
+        var f = DayFolds(text: "")
+        XCTAssertNil(f.open("2026-12-30"))
+        f.set("2026-12-30", open: false, today: "2026-12-30")
+        f.set("2027-01-02", open: true, today: "2026-12-30")
+        XCTAssertEqual(f.text, "-2026-12-30,+2027-01-02")
+        XCTAssertEqual(DayFolds(text: f.text), f)
+        f.set("2027-01-14", open: true, today: "2027-01-13")
+        XCTAssertEqual(f.open("2026-12-30"), false, "two weeks after it is still known")
+        f.set("2027-01-14", open: false, today: "2027-01-14")
+        XCTAssertEqual(f.text, "+2027-01-02,-2027-01-14")
+        XCTAssertEqual(DayFolds(text: "nonsense,,+x,-2026-12-30").text, "-2026-12-30")
+    }
+
+    func testTheDaysOpenByThemselves() {
+        let week = [("2026-12-29", true), ("2026-12-30", false), ("2026-12-31", false), ("2027-01-01", true), ("2027-01-02", true)].map { (day: $0.0, something: $0.1) }
+        XCTAssertEqual(DayFolds.byThemselves(week, today: "2026-12-30"), ["2026-12-30", "2027-01-01"])
+        XCTAssertEqual(DayFolds.byThemselves(week, today: "2026-12-20"), ["2026-12-29"], "a week to come: its first day with something")
+        XCTAssertEqual(DayFolds.byThemselves(week, today: "2027-02-01"), [], "a week gone by stays shut")
+    }
+
+    func testWhatADaySays() {
+        func say(_ load: String, tasks: Int = 0, repeats: Int = 0, due: Int = 0, events: Int = 0, open: Bool = false) -> String {
+            DayLine.words(load: load, free: "6h", tasks: tasks, repeats: repeats, due: due, events: events, open: open)
+        }
+        XCTAssertEqual(say("2h", tasks: 3, open: true), "2h of 6h")
+        XCTAssertEqual(say("45m", tasks: 1), "45m, 1 task")
+        XCTAssertEqual(say("", tasks: 2, open: true), "2 tasks")
+        XCTAssertEqual(say("15m", repeats: 1), "15m, 1 that comes back")
+        XCTAssertEqual(say("", due: 1, events: 2), "1 due")
+        XCTAssertEqual(say("", events: 2), "2 events")
+        XCTAssertEqual(say(""), "nothing yet")
+        XCTAssertEqual(DayLine.events(4, first: "8:30"), "4 events, first 8:30")
+        XCTAssertEqual(DayLine.events(2, first: ""), "2 events, all day")
+        XCTAssertEqual(DayLine.week(goals: 3, met: 1, working: 2), "1 of 3 goals met · working on 2")
+        XCTAssertEqual(DayLine.week(goals: 0, met: 0, working: 1), "Working on 1")
+    }
 }

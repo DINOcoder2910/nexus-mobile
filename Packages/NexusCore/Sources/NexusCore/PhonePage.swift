@@ -68,3 +68,64 @@ public struct AllDayLine: Equatable, Sendable {
 
     public var words: String { ([more > 0 ? "\(name) +\(more)" : name] + rest).joined(separator: " · ") }
 }
+
+/// Which days of the iPhone's Planner are open (Dec 30 2026). A day opens by itself or stays shut (`byThemselves`) until he presses
+/// it; what he pressed is kept with its date, for two weeks after the day has gone by, so old days don't pile up.
+public struct DayFolds: Equatable, Sendable {
+    private var kept: [String: Bool]
+    static let keeps = 14
+
+    /// From `text`; anything that isn't a day is left out.
+    public init(text: String) {
+        kept = [:]
+        for part in text.split(separator: ",") {
+            let day = String(part.dropFirst())
+            if Days.isIso(day), let sign = part.first, sign == "+" || sign == "-" { kept[day] = sign == "+" }
+        }
+    }
+
+    /// "+2026-12-29,-2026-12-30": open, shut.
+    public var text: String { kept.keys.sorted().map { (kept[$0] == true ? "+" : "-") + $0 }.joined(separator: ",") }
+
+    /// What he left it as; nil: he never pressed it.
+    public func open(_ day: String) -> Bool? { kept[day] }
+
+    public mutating func set(_ day: String, open: Bool, today: String) {
+        kept[day] = open
+        let oldest = Days.add(today, -Self.keeps)
+        kept = kept.filter { $0.key >= oldest }
+    }
+
+    /// Today, and the next day with something on it. Days gone by stay shut.
+    public static func byThemselves(_ days: [(day: String, something: Bool)], today: String) -> Set<String> {
+        var out: Set<String> = days.contains { $0.day == today } ? [today] : []
+        if let next = days.filter({ $0.day > today && $0.something }).map(\.day).min() { out.insert(next) }
+        return out
+    }
+}
+
+/// What a day of the iPhone's Planner says beside its name: open "2h of 6h", shut "45m, 1 task", and what it has when it has no
+/// task of its own.
+public enum DayLine {
+    /// `load` and `free` in words, `load` empty when nothing planned has a length.
+    public static func words(load: String, free: String, tasks: Int, repeats: Int, due: Int, events: Int, open: Bool) -> String {
+        if open && !load.isEmpty { return "\(load) of \(free)" }
+        let what: String? = tasks > 0 ? (tasks == 1 ? "1 task" : "\(tasks) tasks")
+            : due > 0 ? "\(due) due" : repeats > 0 ? comesBack(repeats) : events > 0 ? (events == 1 ? "1 event" : "\(events) events") : nil
+        let said = [load.isEmpty ? nil : load, what].compactMap { $0 }
+        return said.isEmpty ? "nothing yet" : said.joined(separator: ", ")
+    }
+
+    public static func comesBack(_ n: Int) -> String { n == 1 ? "1 that comes back" : "\(n) that come back" }
+
+    /// "4 events, first 8:30": `first` is empty when they all last the whole day.
+    public static func events(_ n: Int, first: String) -> String { "\(n) events, " + (first.isEmpty ? "all day" : "first \(first)") }
+
+    /// The one line for the week's goals and what he works on: "1 of 3 goals met · working on 2".
+    public static func week(goals: Int, met: Int, working: Int) -> String {
+        let g: String? = goals == 0 ? nil : "\(met) of \(goals) \(goals == 1 ? "goal" : "goals") met"
+        let w: String? = working == 0 ? nil : "\(g == nil ? "Working" : "working") on \(working)"
+        let said = [g, w].compactMap { $0 }
+        return said.isEmpty ? "Goals for the week" : said.joined(separator: " · ")
+    }
+}
