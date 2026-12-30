@@ -457,7 +457,8 @@ class RecordingsTests: XCTestCase {
     /// A recorded class on Accept (as the laptop's, Dec 2): its flashcards ticked on the review, then a page in the subject's
     /// notebook under Classes and the cards in its "From classes" deck, listed on the filed page.
     func testClassPage() {
-        launch()
+        // (its own folder: the app opens the last one again, where RecordingsLayoutTests may have accepted this class)
+        launch(["-NexusTestFresh", UUID().uuidString])
         openRecordings()
         let lesson = app.buttons["rec-row-Redox: writing half-equations"].firstMatch
         XCTAssertTrue(lesson.waitForExistence(timeout: 15), "the seeded class isn't listed")
@@ -661,8 +662,11 @@ class RecordingsTests: XCTestCase {
         reveal(from, 10)
         XCTAssertTrue(from.exists, "the laptop's stretch isn't marked as heard on it")
         shot("rec-same-joined")
+        // Split stands with what it is filed under, not with the words
+        if app.buttons["rec-tab-file"].firstMatch.exists { press("rec-tab-file") }
         let split = app.buttons["rec-unjoin"].firstMatch
         reveal(split, 10)
+        XCTAssertTrue(split.exists, "no Split them again on the joined meeting")
         split.tap()
         // the join opened the phone's page over the laptop's: back out to the list
         let again = app.buttons["rec-row-Essay meeting (laptop)"].firstMatch

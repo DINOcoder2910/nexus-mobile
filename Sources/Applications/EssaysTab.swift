@@ -31,7 +31,7 @@ struct EssaysTab: View {
                             if panes.restHidden && !m.ordered.isEmpty { orderLine }
                             YourPicks(model: m, sets: m.picks)
                             EssayBoard(model: m, find: find, wide: wide, go: go)
-                            SubmittedEssays(model: m, go: go).id("sent")
+                            SubmittedEssays(model: m, go: go).id("submitted-essays")
                         }
                         .padding(.horizontal, space.colPad)
                         .padding(.top, space.partGap - 6).padding(.bottom, Device.isPhone ? PhonePlus.room : 72)
@@ -44,7 +44,8 @@ struct EssaysTab: View {
                     // (the board isn't laid out yet when the tab just opened)
                     try? await Task.sleep(for: .milliseconds(300))
                     guard !Task.isCancelled else { return }
-                    withAnimation(Kit.snap) { at.scrollTo("sent", anchor: .top) }
+                    // (its own word: "sent" is also the season's first point, at the top of this page)
+                    withAnimation(Kit.snap) { at.scrollTo("submitted-essays", anchor: .top) }
                     toSent = false
                 }
             }

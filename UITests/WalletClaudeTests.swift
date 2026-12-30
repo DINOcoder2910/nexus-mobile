@@ -32,7 +32,7 @@ class WalletClaudeTests: XCTestCase {
     private func toWallet() {
         // (the iPhone's keyboard lies over the tabs at the foot: a tap meant for Go hit its dictation key. Another of Claude's tabs puts it away)
         if phone, app.keyboards.firstMatch.exists {
-            app.buttons["claude-tab-today"].firstMatch.tap()
+            app.claudeTab("today")
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 8), "the keyboard stays up")
         }
         app.openPlace("wallet", "go-p-wallet")
@@ -49,9 +49,13 @@ class WalletClaudeTests: XCTestCase {
     }
     private func toClaude() {
         app.openPlace("claude", "go-p-claude")
-        let chats = app.buttons["claude-tab-chats"].firstMatch
-        XCTAssertTrue(chats.waitForExistence(timeout: 12), "no Chats tab in the Claude place")
-        chats.tap()
+        // (on the iPhone the tabs are a menu under the title)
+        app.claudeTab("chats")
+        // (where there is room for one column, Chats is the list first: back to the talk going on, or a new one)
+        if !app.el("claude-input").waitForExistence(timeout: 3) {
+            let going = app.buttons["claude-chat-now"].firstMatch
+            if going.exists { going.tap() } else { app.buttons["claude-new-chat"].firstMatch.tap() }
+        }
         XCTAssertTrue(app.el("claude-input").waitForExistence(timeout: 10), "no conversation")
     }
     private func ask(_ words: String) {

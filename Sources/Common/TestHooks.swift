@@ -77,6 +77,10 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
+        // (a session joined in the test before still runs, and the study room would count this device in)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestMessages"), store.snapshot.isDataFolder, TimeTracker.shared.current != nil {
+            TimeTracker.shared.stop(store: store)
+        }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStudyWatch") { studyWatch(store, minutes: 160); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStudyWatchDone") { studyWatch(store, minutes: 360); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimeWeeks") { timeWeeks(store); return }
@@ -1036,9 +1040,9 @@ enum TestHooks {
             ("projects/physics-ia/ia-docs.json", docs),
             ("projects/maths-ia/workstream.yaml", "id: maths-ia\nname: Maths IA\ncolor: green\nkind: project\nstatus: active\n"),
             ("projects/maths-ia/latex.yaml", "main: main.tex\noverleaf:\n  project: 0123456789abcdef01234567\n"),
-            ("projects/maths-ia/latex/main.tex", "\\documentclass{article}\n\\begin{document}\n\\section{The cone}\nA cone.\n\\section{Evaluation}\nIt leaks.\n"
+            ("projects/maths-ia/latex/main.tex", "\\documentclass{article}\n\\begin{document}\n\\section{The cone}\nA cone.\n\\section{Evaluation}\nIt leaks.\n\\begin{equation}\nV = x\n\\end{equation}\n"
                 + "\\begin{thebibliography}{9}\n\\bibitem{a} A Book on Cones. 2001.\n\\end{thebibliography}\n\\end{document}\n"),
-        ]
+        ] + latexReport
         for (path, text) in files {
             let url = store.folder.appendingPathComponent(path)
             try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

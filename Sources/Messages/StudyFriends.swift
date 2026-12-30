@@ -189,6 +189,8 @@ struct StudyFriendsView: View {
     var body: some View {
         let groups: [StudyGroup] = msg.setUp ? msg.studyGroups(at: now) : []
         let g: StudyGroup? = groups.first { $0.id == pick } ?? groups.first
+        // (the iPhone froze here on Dec 30 2026, drawn over and over: what changed each time goes into the freeze report)
+        let _ = Self.note("friends: width \(width), version \(msg.version), now \(now.timeIntervalSince1970), \(g?.id ?? "none"), chat \(String(describing: chat)), making \(String(describing: making))")
         Panes(picked: side(g)) {
             page(g)
         } side: { s in
@@ -215,6 +217,8 @@ struct StudyFriendsView: View {
         .onChange(of: msg.version) { _, _ in now = Date() }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
     }
+
+    private static func note(_ s: String) { if MessagesService.test { HangWatch.note(s) } }
 
     private func side(_ g: StudyGroup?) -> Binding<Side?> {
         var s: Side?

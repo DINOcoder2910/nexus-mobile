@@ -95,7 +95,8 @@ class PlannerAllTests: XCTestCase {
         let row = all("task-row").allElementsBoundByIndex.first { $0.frame.minY > clear && $0.frame.maxY < window.maxY - 90 }
         guard let row else { XCTFail("no task under No day in sight"); return }
         shot("planall-scrolled-\(mode)")
-        let from = row.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+        // (by its name: on the iPad its time stands in the middle, and a hold there opens How long)
+        let from = row.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.4 : 0.12, dy: 0.3))
         let to = days.element(boundBy: 3).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         // (held longer, a slow Mac opens the task's hold menu before the finger moves, and nothing is dragged)
         from.press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)

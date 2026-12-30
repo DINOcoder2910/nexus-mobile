@@ -231,7 +231,8 @@ class MoneyPadTests: XCTestCase {
         XCTAssertTrue(el("money-through-sum").label.contains("0 set aside"), "the end says: \(el("money-through-sum").label)")
         shot("through-2-end")
         el("money-through-done").tap()
-        XCTAssertTrue(el("money-facts").waitForExistence(timeout: 10) || up(to: el("money-facts")), "Money didn't come back")
+        // (its parts are on the page wherever the list stands; the facts at the list's foot are made only once it is scrolled there)
+        XCTAssertTrue(el("money-through-sum").waitForNonExistence(timeout: 10) && el("money-part").waitForExistence(timeout: 10), "Money didn't come back")
     }
 
     /// every sample with its idea, and every email and bid as one list with What works beside it
@@ -260,7 +261,12 @@ class MoneyPadTests: XCTestCase {
 
     /// up from the screen's foot, where the app's own bar takes the tap
     func clear(_ e: XCUIElement) {
-        if e.frame.maxY > app.windows.firstMatch.frame.height * 0.75 { page().swipeUp(velocity: .slow) }
+        if e.frame.maxY > app.windows.firstMatch.frame.height * 0.75 {
+            // (a swipe took a tall card off the top of the iPhone, and the tap after it found nothing)
+            let list = page()
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
     }
 
     /// the parts are a switch where there is room, else a menu under the open one's name

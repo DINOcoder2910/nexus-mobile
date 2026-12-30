@@ -3749,6 +3749,12 @@
     "group": "Opened from a page",
     "how": null,
     "presses": null,
+    "links": [
+     {
+      "to": "page/GrapherSheetPage",
+      "label": "Grapher Sheet"
+     }
+    ],
     "files": [
      "Sources/Writing/LatexView.swift"
     ]
@@ -7778,6 +7784,19 @@
     ],
     "files": [
      "Sources/Notices/FocusModesView.swift"
+    ]
+   },
+   {
+    "id": "page/GrapherSheetPage",
+    "label": "Grapher Sheet (over Latex)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/latex"
+    ],
+    "files": [
+     "Sources/Writing/GrapherSheetPage.swift"
     ]
    },
    {
@@ -12111,6 +12130,12 @@
     "group": "Opened from a page",
     "how": null,
     "presses": null,
+    "links": [
+     {
+      "to": "page/GrapherSheetPage",
+      "label": "Grapher Sheet"
+     }
+    ],
     "files": [
      "Sources/Writing/LatexView.swift"
     ]
@@ -16203,6 +16228,19 @@
     ],
     "files": [
      "Sources/Notices/FocusModesView.swift"
+    ]
+   },
+   {
+    "id": "page/GrapherSheetPage",
+    "label": "Grapher Sheet (over Latex)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/latex"
+    ],
+    "files": [
+     "Sources/Writing/GrapherSheetPage.swift"
     ]
    },
    {

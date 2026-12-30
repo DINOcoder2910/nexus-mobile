@@ -50,8 +50,11 @@ final class SeasonPhoneTests: XCTestCase {
         XCTAssertLessThan(line.frame.height, 190, "the line isn't short")
         // it slides sideways to 1 May
         var n = 0
-        while !(el("season-reply").exists && el("season-reply").isHittable) && n < 8 { line.swipeLeft(); sleep(1); n += 1 }
-        XCTAssertTrue(el("season-reply").isHittable, "1 May isn't on the line")
+        // (by where it stands: XCTest fails the test when asked whether a point off the screen can be pressed)
+        let screen = app.windows.firstMatch.frame, reply = el("season-reply")
+        func inSight() -> Bool { reply.exists && reply.frame.width > 0 && reply.frame.minX >= 0 && reply.frame.maxX <= screen.maxX }
+        while !inSight() && n < 8 { line.swipeLeft(); sleep(1); n += 1 }
+        XCTAssertTrue(inSight(), "1 May isn't on the line")
         shot("season-phone-slid")
     }
 

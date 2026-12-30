@@ -86,6 +86,10 @@ final class ClientsLayoutTests: XCTestCase {
         tableShot("clients-pad-updates-light")
         version.tap()
         XCTAssertTrue(app.staticTexts["client-version-name"].firstMatch.waitForExistence(timeout: 8), "a tap doesn't show what is in it")
+        // (near the page's foot the popover has less room than its words: it scrolls, and starts at its name)
+        sleep(1)
+        let card = app.popovers.firstMatch.frame, name = app.staticTexts["client-version-name"].firstMatch.frame
+        XCTAssertTrue(card.contains(name), "the version's name is cut off: \(name) in \(card)")
         tableShot("clients-pad-version-light")
     }
 

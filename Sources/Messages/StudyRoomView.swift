@@ -6,10 +6,14 @@ import NexusCore
 struct StudyGroupPage: View {
     let g: StudyGroup
     let now: Date
-    @State private var width: CGFloat = 0
     @State private var error: String?
 
     var body: some View {
+        // (the width it is given, never its own: a page measured by what is in it, which is laid out by that measure, can go round for good)
+        GeometryReader { geo in page(geo.size.width) }
+    }
+
+    private func page(_ width: CGFloat) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 StudyLamps(g: g, now: now, width: width)
@@ -17,9 +21,9 @@ struct StudyGroupPage: View {
                 if let error { StudyProblem(words: error) }
                 StudyBoard(g: g, now: now, slim: width < 560)
             }
+            .frame(width: width)
         }
         .scrollIndicators(.hidden)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
 
@@ -54,7 +58,8 @@ private struct StudyLamps: View {
     var body: some View {
         let inner: CGFloat = max(0, width - space.colPad * 2)
         let per: Int = StudyRoom.perRow(people: g.members.count, width: Double(inner), least: Double(least), gap: Double(gap))
-        let cell: CGFloat = min(220, max(60, (inner - gap * CGFloat(per - 1)) / CGFloat(per)))
+        // (whole points, so a row of them is never a hair wider than the page)
+        let cell: CGFloat = min(220, max(60, ((inner - gap * CGFloat(per - 1)) / CGFloat(per)).rounded(.down)))
         let rows: [Range<Int>] = StudyRoom.rows(people: g.members.count, perRow: per)
         let lamp: CGFloat = min(cell * 0.78, space.row * (rows.count > 1 ? 1.9 : 2.5))
         VStack(alignment: .leading, spacing: space.partGap * 1.4) {
@@ -342,7 +347,7 @@ private struct StudyBoard: View {
     @Environment(\.space) private var space
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .body) private var nameWidth: CGFloat = 96
-    @ScaledMetric(relativeTo: .body) private var timeWidth: CGFloat = 72
+    @ScaledMetric(relativeTo: .body) private var timeWidth: CGFloat = 92
     @ScaledMetric(relativeTo: .footnote) private var daysWidth: CGFloat = 104
 
     private struct Line: Identifiable { let m: StudyMember; let ms: Double; let days: Int?; var id: String { m.id } }
@@ -428,7 +433,7 @@ private struct StudyBoard: View {
         Text(r.m.name).font(.nx(.body, r.m.me ? .semibold : .regular)).foregroundStyle(Kit.ink).lineLimit(1).accessibilityIdentifier("friends-board-row")
     }
     private func time(_ r: Line) -> some View {
-        Text(TimeLog.spentOrZero(r.ms / 1000)).font(.nx(.body)).monospacedDigit().foregroundStyle(Kit.ink).lineLimit(1)
+        Text(TimeLog.spentOrZero(r.ms / 1000)).font(.nx(.body)).monospacedDigit().foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.8)
             .accessibilityIdentifier("friends-board-time")
     }
     private func days(_ d: Int) -> some View {

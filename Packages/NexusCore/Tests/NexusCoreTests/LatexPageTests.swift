@@ -26,6 +26,8 @@ final class LatexPageTests: XCTestCase {
         XCTAssertEqual(LatexPage.timeout("latexPut"), 60)
         XCTAssertEqual(LatexPage.timeout("latexPdf"), 60)
         XCTAssertEqual(LatexPage.timeout("latexTool"), 20)
+        XCTAssertEqual(LatexPage.timeout("latexClaude"), 60)
+        XCTAssertEqual(LatexPage.timeout("latexClaudeAt"), 20)
     }
 
     func testAnswers() throws {
@@ -46,6 +48,8 @@ final class LatexPageTests: XCTestCase {
         let file = try json(#"{"path":"a/latex/main.tex","text":"x","base":1}"#), at = try json(#"{"folder":"a/latex"}"#)
         XCTAssertEqual(LatexPage.wrote("writeText", file, try json(#"{"path":"a/latex/main.tex","mtime":2}"#)), .paths(["a/latex/main.tex"]))
         XCTAssertEqual(LatexPage.wrote("writeText", file, try json(#"{"conflict":true,"mtime":2}"#)), .nothing)
+        XCTAssertEqual(LatexPage.wrote("claudeChatSave", try json(#"{"chat":{"id":"c1"}}"#), .null), .paths(["claude/chats"]))
+        XCTAssertEqual(LatexPage.wrote("claudeChats", .null, .null), .nothing)
         XCTAssertEqual(LatexPage.wrote("latexSet", at, .null), .paths(["a/latex.yaml"]))
         XCTAssertEqual(LatexPage.wrote("latexKeepPdf", at, try json(#"{"ok":true,"kept":true}"#)), .paths(["a/latex.pdf"]))
         XCTAssertEqual(LatexPage.wrote("latexKeepPdf", at, try json(#"{"ok":true,"kept":false}"#)), .nothing)
@@ -62,6 +66,9 @@ final class LatexPageTests: XCTestCase {
         XCTAssertEqual(LatexPage.changed(["a/latex/main.tex", "a/latex.yaml", "a/latex2/b.tex", "a/", "tasks.yaml"], project: "a/latex"),
                        ["a/latex/main.tex", "a/latex.yaml", "a/"])
         XCTAssertEqual(LatexPage.changed(["tasks.yaml"], project: "a/latex"), [])
+        // its links, and what a linked figure can come from anywhere in the folder
+        let links = ["a/latex-links.json", "notebooks/Lab.board", "notebooks/Lab.board/tiles/0_0.json", "Grapher/y = x^2.json", "Grapher"]
+        XCTAssertEqual(LatexPage.changed(links + ["b/latex-links.json", "notebooks", "notebooks/board.md", "Grapher/notes.md", "Graphers/a.json"], project: "a/latex"), links)
         XCTAssertEqual(LatexPage.changedArgument(nil), "null")
         XCTAssertEqual(try? JSONValue.parse(LatexPage.changedArgument(["a/\"b\".tex"])).array?.first?.string, "a/\"b\".tex")
     }
@@ -79,6 +86,12 @@ final class LatexPageTests: XCTestCase {
         XCTAssertEqual(LatexPage.wrote("latexCite", args(), .object([("file", .string("projects/ia/latex/refs.bib"))])), .paths(["projects/ia/latex/refs.bib"]))
         XCTAssertEqual(LatexPage.wrote("latexUncite", args([("file", .string("refs.bib"))]), .null), .paths(["projects/ia/latex/refs.bib"]))
         XCTAssertEqual(LatexPage.wrote("latexComment", args([("add", .object([]))]), .object([])), .paths(["projects/ia/latex-comments.json"]))
+        XCTAssertEqual(LatexPage.wrote("latexLink", args([("remove", .string("l1"))]), .object([("links", .array([]))])), .paths(["projects/ia/latex-links.json"]))
+        XCTAssertEqual(LatexPage.wrote("latexLinks", args(), .object([("links", .array([]))])), .nothing)
+        XCTAssertEqual(LatexPage.wrote("latexSources", .object([]), .object([])), .nothing)
+        XCTAssertEqual(LatexPage.wrote("latexSwap", args([("file", .string("images/graph.png")), ("data", .string("AA=="))]), .object([("was", .null)])),
+                       .paths(["projects/ia/latex/images/graph.png"]))
+        XCTAssertEqual(LatexPage.wrote("latexSwap", args(), .object([("was", .null)])), .something)
         XCTAssertEqual(LatexPage.wrote("latexRestore", args(), .object([])), .paths(["projects/ia/latex"]))
         XCTAssertEqual(LatexPage.wrote("latexKeepVersion", args(), .object([])), .nothing)
     }

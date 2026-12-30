@@ -189,7 +189,7 @@ struct NoticeNeeds: View {
                 NoticeNeedRow(notice: n, on: n.id == on, fresh: fresh.contains(n.id), shown: n.id == shown, acts: acts) {
                     withAnimation(Kit.snap) { pick = n.id }
                 }
-                .id(n.id)
+                .id("row " + n.id)
             }
             .padding(.horizontal, phone ? -space.colPad : 0)
     }
@@ -362,7 +362,7 @@ struct NoticeGroupView: View {
     }
 
     private func row(_ n: NoticeEntry, over: Bool) -> some View {
-        NoticeRow(notice: n, over: over, fresh: fresh.contains(n.id), picked: picked == n.id, acts: acts).id(n.id)
+        NoticeRow(notice: n, over: over, fresh: fresh.contains(n.id), picked: picked == n.id, acts: acts).id("row " + n.id)
     }
 
     private func fold(_ words: String, open: Bool, id: String, _ run: @escaping () -> Void) -> some View {
