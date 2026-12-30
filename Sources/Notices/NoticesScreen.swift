@@ -337,6 +337,7 @@ struct NoticesState: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
 
     private var now: FocusModesView.Mode? { store.snapshot.isDataFolder ? focus.now : nil }
     private var note: String? { store.snapshot.isDataFolder ? focus.note : nil }
@@ -358,18 +359,25 @@ struct NoticesState: View {
                 if let note { Text(note).font(.nx(.footnote)).foregroundStyle(Theme.late).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.horizontal, space.colPad)
-            .padding(.vertical, 8)
+            .padding(.vertical, phone ? 4 : 8)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
+    private var phone: Bool { Device.isPhone && across == .compact }
+
+    /// On the iPhone two lines: what comes through is said by VoiceOver and in the modes behind the moon.
     private func on(_ now: FocusModesView.Mode) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        let why: String = focus.why.prefix(1).uppercased() + focus.why.dropFirst()
+        let all: String = why + ". " + focus.through
+        return HStack(alignment: .center, spacing: 10) {
             Image(systemName: "moon.fill").font(.nx(.callout)).foregroundStyle(Theme.accent).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(now.name) is on").font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                Text(focus.why.prefix(1).uppercased() + focus.why.dropFirst() + ". " + focus.through)
+                Text(phone ? why : all)
                     .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    .lineLimit(phone ? 1 : nil)
+                    .accessibilityLabel(all)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

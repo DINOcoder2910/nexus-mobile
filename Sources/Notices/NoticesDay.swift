@@ -10,7 +10,10 @@ struct NoticesDay: View {
     let width: CGFloat
     let show: (String) -> Void
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
 
+    /// The iPhone's band is lower, so what needs him starts higher.
+    private var low: Bool { Device.isPhone && across == .compact }
     private var inner: CGFloat { max(1, width - 2 * space.colPad) }
     private var columns: Int { max(5, Int(inner / max(space.tap, 34))) }
     private var day: String { tab == .today ? NoticeGroups.dayOf(model.now) : NoticeGroups.dayBefore(model.now) }
@@ -26,10 +29,10 @@ struct NoticesDay: View {
     }
 
     private func band(_ d: NoticeGroups.DayLine) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: low ? 6 : 10) {
             sum(d)
             VStack(alignment: .leading, spacing: 5) {
-                NoticesLine(line: d, width: inner, place: inner / CGFloat(columns), over: overIds, needs: Set(model.needs.map(\.id)), show: show)
+                NoticesLine(line: d, width: inner, place: inner / CGFloat(columns), over: overIds, needs: Set(model.needs.map(\.id)), most: low ? 2 : 3, show: show)
                 Rectangle().fill(Kit.ink.opacity(0.3)).frame(height: 1)
                 hours(d)
             }
@@ -37,7 +40,7 @@ struct NoticesDay: View {
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .padding(.horizontal, space.colPad)
-        .padding(.vertical, space.partGap / 2)
+        .padding(.vertical, low ? 8 : space.partGap / 2)
         .frame(width: width, alignment: .leading)
         .background { wash }
     }
@@ -86,12 +89,12 @@ private struct NoticesLine: View {
     let place: CGFloat
     let over: Set<String>
     let needs: Set<String>
+    /// this many stand on each other; more are a number over them
+    let most: Int
     let show: (String) -> Void
     @Environment(\.space) private var space
 
-    /// this many stand on each other; more are a number over them
-    private static let most = 3
-    private var tall: Int { min(Self.most, line.cols.map(\.list.count).max() ?? 1) }
+    private var tall: Int { min(most, line.cols.map(\.list.count).max() ?? 1) }
     private var height: CGFloat { max(space.tap, CGFloat(tall) * 32 + 4) + (line.spans.isEmpty ? 0 : 20) }
 
     var body: some View {
@@ -145,8 +148,8 @@ private struct NoticesLine: View {
     /// what needs him first, so a high stack never hides it behind its number; else the oldest at the foot
     private func stack(_ c: NoticeGroups.DayLine.Column) -> some View {
         let sorted: [NoticeEntry] = c.list.filter { needs.contains($0.id) } + c.list.filter { !needs.contains($0.id) }
-        let many: Bool = c.list.count > Self.most
-        let shown: [NoticeEntry] = many ? Array(sorted.prefix(Self.most - 1)) : c.list
+        let many: Bool = c.list.count > most
+        let shown: [NoticeEntry] = many ? Array(sorted.prefix(most - 1)) : c.list
         // room between two for their rings
         return VStack(spacing: 8) {
             if many { Text("+\(c.list.count - shown.count)").font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted).frame(height: 24) }

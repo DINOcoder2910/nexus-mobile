@@ -32,6 +32,7 @@ private struct ExamsScreen: View {
     @State private var listWidth: CGFloat = 0
 
     private var slim: Bool { Device.isPhone || across == .compact }
+    private var phone: Bool { Device.isPhone && across == .compact }
 
     /// The rows of the page, worked out once a drawing.
     private struct Page {
@@ -302,13 +303,13 @@ private struct ExamsScreen: View {
             .padding(.horizontal, space.colPad).padding(.vertical, 12)
         } else if page.tab == .tests {
             if let first = page.tests?.first {
-                let said = ExamsPage.headline("your next test, \(first.it.title)", date: first.it.date, time: first.it.time, days: first.it.days)
+                let said = ExamsPage.headline("your next test, \(first.it.title)", date: first.it.date, time: first.it.time, days: first.it.days, short: phone)
                 ExamRoadView(lights: testLights(page.tests ?? []), count: said.count, rest: said.rest, on: page.on) { side = .test($0) }
             }
         } else if page.tab == .finals, !model.subjects.isEmpty {
             if let first = page.coming.first {
                 let begun: Bool = !page.sat.isEmpty || !page.over.isEmpty
-                let said = ExamsPage.headline(ExamsPage.firstWords(page.coming, begun: begun), date: first.it.date, time: first.it.time, days: first.it.days)
+                let said = ExamsPage.headline(ExamsPage.firstWords(page.coming, begun: begun), date: first.it.date, time: first.it.time, days: first.it.days, short: phone)
                 ExamRoadView(lights: paperLights(page.coming), count: said.count, rest: said.rest, on: page.on) { side = .paper($0) }
             } else if page.sat.isEmpty {
                 ExamRoadView(lights: [], count: "Place your exams", rest: "Pick a subject, then press its day. Each exam lights up here.", on: nil) { _ in }
