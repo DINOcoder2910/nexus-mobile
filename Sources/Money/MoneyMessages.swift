@@ -26,7 +26,7 @@ struct MoneySamplesPart: View {
                 }
                 MoneyFacts(model: model)
             }
-            .padding(.horizontal, space.colPad).padding(.top, space.partGap).padding(.bottom, 72)
+            .padding(.horizontal, space.colPad).padding(.top, space.partGap).padding(.bottom, PhonePlus.room)
         }
         .background(Kit.page)
         .accessibilityIdentifier("money-samples")
@@ -39,7 +39,7 @@ struct MoneySamplesPart: View {
         VStack(alignment: .leading, spacing: 4) {
             Button { show(e) } label: {
                 VStack(alignment: .leading, spacing: 8) {
-                    MoneyPicture(path: e.picture, icon: e.web != nil ? "globe" : "doc")
+                    MoneyPicture(path: e.picture, icon: e.web != nil ? "globe" : "doc", shape: Device.isPhone ? 2.8 : 1.7)
                     Text(e.title).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
                 }
                 .contentShape(Rectangle())
