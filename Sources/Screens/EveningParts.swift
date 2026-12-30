@@ -370,7 +370,13 @@ struct EveningTomorrow: View {
     var body: some View {
         let shown: [EveningPlan.Slot] = all ? e.slots : EveningPlan.first(e.slots)
         VStack(alignment: .leading, spacing: 4) {
-            heading
+            PagePart("Tomorrow", page: "shutdown", id: "tomorrow", count: e.head.isEmpty ? nil : e.head, startsOpen: true, gap: 4) { heading } content: { inside(shown) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("shutdown-tomorrow")
+    }
+
+    @ViewBuilder private func inside(_ shown: [EveningPlan.Slot]) -> some View {
             if e.slots.isEmpty {
                 Text("Nothing planned yet. The morning plan can draft it.").font(.nx(.callout)).foregroundStyle(Kit.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -386,9 +392,6 @@ struct EveningTomorrow: View {
                 .accessibilityLabel("\(e.slots.count - shown.count) more tomorrow")
                 .accessibilityIdentifier("shutdown-more")
             }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("shutdown-tomorrow")
     }
 
     /// (its words go under its name where they don't fit beside it)

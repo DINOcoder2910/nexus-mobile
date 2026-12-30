@@ -18,6 +18,9 @@ struct SchoolsList: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
     @State private var wide = !Device.isPhone
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact }
+    private let folds = PhoneFolds("apps")
 
     var body: some View {
         let model = page.model
@@ -38,7 +41,7 @@ struct SchoolsList: View {
                 Text("\(model.cap.text). \(page.season.sentence(applications: model.cap.n))")
                     .font(.nx(.footnote)).foregroundStyle(Kit.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, space.colPad).padding(.top, space.partGap).padding(.bottom, Device.isPhone ? 24 : 72)
+                    .padding(.horizontal, space.colPad).padding(.top, space.partGap).padding(.bottom, Device.isPhone ? PhonePlus.room : 72)
                     .framedRow(line: false)
                     .accessibilityIdentifier("apps-sum")
             }
@@ -54,6 +57,7 @@ struct SchoolsList: View {
     private func over(_ m: AppsModel) -> some View {
         Label("\(m.cap.text), over your limit", systemImage: "exclamationmark.triangle")
             .font(.nx(.footnote, .medium)).foregroundStyle(Theme.late)
+            .lineLimit(phone ? 1 : nil).minimumScaleFactor(0.8)
             .padding(.horizontal, space.colPad).padding(.top, 12)
             .accessibilityIdentifier("apps-over")
     }
@@ -68,7 +72,22 @@ struct SchoolsList: View {
     }
 
     @ViewBuilder private func group(_ g: SchoolGroups.Group) -> some View {
-        head(g).framedRow(line: false)
+        if phone { foldHead(g).framedRow(line: false) } else { head(g).framedRow(line: false) }
+        if isOpen(g) { lines(g) }
+    }
+
+    /// (what he looks for shows wherever it is)
+    private func isOpen(_ g: SchoolGroups.Group) -> Bool { !phone || !find.isEmpty || folds("schools \(g.id)").wrappedValue }
+
+    private func foldHead(_ g: SchoolGroups.Group) -> some View {
+        PhoneFold(g.kind.name, page: "apps", id: g.id, count: "\(g.lines.count)", held: folds("schools \(g.id)"), named: "apps-group-\(g.id)") {
+            if g.kind == .done { resultsButton }
+        } content: { EmptyView() }
+            .padding(.horizontal, space.colPad)
+            .padding(.top, 6)
+    }
+
+    @ViewBuilder private func lines(_ g: SchoolGroups.Group) -> some View {
         ForEach(g.lines) { l in
             SchoolRow(line: l, wide: wide, picked: isPicked(l)) { pick(.school(l.school.id)) }
                 .framedRow(from: SchoolRow.names(space), picked: isPicked(l) && !Device.isPhone)
@@ -86,25 +105,28 @@ struct SchoolsList: View {
             Text(g.kind.name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
             Text("\(g.lines.count)").font(.nx(.footnote)).foregroundStyle(Kit.muted).monospacedDigit()
             Spacer(minLength: 8)
-            if g.kind == .done {
-                Button(action: results) {
-                    HStack(spacing: 4) {
-                        Text(OfferTable.admits(page.model.applying).count > 1 ? "Compare offers" : "Results and offers")
-                        Image(systemName: "chevron.right").font(.nx(.caption2, .semibold))
-                    }
-                    .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
-                    .frame(minHeight: space.tap)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("apps-results-open")
-            }
+            if g.kind == .done { resultsButton }
         }
         .padding(.horizontal, space.colPad)
         .padding(.top, space.partGap - 6)
         .frame(minHeight: space.row)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("apps-group-\(g.id)")
+    }
+
+    private var resultsButton: some View {
+        Button(action: results) {
+            HStack(spacing: 4) {
+                Text(OfferTable.admits(page.model.applying).count > 1 ? "Compare offers" : "Results and offers").lineLimit(1)
+                Image(systemName: "chevron.right").font(.nx(.caption2, .semibold))
+            }
+            .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+            .frame(minHeight: space.tap)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityIdentifier("apps-results-open")
     }
 
     private func undated(_ u: Gate) -> some View {

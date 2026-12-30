@@ -110,8 +110,22 @@ struct ExamGroup<Rows: View>: View {
     var column: String?
     @ViewBuilder let rows: Rows
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
+    private let folds = PhoneFolds("exams")
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if Device.isPhone && across == .compact {
+            VStack(alignment: .leading, spacing: 0) {
+                PhoneFold(name, page: "exams", id: name, count: "\(count)", held: folds(name)) { EmptyView() }.padding(.horizontal, space.colPad)
+                if folds(name).wrappedValue { rows }
+            }
+            .padding(.top, 8)
+        } else {
+            whole
+        }
+    }
+
+    private var whole: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)

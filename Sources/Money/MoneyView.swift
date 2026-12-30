@@ -48,6 +48,7 @@ struct MoneyView: View {
             .task(id: store.snapshot.loadedAt) { await model.load(store) }
             .navigationDestination(item: $opened) { MoneyIdeaPage(model: model, id: $0.id) }
             .fullScreenCover(isPresented: $going) { MoneyGoThrough(model: model, list: model.page.look) }
+            .phoneName("Money")
             .toolbar { bar }
     }
 
@@ -190,6 +191,7 @@ struct MoneyView: View {
             }
             if let income = model.income { MoneyInSection(income: income, wide: width >= 720) }
         }
+        .contentMargins(.bottom, slim ? PhonePlus.room : 0, for: .scrollContent)
         .listStyle(.insetGrouped)
         .listSectionSpacing(space.partGap)
         .scrollContentBackground(.hidden)

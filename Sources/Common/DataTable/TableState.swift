@@ -78,7 +78,8 @@ final class TableState {
     private(set) var current: String
     /// the views he changed on screen without saving
     private var changed: [String: TableLook] = [:]
-    private var shut: [String: [String]] = [:]
+    /// (the iPhone keeps them between starts too: there every section stays as he left it)
+    private var shut: [String: [String]] = [:] { didSet { if Device.isPhone && !Self.test { UserDefaults.standard.set(shut, forKey: "table.\(page).shut") } } }
     var q = ""
     var asTable: Bool { didSet { keep(asTable ? "table" : nil, "look") } }
     var problem: String?
@@ -141,8 +142,6 @@ final class TableState {
     }
     func close<Row>(_ keys: [String], _ spec: TableSpec<Row>) {
         shut[at(spec)] = keys
-        // (on the iPhone what he folds stays folded on the next start too, as a PhoneFold does)
-        if Device.isPhone && !Self.test { UserDefaults.standard.set(shut, forKey: "table.\(page).shut") }
     }
     func toggle<Row>(_ key: String, _ spec: TableSpec<Row>) {
         var l = look(spec).shut

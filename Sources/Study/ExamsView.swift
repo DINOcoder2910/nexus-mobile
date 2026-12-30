@@ -77,6 +77,7 @@ private struct ExamsScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Exams")
         .navigationBarTitleDisplayMode(.inline)
+        .phoneName("Exams")
         .toolbar { bar(page) }
         .task(id: store.snapshot.loadedAt) { await model.load(store) }
         // (taken away, or sat now: nothing to stand beside the list any more)
@@ -284,7 +285,7 @@ private struct ExamsScreen: View {
                     LoadingNote(what: "Reading your exams").padding(space.colPad)
                 }
             }
-            .padding(.bottom, Device.isPhone ? 24 : 72)
+            .padding(.bottom, Device.isPhone ? PhonePlus.room : 72)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
         .accessibilityIdentifier("exams-list")

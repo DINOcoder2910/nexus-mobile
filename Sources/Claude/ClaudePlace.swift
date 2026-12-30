@@ -78,6 +78,7 @@ struct ClaudePlace: View {
 
     private var roomy: Bool { !Device.isPhone && size == .regular && !type.isAccessibilitySize }
     /// the tabs stand side by side in the bar; else one menu
+    private var phone: Bool { Device.isPhone && size == .compact }
     private var inRow: Bool { roomy && (width == 0 || width >= 760) }
     private var foot: Bool { roomy && width >= PanesPlan.wide && route.tab != .chats }
 
@@ -89,6 +90,7 @@ struct ClaudePlace: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationTitle("Claude")
             .navigationBarTitleDisplayMode(.inline)
+            .phoneName(route.tab == .today ? "Claude" : route.tab.label, id: "claude-tabs", hint: route.tab.label) { tabRows }
             .toolbar { bar }
             .task(id: store.snapshot.loadedAt) { await now.ensure(store) }
             .onAppear { if ClaudeChatSession.shared.laptopOpen != nil { route.tab = .chats } }
@@ -98,12 +100,12 @@ struct ClaudePlace: View {
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         // (the bar's one middle item, whatever the tab: a tab's own page puts nothing there)
-        ToolbarItem(placement: .principal) {
+        if !phone { ToolbarItem(placement: .principal) {
             HStack(spacing: 14) {
                 if inRow && width >= 1000 { Text("Claude").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink) }
                 if inRow { tabs } else { tabMenu }
             }
-        }
+        } }
         if inRow && width >= PanesPlan.wide && (route.tab == .today || route.tab == .jobs) {
             ToolbarItem(placement: .topBarTrailing) { ClaudeCost(now: now, short: width < 1000) }
         }
@@ -153,15 +155,17 @@ struct ClaudePlace: View {
         }
     }
 
-    private var tabMenu: some View {
-        Menu {
-            ForEach(ClaudePlaceTab.allCases) { t in
-                Button { route.pick(t) } label: {
-                    Label(t == .did && doneToday > 0 ? "\(t.label) (\(doneToday))" : t.label, systemImage: t == route.tab ? "checkmark" : t.icon)
-                }
-                .accessibilityIdentifier("claude-tab-\(t.rawValue)")
+    private var tabRows: some View {
+        ForEach(ClaudePlaceTab.allCases) { t in
+            Button { route.pick(t) } label: {
+                Label(t == .did && doneToday > 0 ? "\(t.label) (\(doneToday))" : t.label, systemImage: t == route.tab ? "checkmark" : t.icon)
             }
-        } label: {
+            .accessibilityIdentifier("claude-tab-\(t.rawValue)")
+        }
+    }
+
+    private var tabMenu: some View {
+        Menu { tabRows } label: {
             HStack(spacing: 5) {
                 Text(route.tab == .today ? "Claude" : route.tab.label).font(.nx(.headline, .semibold))
                 Image(systemName: "chevron.down").font(.nx(.caption2, .semibold))

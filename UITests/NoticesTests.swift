@@ -77,6 +77,9 @@ class NoticesPadTests: XCTestCase {
         openNotices()
         // Claude's brief stands here in short; the whole of it and what it did are in the Claude place (ClaudePlaceTests)
         let claude = el("notices-claude")
+        // (on the iPhone the brief is one line but in the morning, until it is read)
+        let line = app.buttons["fold-brief"].firstMatch
+        if phone, line.waitForExistence(timeout: 15), line.value as? String == "Closed" { line.tap() }
         XCTAssertTrue(claude.waitForExistence(timeout: 15), "no Open Claude by the brief")
         shot("1-claude-row")
         // the arrow by the moon; on the iPhone a line in the bar's ⋯

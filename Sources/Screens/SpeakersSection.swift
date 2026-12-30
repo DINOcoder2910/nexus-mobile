@@ -31,18 +31,19 @@ struct SpeakersSection: View {
     @State private var width: CGFloat = 0
     /// goes up with every press: an answer asked for before it is old news
     @State private var acts = 0
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact }
 
-    private var beside: CGFloat? { Speakers.sliderWidth(column: width, large: type.isAccessibilitySize).map { CGFloat($0) } }
+    /// (an iPhone has no room for both: a name broke in two beside its slider)
+    private var beside: CGFloat? { phone ? nil : Speakers.sliderWidth(column: width, large: type.isAccessibilitySize).map { CGFloat($0) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            head
-            if let p = problem {
-                said(p, bad: true).accessibilityIdentifier("speakers-error")
-            } else if let s = state {
-                rows(s)
+            if phone {
+                PhoneFold("Speakers", page: "home", id: "speakers", count: state?.playing.isEmpty == false ? "playing" : nil, trail: { buttons(short: true) }) { inside }
             } else {
-                LoadingNote(what: "Looking for speakers").padding(.vertical, 10)
+                head
+                inside
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -50,6 +51,16 @@ struct SpeakersSection: View {
         .task(id: pulls) { await load() }
         .task(id: state?.busy == true) { await follow() }
         .task(id: delay) { await sendDelay() }
+    }
+
+    @ViewBuilder private var inside: some View {
+            if let p = problem {
+                said(p, bad: true).accessibilityIdentifier("speakers-error")
+            } else if let s = state {
+                rows(s)
+            } else {
+                LoadingNote(what: "Looking for speakers").padding(.vertical, 10)
+            }
     }
 
     private func said(_ words: String, bad: Bool = false) -> some View {
@@ -398,7 +409,7 @@ private struct SpeakerRow: View {
         if !speaker.on {
             HomeItem(icon: icon, press: press, name: speaker.name, words: Speakers.words(speaker), bad: Speakers.wrong(speaker),
                      id: "speakers-state-" + speaker.id, open: open) {
-                Button("Play here", action: flip)
+                Button(Device.isPhone ? "Play" : "Play here", action: flip)
                     .softButton()
                     .lineLimit(1)
                     .fixedSize()

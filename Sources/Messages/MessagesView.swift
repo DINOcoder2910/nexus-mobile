@@ -38,6 +38,7 @@ struct MessagesView: View {
             }
         }
         .navigationTitle("Messages")
+        .phoneName("Messages")
         .toolbar {
             if msg.setUp {
                 ToolbarItem(placement: .primaryAction) {

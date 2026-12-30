@@ -54,6 +54,14 @@ class NoticesLookTests: XCTestCase {
         XCTAssertTrue(e.exists && e.isHittable, why)
     }
 
+    /// (on the iPhone the brief is one line but in the morning, until it is read)
+    func unfoldBrief() {
+        guard phone else { return }
+        let line = app.buttons["fold-brief"].firstMatch
+        reach(line, "no line for Claude's brief")
+        if line.value as? String == "Closed" { line.tap() }
+    }
+
     /// Something the bar has on the iPad and the iPhone keeps in its ⋯ (Focus modes, Clear).
     func inBar(_ id: String) -> XCUIElement {
         if phone {
@@ -92,6 +100,7 @@ class NoticesLookTests: XCTestCase {
         XCTAssertTrue(app.buttons["notice-done-remind"].firstMatch.waitForExistence(timeout: 5), "a picked reminder has no Done")
         XCTAssertTrue(app.buttons["notice-open-event"].firstMatch.waitForNonExistence(timeout: 5), "two have their buttons out")
         shot("picked" + end)
+        unfoldBrief()
         reach(app.buttons["notices-claude"].firstMatch, "no Claude's brief under Needs you", left: true)
         reach(el("notices-held"), "what Study held isn't one group")
         XCTAssertTrue(el("notices-held").label.contains("While Study was on"), el("notices-held").label)

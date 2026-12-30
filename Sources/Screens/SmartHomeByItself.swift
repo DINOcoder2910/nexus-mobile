@@ -13,22 +13,44 @@ struct SmartHomeByItself: View {
     /// a switch just pressed, until the hub has answered
     @State private var pressed: [String: Bool] = [:]
 
+    @Environment(\.horizontalSizeClass) private var across
+    private let folds = PhoneFolds("home")
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("By itself").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                if !status.lights.isEmpty && open != "new" {
-                    Button { withAnimation(Kit.snap) { open = "new" } } label: {
-                        Label("Add", systemImage: "plus").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
-                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Add a schedule")
-                    .accessibilityIdentifier("smarthome-add")
+            if Device.isPhone && across == .compact {
+                PhoneFold("By itself", page: "home", id: "itself", count: status.schedules.isEmpty ? nil : "\(status.schedules.count)", held: folds("itself"), trail: { addButton }) { inside }
+            } else {
+                HStack {
+                    Text("By itself").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 8)
+                    addButton
                 }
+                .frame(minHeight: 44)
+                inside
             }
-            .frame(minHeight: 44)
+        }
+        .padding(.horizontal, space.colPad)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitSurface()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("smarthome-itself")
+    }
+
+    @ViewBuilder private var addButton: some View {
+        if !status.lights.isEmpty && open != "new" {
+            Button { withAnimation(Kit.snap) { open = "new"; if Device.isPhone { folds("itself").wrappedValue = true } } } label: {
+                Label("Add", systemImage: "plus").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add a schedule")
+            .accessibilityIdentifier("smarthome-add")
+        }
+    }
+
+    @ViewBuilder private var inside: some View {
             if open == "new" {
                 HomeScheduleForm(status: status, was: nil, close: { open = nil }, save: add).padding(.vertical, 8)
             }
@@ -39,13 +61,6 @@ struct SmartHomeByItself: View {
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.vertical, 10)
                     .accessibilityIdentifier("smarthome-sched-none")
             }
-        }
-        .padding(.horizontal, space.colPad)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .kitSurface()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("smarthome-itself")
     }
 
     private func opens(_ id: String) -> Binding<Bool> {

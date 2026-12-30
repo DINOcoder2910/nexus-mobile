@@ -88,7 +88,9 @@ struct HomeItem<End: View, Fold: View>: View {
 
     private var said: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.nx(.body)).foregroundStyle(Kit.ink).lineLimit(2).accessibilityIdentifier(id)
+            Text(name).font(.nx(.body)).foregroundStyle(Kit.ink)
+                // (on an iPhone a name stays on its line beside the button)
+                .lineLimit(Device.isPhone ? 1 : 2).minimumScaleFactor(Device.isPhone ? 0.8 : 1).accessibilityIdentifier(id)
             if !words.isEmpty {
                 Text(words).font(.nx(.footnote)).foregroundStyle(bad ? Theme.soon : Kit.muted).lineLimit(2).accessibilityIdentifier(wordsID)
             }

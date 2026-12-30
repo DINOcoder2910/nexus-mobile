@@ -31,6 +31,31 @@ extension View {
     }
 }
 
+private struct PhoneMenuName<Choices: View>: ViewModifier {
+    let title: String
+    let id: String?
+    let hint: String?
+    let taken: CGFloat
+    let choices: Choices
+    @Environment(\.horizontalSizeClass) private var size
+
+    func body(content: Content) -> some View {
+        if Device.isPhone && size == .compact {
+            content.phoneHead(title, id: id, hint: hint, taken: taken) { choices }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// The same, opening a menu.
+    func phoneName<Choices: View>(_ title: String, id: String? = nil, hint: String? = nil, taken: CGFloat = 112,
+                                  @ViewBuilder menu: () -> Choices) -> some View {
+        modifier(PhoneMenuName(title: title, id: id, hint: hint, taken: taken, choices: menu()))
+    }
+}
+
 /// A page whose name stands on it (a long one, or one he can write): the iPhone's bar doesn't say it a second time.
 struct NameOnPage: ViewModifier {
     func body(content: Content) -> some View {

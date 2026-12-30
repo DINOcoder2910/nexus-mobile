@@ -13,6 +13,8 @@ struct MistakesView: View {
     @Environment(NexusStore.self) private var store
     @State private var stack: MistakeStack.Stack?
     @State private var loaded = false
+    @Environment(\.horizontalSizeClass) private var size
+    private let folds = PhoneFolds("mistakes")
 
     var body: some View {
         BankTabList(on: practise != nil) {
@@ -28,25 +30,27 @@ struct MistakesView: View {
                 }
                 if !s.items.isEmpty {
                     Section {
-                        ForEach(s.items) { i in
-                            NavigationLink { BankQuestionView(workstreamId: workstreamId, paper: i.paper, q: i.q) } label: { itemRow(i) }
-                                .accessibilityIdentifier("mistake-row")
+                        if folds.shows("questions", size) {
+                            ForEach(s.items) { i in
+                                NavigationLink { BankQuestionView(workstreamId: workstreamId, paper: i.paper, q: i.q) } label: { itemRow(i) }
+                                    .accessibilityIdentifier("mistake-row")
+                            }
                         }
                     } header: {
-                        SectionTitle(title: "Questions")
+                        FoldTitle("Questions", held: folds("questions"))
                     }
                 }
                 if !s.redos.isEmpty { redoSection(s) }
                 if !s.ownPages.isEmpty {
                     Section {
-                        ForEach(Array(s.ownPages.enumerated()), id: \.offset) { _, g in
+                        if folds.shows("own", size) { ForEach(Array(s.ownPages.enumerated()), id: \.offset) { _, g in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(g.count) \(g.label)")
                                 if !g.sub.isEmpty { Text(g.sub).font(.nx(.caption)).foregroundStyle(Kit.muted) }
                             }
-                        }
+                        } }
                     } header: {
-                        SectionTitle(title: "On the subject's own pages")
+                        FoldTitle("On the subject's own pages", held: folds("own"))
                     }
                 }
             } else if !loaded {

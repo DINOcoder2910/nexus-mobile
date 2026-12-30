@@ -7,7 +7,11 @@ struct NoticesBrief: View {
     let open: () -> Void
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
     private var now: ClaudeNow { .shared }
+    /// (iPhone) the last brief he had open here, and what he pressed since the page came up
+    @AppStorage("notices.brief.read") private var readBrief = ""
+    @State private var pressed: Bool?
 
     private var sweep: ClaudeNow.Sweep? {
         guard let s = now.sweep, s.day == store.today, !s.headline.isEmpty else { return nil }
@@ -24,10 +28,37 @@ struct NoticesBrief: View {
         return l.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
+    private var name: String { sweep.map { ClaudeJobs.briefName(day: $0.day, slot: $0.slot, today: store.today) } ?? "Claude’s brief" }
+    private var key: String { sweep.map { "\($0.day) \($0.slot)" } ?? "" }
+    /// In the morning the brief stands open until he has read it; after that it is its one line.
+    private var isOpen: Bool { pressed ?? (!key.isEmpty && key != readBrief && Calendar.current.component(.hour, from: .now) < 12) }
+
     var body: some View {
+        if Device.isPhone && across == .compact { folded } else { whole }
+    }
+
+    private var folded: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PhoneFold(name, page: "notices", id: "brief", count: isOpen ? nil : sweep?.headline,
+                      held: Binding(get: { isOpen }, set: { now in pressed = now; readBrief = key })) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let sweep { Text(sweep.headline).font(.nx(.callout)).foregroundStyle(Kit.ink) }
+                    if now.read && !line.isEmpty { Text(line).font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                    Button("Open Claude", action: open).buttonStyle(NoticeButton()).accessibilityIdentifier("notices-claude")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 8)
+                .onDisappear { if !key.isEmpty { readBrief = key } }
+            }
+        }
+        .padding(.horizontal, space.colPad)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var whole: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: 8) {
-                SectionTitle(title: sweep.map { ClaudeJobs.briefName(day: $0.day, slot: $0.slot, today: store.today) } ?? "Claude’s brief")
+                SectionTitle(title: name)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button("Open Claude", action: open).buttonStyle(NoticeButton()).accessibilityIdentifier("notices-claude")

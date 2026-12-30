@@ -118,3 +118,30 @@ public enum DayLine {
         return said.isEmpty ? "Goals for the week" : said.joined(separator: " · ")
     }
 }
+
+/// Which sections he opened or shut on a page whose sections come and go. The ones pressed last are kept.
+public struct PressedFolds: Equatable, Sendable {
+    private var kept: [(id: String, open: Bool)]
+    static let keeps = 60
+
+    public init(text: String) {
+        kept = text.split(separator: "\n").compactMap { line in
+            guard let sign = line.first, sign == "+" || sign == "-", line.count > 1 else { return nil }
+            return (String(line.dropFirst()), sign == "+")
+        }
+    }
+
+    public var text: String { kept.map { ($0.open ? "+" : "-") + $0.id }.joined(separator: "\n") }
+
+    /// What he left it as; nil: he never pressed it.
+    public func open(_ id: String) -> Bool? { kept.last { $0.id == id }?.open }
+
+    public mutating func set(_ id: String, open: Bool) {
+        let one = id.replacingOccurrences(of: "\n", with: " ")
+        kept.removeAll { $0.id == one }
+        kept.append((one, open))
+        if kept.count > Self.keeps { kept.removeFirst(kept.count - Self.keeps) }
+    }
+
+    public static func == (a: PressedFolds, b: PressedFolds) -> Bool { a.text == b.text }
+}

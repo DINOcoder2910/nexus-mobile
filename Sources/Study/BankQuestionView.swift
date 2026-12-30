@@ -10,6 +10,7 @@ import NexusCore
 struct BankQuestionView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
+    private let folds = PhoneFolds("bank-question")
     let workstreamId: String
     let paper: String
     @State var q: String
@@ -65,6 +66,7 @@ struct BankQuestionView: View {
         }
         .navigationTitle(d?.label ?? BankRow.qName(q))
         .navigationBarTitleDisplayMode(.inline)
+        .phoneName(d?.label ?? BankRow.qName(q), taken: 210)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { go(order, i - 1) } label: { Label("Previous question", systemImage: "chevron.up") }
@@ -268,13 +270,14 @@ struct BankQuestionView: View {
                 BankAsk(paper: paper, title: BoardOpening.name(paper), q: q, unit: r.topics.first, marks: r.marks ?? 0, marked: mark == "done" || mark == "hard")
             }
             Section {
-                fixRows(r)
+                if folds.shows("fix", size, startsOpen: false) { fixRows(r) }
             } header: {
-                SectionTitle(title: "Sorted wrong? Change it")
+                FoldTitle("Sorted wrong? Change it", held: folds("fix", startsOpen: false))
             } footer: {
-                Text("Your change is kept when the laptop sorts the paper again.")
+                if folds.shows("fix", size, startsOpen: false) { Text("Your change is kept when the laptop sorts the paper again.") }
             }
         }
+        .contentMargins(.bottom, Device.isPhone ? PhonePlus.room : 0, for: .scrollContent)
         .listStyle(.insetGrouped)
     }
 
