@@ -53,9 +53,9 @@ final class ParityPhoneTests: XCTestCase {
         week.tap()
         sleep(2)
         shot("phone-week")
-        // the next week
-        let later = app.buttons["Later"].firstMatch
-        if later.exists && later.isHittable { later.tap() } else { app.swipeLeft() }
+        // the next week, and the way back
+        app.swipeLeft()
+        XCTAssertTrue(app.navigationBars.buttons["Today"].waitForExistence(timeout: 5), "a swipe didn't go to the next week, or nothing leads back to today")
         sleep(2)
         shot("phone-week-next")
     }

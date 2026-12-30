@@ -130,8 +130,8 @@ class FourViewsTests: XCTestCase {
         let menu = el("calendar-view")
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
         // lets the calendar-access monitor answer, if iOS asks. On the bar: a tap on the app itself landed on Monday's heading in the
-        // iPad's Week and opened Monday; and on the bar's empty part: at 0.35 the iPhone has Lanes, which opens the Planner
-        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.93 : 0.35, dy: 0.5)).tap()
+        // iPad's Week and opened Monday; and on the bar's empty part: the iPhone has the date at its left and two buttons at its right
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.6 : 0.35, dy: 0.5)).tap()
         sleep(1)
         menu.tap()
         sleep(1)
@@ -146,6 +146,7 @@ class FourViewsTests: XCTestCase {
             app.buttons.matching(NSPredicate(format: "identifier == 'cal-allday-task' AND label CONTAINS %@", words)).firstMatch
         }
         // (the band shows three lines at most: all of them, for these two looks)
+        app.openAllDayLine()
         if el("cal-allday-more").exists { el("cal-allday-more").tap(); sleep(1) }
         XCTAssertFalse(allDay("Q1–5").exists, "Q1–5's deadline is in the all-day strip too")
         // the Redox worksheet has no time, so it has no block: its deadline stays in the strip

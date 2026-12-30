@@ -54,7 +54,8 @@ class CalendarLayoutTests: DayLoadTests {
         XCTAssertGreaterThan(all("cal-open").count, 0, "the open time didn't come back")
 
         view("Week")
-        XCTAssertTrue(el("cal-range").exists, "the bar doesn't say which days these are")
+        // (on the iPhone the words are inside the button that opens the month)
+        XCTAssertTrue(el("cal-range").exists || (phone && !el("cal-left").label.isEmpty), "the bar doesn't say which days these are")
         shot("layout-week-\(mode)")
         XCTAssertEqual(all("cal-ribbon").count, 7, "the week isn't seven days")
         flip("cal-show-weekends")

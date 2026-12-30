@@ -41,10 +41,12 @@ class StretchTests: XCTestCase {
 
     func go(_ place: String) {
         if phone && (place == "Calendar" || place == "Today") {
+            app.footBack()
             let tab = app.tabBars.buttons[place].firstMatch
             XCTAssertTrue(tab.waitForExistence(timeout: 15), "no \(place) tab")
             tab.tap()
         } else if phone {
+            app.footBack()
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
             more.tap()
@@ -204,6 +206,7 @@ class StretchTests: XCTestCase {
     func calendar(_ mode: String) {
         go("Calendar")
         view("Week")
+        app.openAllDayLine()
         see(name("Math IA", 0, 4), "the Calendar's Week has no bar")
         shot("working-on-calendar-week-\(mode)")
         view("Month")
