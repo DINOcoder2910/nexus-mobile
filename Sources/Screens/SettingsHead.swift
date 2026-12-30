@@ -304,27 +304,43 @@ struct SettingsList: View {
     let open: String?
     let pick: ((String) -> Void)?
     @Environment(\.space) private var space
+    @Environment(\.horizontalSizeClass) private var across
+    /// the iPhone's parts, kept as he left them (a search shows what it finds without them: SettingsView)
+    private let folds = PhoneFolds("settings")
+    private var phone: Bool { pick == nil && Device.isPhonePage(across) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: space.partGap) {
+        VStack(alignment: .leading, spacing: phone ? 8 : space.partGap) {
             if needs > 0 { needsRow }
             ForEach(groups) { g in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(g.name).font(.nx(pick == nil ? .headline : .footnote, pick == nil ? .semibold : .medium))
-                        .foregroundStyle(pick == nil ? Kit.ink : Kit.muted)
-                        .padding(.horizontal, pick == nil ? 0 : 12).padding(.bottom, 4)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("settings-part-" + g.name)
-                    ForEach(g.keys, id: \.self) { key in
-                        row(key)
-                        if pick == nil && key != g.keys.last {
-                            Rectangle().fill(Kit.line).frame(height: 1).padding(.leading, 38)
-                        }
+                    if phone {
+                        // shut, it still says that something in it needs him
+                        let asks: Int = g.keys.filter { marks[$0]?.needs == true }.count
+                        let held: Binding<Bool> = folds(g.name)
+                        FoldHead(g.name, count: held.wrappedValue || asks == 0 ? "\(g.keys.count)" : "\(asks) needs you", id: "settings-part-" + g.name, held: held)
+                        if held.wrappedValue { rows(g) }
+                    } else {
+                        Text(g.name).font(.nx(pick == nil ? .headline : .footnote, pick == nil ? .semibold : .medium))
+                            .foregroundStyle(pick == nil ? Kit.ink : Kit.muted)
+                            .padding(.horizontal, pick == nil ? 0 : 12).padding(.bottom, 4)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("settings-part-" + g.name)
+                        rows(g)
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func rows(_ g: SettingsGroups.Group) -> some View {
+        ForEach(g.keys, id: \.self) { key in
+            row(key)
+            if pick == nil && key != g.keys.last {
+                Rectangle().fill(Kit.line).frame(height: 1).padding(.leading, 38)
+            }
+        }
     }
 
     private var needsRow: some View {
