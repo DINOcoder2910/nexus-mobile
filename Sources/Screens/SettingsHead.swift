@@ -102,12 +102,16 @@ struct SettingsLook: DynamicProperty {
 struct SettingsTitle: View {
     let name: String
     let about: String?
+    @Environment(\.horizontalSizeClass) private var across
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(name).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("settings-title")
+            // (the iPhone's bar has the name)
+            if !(Device.isPhone && across == .compact) {
+                Text(name).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("settings-title")
+            }
             if let about {
                 Text(about).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                     .accessibilityIdentifier("settings-about-line")
@@ -169,7 +173,7 @@ struct SettingsNeedsList: View {
             // (a form's words start 20 points into its row, 40 in all: beside the list the title stays put from page to page. Not a form
             // itself: a row there takes every link in it for its own)
             .frame(maxWidth: 820)
-            .padding(.horizontal, wide ? 40 : space.colPad).padding(.vertical, space.partGap)
+            .padding(.horizontal, wide ? 40 : space.colPad).padding(.top, wide ? space.partGap : 4).padding(.bottom, space.partGap)
             .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("settings-needs")
@@ -180,6 +184,7 @@ struct SettingsNeedsList: View {
 struct SettingsNeedsPage: View {
     @State var clashes: Int?
     private let look = SettingsLook()
+    @Environment(\.horizontalSizeClass) private var across
 
     var body: some View {
         let facts = look.facts(clashes: clashes)
@@ -188,7 +193,8 @@ struct SettingsNeedsPage: View {
             .background(Kit.page)
             .navigationTitle("Needs you")
             .navigationBarTitleDisplayMode(.inline)
-            .titleOnScroll("Needs you")
+            .titleOnScroll("Needs you", on: !(Device.isPhone && across == .compact))
+            .phoneName("Needs you", wordsId: "settings-title", taken: 24)
             .task { clashes = ShortcutConflicts.errorCount(ShortcutConflicts.compute(ShortcutCenter.shared.ipad)) }
     }
 }

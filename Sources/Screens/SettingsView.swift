@@ -38,6 +38,7 @@ struct SettingsView: View {
         .background(Kit.page)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Settings")
+        .phoneName("Settings", taken: 24)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $find, placement: Device.isPhone ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "Find a setting")
         // ⌘K's settings + Tab: the words it was opened with
@@ -103,12 +104,17 @@ struct SettingsView: View {
 /// One section on a page of its own.
 struct SettingsPage: View {
     let key: String
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact }
 
     var body: some View {
         SettingsForm(section: key)
+            // (a form's own room above it left a hand's width of nothing under the bar)
+            .contentMargins(.top, phone ? 4 : nil, for: .scrollContent)
             .navigationTitle(SettingsFind.name(of: key))
             .navigationBarTitleDisplayMode(.inline)
-            .titleOnScroll(SettingsFind.name(of: key))
+            .titleOnScroll(SettingsFind.name(of: key), on: !phone)
+            .phoneName(SettingsFind.name(of: key), wordsId: "settings-title", taken: 24)
     }
 }
 
@@ -116,13 +122,15 @@ struct SettingsPage: View {
 struct SettingsForm: View {
     private let keys: Set<String>
     private let titled: String?
+    @Environment(\.horizontalSizeClass) private var across
+    private var phone: Bool { Device.isPhone && across == .compact }
 
     init(keys: Set<String>) { self.keys = keys; titled = nil }
     init(section: String) { keys = [section]; titled = section }
 
     var body: some View {
         Form {
-            if let titled {
+            if let titled, !phone || SettingsGroups.about(titled, device: Device.name) != nil {
                 Section {
                     SettingsTitle(name: SettingsFind.name(of: titled), about: SettingsGroups.about(titled, device: Device.name))
                         .listRowBackground(Color.clear)
