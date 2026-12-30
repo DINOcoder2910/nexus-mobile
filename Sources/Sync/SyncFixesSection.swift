@@ -7,7 +7,7 @@ import SwiftUI
 struct SyncFixesSection: View {
     let fixes: [Fix]
 
-    struct Fix: Identifiable, Equatable { var id: String; var words: String; var line: String; var left: Bool }
+    struct Fix: Identifiable, Equatable { var id: String; var words: String; var line: String; var left: Bool; var at = ""; var undone = false }
 
     var body: some View {
         if !fixes.isEmpty {
@@ -33,7 +33,7 @@ struct SyncFixesSection: View {
     }
 
     /// both logs, the last 14 days, newest first (a fix undone on the laptop says so)
-    static func load(folder: URL) async -> [Fix] {
+    static func load(folder: URL, limit: Int = 10) async -> [Fix] {
         if testing { return sample }
         return await Task.detached(priority: .utility) { () -> [Fix] in
             var lines: [[String: Any]] = []
@@ -43,12 +43,12 @@ struct SyncFixesSection: View {
                     if let d = l.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] { lines.append(o) }
                 }
             }
-            return rows(lines, now: Date())
+            return rows(lines, now: Date(), limit: limit)
         }.value
     }
 
     /// the rows from the logs' lines (exposed for a test)
-    nonisolated static func rows(_ lines: [[String: Any]], now: Date) -> [Fix] {
+    nonisolated static func rows(_ lines: [[String: Any]], now: Date, limit: Int = 10) -> [Fix] {
         let undone = Set(lines.compactMap { $0["undid"] as? String })
         let since = now.addingTimeInterval(-14 * 86_400)
         var out: [(Date, Fix)] = []
@@ -57,9 +57,9 @@ struct SyncFixesSection: View {
             let by = (l["by"] as? String) == "hub" ? "the hub" : "the laptop"
             var line = "\(by), \(d.formatted(.relative(presentation: .named)))"
             if undone.contains(at) { line += " · undone" }
-            out.append((d, Fix(id: "\(at) \(l["file"] as? String ?? "")", words: words, line: line, left: (l["how"] as? String) == "left")))
+            out.append((d, Fix(id: "\(at) \(l["file"] as? String ?? "")", words: words, line: line, left: (l["how"] as? String) == "left", at: at, undone: undone.contains(at))))
         }
-        return out.sorted { $0.0 > $1.0 }.prefix(10).map(\.1)
+        return out.sorted { $0.0 > $1.0 }.prefix(limit).map(\.1)
     }
 
     nonisolated static func date(_ iso: String) -> Date? {
