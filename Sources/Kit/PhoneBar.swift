@@ -54,3 +54,33 @@ struct PhoneFolds: DynamicProperty {
                        })
     }
 }
+
+/// The name over a List's section: on the iPhone it folds what is under it (`held`: PhoneFolds), elsewhere the plain title. The rows
+/// ask `PhoneFolds.shows`.
+struct FoldTitle: View {
+    let title: String
+    var count: Int?
+    let held: Binding<Bool>
+    @Environment(\.horizontalSizeClass) private var size
+
+    init(_ title: String, count: Int? = nil, held: Binding<Bool>) {
+        self.title = title
+        self.count = count
+        self.held = held
+    }
+
+    var body: some View {
+        if Device.isPhone && size == .compact {
+            PhoneFold(title, page: "", id: title, count: count.map { "\($0)" }, held: held) { EmptyView() }.textCase(nil)
+        } else {
+            SectionTitle(title: title, count: count)
+        }
+    }
+}
+
+extension PhoneFolds {
+    /// Whether a section shows: always, but for one he shut on the iPhone.
+    func shows(_ id: String, _ size: UserInterfaceSizeClass?, startsOpen: Bool = true) -> Bool {
+        !(Device.isPhone && size == .compact) || self(id, startsOpen: startsOpen).wrappedValue
+    }
+}

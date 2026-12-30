@@ -29,6 +29,7 @@ struct TravelView: View {
         }
         .background(Kit.page)
         .navigationTitle("Travel")
+        .phoneBar("Travel", taken: 60)
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
     }

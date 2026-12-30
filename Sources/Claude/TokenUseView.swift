@@ -17,6 +17,9 @@ struct TokenUseView: View {
 
     private static let views = [("areas", "Areas"), ("jobs", "Jobs"), ("kinds", "Kinds of work"), ("models", "Models"), ("devices", "Computers")]
 
+    @Environment(\.horizontalSizeClass) private var size
+    private let folds = PhoneFolds("tokens")
+
     var body: some View {
         List {
             if let l = live { liveSection(l) }
@@ -62,10 +65,10 @@ struct TokenUseView: View {
                         }
                     }
                 } header: {
-                    Text("Last 30 days")
+                    if Device.isPhone { SectionTitle(title: "Last 30 days") } else { Text("Last 30 days") }
                 }
-                Section("Where it comes from") {
-                    ForEach(o.sources) { s in
+                Section {
+                    if folds.shows("sources", size) { ForEach(o.sources) { s in
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
                                 Text(s.label).font(.nx(.callout))
@@ -77,11 +80,13 @@ struct TokenUseView: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("tokens.source")
-                    }
+                    } }
+                } header: {
+                    if Device.isPhone { FoldTitle("Where it comes from", held: folds("sources")) } else { Text("Where it comes from") }
                 }
                 if let audit, !audit.findings.isEmpty {
                     Section {
-                        ForEach(audit.findings) { f in
+                        if folds.shows("audit", size) { ForEach(audit.findings) { f in
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack {
                                     Text(f.title).font(.nx(.callout, .semibold))
@@ -93,9 +98,10 @@ struct TokenUseView: View {
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("tokens.finding")
-                        }
+                        } }
                     } header: {
-                        Text("Audit" + (audit.at.isEmpty ? "" : ", \(audit.at)"))
+                        let name: String = "Audit" + (audit.at.isEmpty ? "" : ", \(audit.at)")
+                        if Device.isPhone { FoldTitle(name, held: folds("audit")) } else { Text(name) }
                     } footer: {
                         Text("Weekly by itself on the G14, or ask Claude for one any time.")
                     }
@@ -113,6 +119,8 @@ struct TokenUseView: View {
             }
         }
         .navigationTitle("Token use")
+        .phoneBar("Token use", taken: 60)
+        .contentMargins(.bottom, Device.isPhone ? PhonePlus.room : 0, for: .scrollContent)
         .task { load() }
         .refreshable { load() }
         // the live view keeps itself current: read live.json again each minute while this is open

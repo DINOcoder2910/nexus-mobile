@@ -22,6 +22,7 @@ struct BankTarget: Hashable, Identifiable {
 struct BankView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
+    private let folds = PhoneFolds("bank")
     let workstreamId: String
     /// One paper only (its questions), or every paper.
     var paper: String?
@@ -140,6 +141,7 @@ struct BankView: View {
         }
         .navigationTitle(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank")
         .navigationBarTitleDisplayMode(.inline)
+        .phoneBar(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank", taken: 156)
         .studyRefresh(store)
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task(id: StudyLibrary.shared.study(workstreamId)?.sheets.sheets.count ?? -1) { lib.refresh(workstreamId, store: store) }
@@ -279,6 +281,7 @@ struct BankView: View {
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 1)
             .environment(\.defaultMinListHeaderHeight, 1)
+            .contentMargins(.bottom, Device.isPhone ? PhonePlus.room : 0, for: .scrollContent)
             .background(Kit.page)
             // back from a board opened from this list: at the question again
             .onChange(of: rows.map(\.id)) { _, ids in backAt(ids, proxy) }
@@ -414,13 +417,13 @@ struct BankView: View {
         if groups.isEmpty { SwiftUI.Section { ForEach(rows) { r in card(r) } }.listSectionSeparator(.hidden) }
         // sorted by question number or unit: a section for each, headed by it, with how many
         ForEach(groups, id: \.key) { g in
-            SwiftUI.Section { ForEach(g.rows) { r in card(r) } } header: { groupHead(g) }
+            SwiftUI.Section { if folds.shows(g.key, size) { ForEach(g.rows) { r in card(r) } } } header: { groupHead(g) }
                 .listSectionSeparator(.hidden)
         }
     }
 
     private func groupHead(_ g: QGroup) -> some View {
-        SectionTitle(title: g.title, count: g.rows.count)
+        FoldTitle(g.title, count: g.rows.count, held: folds(g.key))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("bank-q-head-" + g.key)
             .textCase(nil)

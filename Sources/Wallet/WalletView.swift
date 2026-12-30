@@ -88,6 +88,7 @@ struct WalletView: View {
     private var over: some View {
         page
         .navigationTitle("Wallet")
+        .phoneBar("Wallet")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if hasPlace && slim { bar } }
         .sheet(item: $sheet, onDismiss: sheetWent) { over in
