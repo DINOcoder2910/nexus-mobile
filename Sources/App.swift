@@ -1640,7 +1640,8 @@ struct RootView: View {
     enum PhoneTab: Hashable { case today, calendar, study, subjects, go }
 
     private var phoneTabs: some View {
-        TabView(selection: $tab) {
+        // (a press on a tab, the one that shows too, brings the foot back: the system opens its shrunken bar then)
+        TabView(selection: Binding(get: { tab }, set: { tab = $0; PhoneFootState.shared.reset() })) {
             phoneStack(.today, $todayPath) { screenView(.today, go: { todayPath.append($0) }) }
                 .tabItem { Label("Today", systemImage: "sun.max") }
                 .tag(PhoneTab.today)
@@ -1668,7 +1669,9 @@ struct RootView: View {
             .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
             .tag(PhoneTab.go)
         }
+        .modifier(ShrinkingTabBar())
         .overlay(alignment: .bottom) { sidewaysFoot }
+        .overlay { shrunkenFoot }
         // a link in something over the tabs (an open task's Linked rows) opens on the tab that shows, with Back to where you were
         .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
             if let s = n.userInfo?["screen"] as? Screen { pushOnPhone(s) }
@@ -1717,7 +1720,7 @@ struct RootView: View {
                 }
         }
         // (on its side the iPhone has them on the tab bar's own row, over the whole tab view: PhoneSideways)
-        .overlay(alignment: .bottomTrailing) { if !PhoneSideways.on(tall) { phoneAdd(which, path.wrappedValue).padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84)) } }
+        .overlay(alignment: .bottomTrailing) { if !PhoneSideways.on(tall) { FootPlace(low: false) { phoneAdd(which, path.wrappedValue) }.padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84)) } }
         .overlay(alignment: .bottomLeading) { phonePills(which, path.wrappedValue) }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
         .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); LivePill(); SlidingUndoBar() }.padding(.bottom, path.wrappedValue.last == .browser ? PhoneBrowser.barRoom : 0) }
@@ -1742,16 +1745,7 @@ struct RootView: View {
         if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && !ownAdd(path.last) && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
             // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
             // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
-            Button { addFrom(which, path.last) } label: {
-                Image(systemName: "plus")
-                    .font(.nx(.title2, .semibold))
-                    .foregroundStyle(Kit.onAccent)
-                    .frame(width: 56, height: 56)
-                    .background(Theme.accent, in: Circle())
-                    .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
-            }
-            .accessibilityLabel("Capture")
-            .accessibilityIdentifier("phone-add")
+            PhonePlus(label: "Capture", id: "phone-add") { addFrom(which, path.last) }
             .contextMenu {
                 Button { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) } label: { Label("Photo", systemImage: "camera") }
                     .accessibilityIdentifier("phone-sortit")
@@ -1780,7 +1774,6 @@ struct RootView: View {
             }
             .padding(.leading, 16)
             .padding(.trailing, 92)
-            .padding(.bottom, which == .calendar ? 56 : 0)
             .modifier(AboveUndoBar(rest: 22, lifted: 88))
             .animation(.snappy, value: recording)
         }
@@ -1805,6 +1798,25 @@ struct RootView: View {
                 phoneAdd(tab, path)
             }
             .padding(.horizontal, 12)
+        }
+    }
+
+    /// The + beside the shrunken tab bar, over the whole tab view: inside a tab the bar would take its presses. The Calendar's own +
+    /// too, which asks the Calendar for its new event.
+    @ViewBuilder
+    private var shrunkenFoot: some View {
+        if !PhoneSideways.on(tall) {
+            let path = phonePath(tab)
+            FootPlace(low: true) {
+                if tab == .calendar && path.isEmpty {
+                    if !KeyboardWatch.shared.up { PhonePlus(label: "New event", id: "cal-new-event") { PhoneFootState.shared.newEvents += 1 } }
+                } else {
+                    phoneAdd(tab, path)
+                }
+            }
+            .padding(.trailing, 18).padding(.bottom, 22)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .ignoresSafeArea(.container, edges: .bottom)
         }
     }
 
@@ -1879,8 +1891,20 @@ private struct PhoneFoot: ViewModifier {
         }
     }
 
+    /// the Calendar says itself which of its scroll views moves the foot
+    private var feedsItself: Bool { top == .calendar || (top == nil && tab == .calendar) }
+
+    @ViewBuilder
+    private func fed(_ content: Content) -> some View {
+        if feedsItself { content } else { content.feedsPhoneFoot() }
+    }
+
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
+        fed(content)
+        .environment(\.overPhoneFoot, true)
+        .onAppear { PhoneFootState.shared.reset() }
+        .onChange(of: tall) { _, _ in PhoneFootState.shared.reset() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             // (on its side only a recording stands over the page)
             let low: Bool = PhoneSideways.on(tall) && RecordingService.shared.active == nil
             Color.clear.frame(height: bare || low || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)

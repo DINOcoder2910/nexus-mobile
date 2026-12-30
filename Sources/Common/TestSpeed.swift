@@ -1,4 +1,5 @@
 import SwiftUI
+import NexusCore
 
 /// The app holds still in the simulator, which only the UI tests use: they wait for every animation to end before each press, and those
 /// waits were a quarter of their time (Dec 2026). `-NexusTestMotion` keeps the animations, for a test about one. Nothing here is
@@ -22,6 +23,8 @@ enum TestSpeed {
             UserDefaults.standard.set(args[i + 1], forKey: "testFreshDone")
             try? FileManager.default.removeItem(at: FolderAccess.defaultFolder)
             WalletTest.clear()
+            // what was folded or open on the iPhone's pages (PhonePage.swift)
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(PhonePage.foldPrefix) { UserDefaults.standard.removeObject(forKey: key) }
         }
         if WalletTest.none { WalletTest.clear() }
         #endif

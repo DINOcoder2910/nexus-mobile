@@ -1,0 +1,425 @@
+import NexusCore
+import SwiftUI
+
+// The parts every iPhone screen is made of (Dec 30 2026, "so crowded and nothing is collapsible"): one bar with the page's name in
+// it, sections that fold and stay as he left them, one quiet line under the bar, the week as a strip, and a foot that steps aside
+// while he reads down. What they decide without drawing is NexusCore's PhonePage. The iPad doesn't use them.
+
+// MARK: the bar
+
+/// Gives its one child no more than `width` (a bar asks an item for its ideal width, so a long name would push the buttons off).
+private struct AtMost: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let s = subviews.first else { return .zero }
+        let whole = s.sizeThatFits(.unspecified)
+        let least = min(whole.width, width, proposal.width ?? width)
+        return CGSize(width: least, height: whole.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+private struct PhoneHead<Choices: View>: ViewModifier {
+    let title: String
+    var id: String?
+    var wordsId: String?
+    var hint: String?
+    /// The room the buttons at the right take.
+    let taken: CGFloat
+    var press: (() -> Void)?
+    var step: ((Int) -> Void)?
+    var choices: Choices?
+    @Environment(\.isPresented) private var pushed
+    /// (read so the room is counted again when the iPhone is turned)
+    @Environment(\.verticalSizeClass) private var tall
+
+    private var room: CGFloat {
+        _ = tall
+        return max(120, UIScreen.main.bounds.width - 32 - (pushed ? 52 : 0) - taken)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            // (the page's navigationTitle still names it for Back and VoiceOver; the bar doesn't draw it a second time)
+            .titleOnPage()
+            .toolbar {
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarLeading) { head }.sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarLeading) { head }
+                }
+            }
+    }
+
+    private var head: some View {
+        AtMost(width: room) { pressable }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    @ViewBuilder
+    private var pressable: some View {
+        if let press {
+            Button(action: press) { words(chevron: true) }
+                .buttonStyle(.plain)
+                .accessibilityHint(hint ?? "")
+                .accessibilityIdentifier(id ?? "phone-head")
+                .modifier(StepActions(step: step))
+        } else if let choices {
+            Menu { choices } label: { words(chevron: true) }
+                .buttonStyle(.plain)
+                .accessibilityHint(hint ?? "")
+                .accessibilityIdentifier(id ?? "phone-head")
+        } else {
+            words(chevron: false).accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private func words(chevron: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(title).font(.nx(size: 24, .bold, display: true)).foregroundStyle(Kit.ink)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityIdentifier(wordsId ?? "phone-head-words")
+            if chevron {
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.muted)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// VoiceOver's way to go a day or a week on, where a finger swipes.
+private struct StepActions: ViewModifier {
+    let step: ((Int) -> Void)?
+    func body(content: Content) -> some View {
+        if let step {
+            content.accessibilityAction(named: "Earlier") { step(-1) }.accessibilityAction(named: "Later") { step(1) }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// The page's name, large, in the bar's own row (after Back). With `press` it is a button with a small chevron. Beside
+    /// `.navigationTitle`. `taken`: the width of the buttons at the right (two icons unless said), which the name never pushes off.
+    func phoneHead(_ title: String, id: String? = nil, wordsId: String? = nil, hint: String? = nil, taken: CGFloat = 112,
+                   step: ((Int) -> Void)? = nil, press: (() -> Void)? = nil) -> some View {
+        modifier(PhoneHead<EmptyView>(title: title, id: id, wordsId: wordsId, hint: hint, taken: taken, press: press, step: step))
+    }
+
+    /// The same, opening a menu.
+    func phoneHead<Choices: View>(_ title: String, id: String? = nil, hint: String? = nil, taken: CGFloat = 112,
+                                  @ViewBuilder menu: () -> Choices) -> some View {
+        modifier(PhoneHead(title: title, id: id, hint: hint, taken: taken, choices: menu()))
+    }
+}
+
+// MARK: what folds
+
+/// A section with its heading, which folds it and says when shut how much is in it. It stays as he left it, on every start. In a List
+/// the heading and what is under it are rows of their own, in a VStack they follow each other.
+struct PhoneFold<Trail: View, Content: View>: View {
+    let title: String
+    let id: String
+    var count: String?
+    var tint: Color?
+    @ViewBuilder let trail: Trail
+    @ViewBuilder let content: () -> Content
+    @AppStorage private var open: Bool
+
+    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, startsOpen: Bool = true,
+         @ViewBuilder trail: () -> Trail, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.id = id
+        self.count = count
+        self.tint = tint
+        self.trail = trail()
+        self.content = content
+        _open = AppStorage(wrappedValue: startsOpen, PhonePage.foldKey(page, id))
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button { withAnimation(.snappy(duration: 0.25)) { open.toggle() } } label: {
+                HStack(spacing: 8) {
+                    if let tint { RoundedRectangle(cornerRadius: 3).fill(tint).frame(width: 10, height: 10) }
+                    Text(title).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
+                    if let count { Text(count).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1).layoutPriority(-1) }
+                    Spacer(minLength: 8)
+                    FoldChevron(open: open)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(open ? "Open" : "Closed")
+            .accessibilityIdentifier("fold-\(id)")
+            trail
+        }
+        if open { content() }
+    }
+}
+
+extension PhoneFold where Trail == EmptyView {
+    init(_ title: String, page: String, id: String, count: String? = nil, tint: Color? = nil, startsOpen: Bool = true,
+         @ViewBuilder content: @escaping () -> Content) {
+        self.init(title, page: page, id: id, count: count, tint: tint, startsOpen: startsOpen, trail: { EmptyView() }, content: content)
+    }
+}
+
+private struct FoldChevron: View {
+    let open: Bool
+    var body: some View {
+        Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.muted)
+            .rotationEffect(.degrees(open ? 180 : 0))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The one quiet line under the bar: a few words that open to what they stand for, and stay as he left them. Shut unless said.
+struct PhoneLine<Lead: View, Content: View>: View {
+    let id: String
+    /// What the line says while it is open (else its own words stay).
+    var openTitle: String?
+    @ViewBuilder let lead: Lead
+    @ViewBuilder let content: () -> Content
+    @AppStorage private var open: Bool
+    @Environment(\.space) private var space
+
+    init(page: String, id: String, openTitle: String? = nil, startsOpen: Bool = false,
+         @ViewBuilder lead: () -> Lead, @ViewBuilder content: @escaping () -> Content) {
+        self.id = id
+        self.openTitle = openTitle
+        self.lead = lead()
+        self.content = content
+        _open = AppStorage(wrappedValue: startsOpen, PhonePage.foldKey(page, id))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button { withAnimation(.snappy(duration: 0.25)) { open.toggle() } } label: {
+                HStack(spacing: 8) {
+                    if open, let openTitle {
+                        Text(openTitle).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+                    } else {
+                        lead
+                    }
+                    Spacer(minLength: 8)
+                    FoldChevron(open: open)
+                }
+                .padding(.horizontal, 18)
+                .frame(minHeight: max(44, space.row))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityValue(open ? "Open" : "Closed")
+            .accessibilityIdentifier("line-\(id)")
+            if open { content() }
+            Rectangle().fill(Kit.line).frame(height: 1).accessibilityHidden(true)
+        }
+    }
+}
+
+/// As tall as what it holds, up to `most`; from there it scrolls.
+struct UpTo<Content: View>: View {
+    let most: CGFloat
+    @ViewBuilder let content: Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        ScrollView(.vertical) {
+            content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(most, max(44, height)))
+    }
+}
+
+// MARK: the week
+
+/// Seven days side by side: the letter, the number and how full the day is. A press picks one; a swipe goes a week on.
+struct PhoneWeekStrip: View {
+    let week: [String]
+    let today: String
+    let picked: Set<String>
+    /// How full each day is (empty: not said).
+    var loads: [String: WeekPlan.Day] = [:]
+    let pick: (String) -> Void
+    let turn: (Int) -> Void
+
+    var body: some View {
+        let scale: Int = DayShape.scale(week.compactMap { loads[$0] }.map { (load: $0.load, free: $0.free) })
+        HStack(spacing: 0) {
+            ForEach(week, id: \.self) { d in
+                Button { withAnimation(.snappy) { pick(d) } } label: { day(d, scale) }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(spoken(d))
+                    .accessibilityAddTraits(picked.contains(d) ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityIdentifier("week-day-\(d)")
+                    .modifier(StepActions(step: turn))
+            }
+        }
+        .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 8)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .contentShape(Rectangle())
+        // (beside the press on a day: a drag this long is no press)
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
+            let dx = v.translation.width
+            if abs(dx) > 50 && abs(dx) > abs(v.translation.height) * 1.5 { withAnimation(.snappy) { turn(dx < 0 ? 1 : -1) } }
+        })
+        .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1).accessibilityHidden(true) }
+    }
+
+    private func day(_ d: String, _ scale: Int) -> some View {
+        let on = picked.contains(d), isToday = d == today
+        return VStack(spacing: 3) {
+            Text(String(TodayView.weekday(d, short: true).prefix(1))).font(.nx(size: 12, .medium))
+                .foregroundStyle(isToday ? Theme.accent : Kit.muted)
+            Text(String(Int(d.suffix(2)) ?? 0)).font(.nx(size: 17, .bold, display: true))
+                .foregroundStyle(on ? Kit.onAccent : isToday ? Theme.accent : Kit.ink)
+                .frame(width: 34, height: 34)
+                .background(on ? Theme.accent : Color.clear, in: Circle())
+            bar(d, scale).frame(width: 24, height: 3)
+        }
+        .frame(maxWidth: .infinity, minHeight: 58)
+        .contentShape(Rectangle())
+    }
+
+    /// (a day gone by has only the track, as its head in the grid says nothing)
+    @ViewBuilder
+    private func bar(_ d: String, _ scale: Int) -> some View {
+        if let load = loads[d] {
+            if load.past { Capsule().fill(Kit.selected) } else { LoadBar(day: load, height: 3, scale: scale) }
+        } else {
+            Color.clear
+        }
+    }
+
+    private func spoken(_ d: String) -> String {
+        var out = Days.label(d) + (d == today ? ", today" : "")
+        if let load = loads[d], !load.past { out += ", " + load.spoken }
+        return out
+    }
+}
+
+// MARK: the foot
+
+/// The iPhone's foot: whether the tab bar has shrunk and the + stands beside it. Only `FootPlace` reads `low`: read in RootView's
+/// body it would draw the whole app again at every turn of a scroll.
+@MainActor @Observable
+final class PhoneFootState {
+    static let shared = PhoneFootState()
+    private(set) var low = false
+    /// Counts the presses of the Calendar's + while the root draws it (beside the shrunken bar); the Calendar watches it.
+    var newEvents = 0
+    @ObservationIgnored private var scroll = FootScroll()
+
+    func moved(to y: Double, end: Double) { scroll.moved(to: y, end: end); say() }
+    func reset() { scroll.reset(); say() }
+    private func say() { if low != scroll.low { low = scroll.low } }
+}
+
+private struct PhoneFootKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// This page stands over the iPhone's tab bar, so its scrolling moves the foot (not a page in a sheet, or beside a board).
+    var overPhoneFoot: Bool {
+        get { self[PhoneFootKey.self] }
+        set { self[PhoneFootKey.self] = newValue }
+    }
+}
+
+private struct FeedsFoot: ViewModifier {
+    @Environment(\.overPhoneFoot) private var over
+    @Environment(\.verticalSizeClass) private var tall
+
+    private struct At: Equatable { var y: Double; var end: Double }
+
+    func body(content: Content) -> some View {
+        // (the tab bar shrinks from iOS 26 on)
+        if #available(iOS 26.0, *) {
+            content.onScrollGeometryChange(for: At.self) { g in
+                // (in steps of four points: this runs on every frame of a scroll)
+                let y: CGFloat = g.contentOffset.y + g.contentInsets.top
+                let end: CGFloat = g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height
+                return At(y: Double((y / 4).rounded() * 4), end: Double(end.rounded()))
+            } action: { _, now in
+                guard over, !PhoneSideways.on(tall), !KeyboardWatch.shared.ownFoot else { return }
+                PhoneFootState.shared.moved(to: now.y, end: now.end)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// The page's scroll view moves the foot. PhoneFoot does it for every page; one whose main scroll view isn't its first says it on that one.
+    func feedsPhoneFoot() -> some View { modifier(FeedsFoot()) }
+}
+
+/// The tab bar shrinks on the way down; not on a page with a foot of its own, nor with the iPhone on its side (the timer and the +
+/// stand beside the whole bar there).
+struct ShrinkingTabBar: ViewModifier {
+    @Environment(\.verticalSizeClass) private var tall
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.tabBarMinimizeBehavior(PhoneSideways.on(tall) || KeyboardWatch.shared.ownFoot ? .never : .onScrollDown)
+        } else {
+            content
+        }
+    }
+}
+
+/// What stands in one of the foot's two places: over the tab bar (`low` false), or beside it once it has shrunk. The one goes down
+/// as the other comes from above, so it is seen as one + that moves.
+struct FootPlace<Content: View>: View {
+    let low: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let on: Bool = PhoneFootState.shared.low == low
+        ZStack {
+            if on { content.transition(.offset(y: low ? -80 : 80).combined(with: .opacity)) }
+        }
+        .animation(.snappy, value: on)
+    }
+}
+
+/// The floating +, the one look of it.
+struct PhonePlus: View {
+    let label: String
+    let id: String
+    let press: () -> Void
+
+    /// What a page leaves free at its end, so its last row scrolls clear of the +: its size, the gap under it and a little air.
+    static let room: CGFloat = 84
+
+    var body: some View {
+        Button(action: press) {
+            Image(systemName: "plus")
+                .font(.nx(.title2, .semibold))
+                .foregroundStyle(Kit.onAccent)
+                .frame(width: 56, height: 56)
+                .background(Theme.accent, in: Circle())
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    /// Whether something at this place on the screen would lie under the +, in either of its places.
+    nonisolated static func covers(_ r: CGRect, on screen: CGSize) -> Bool {
+        r.maxX > screen.width - 82 && r.maxY > screen.height - 165
+    }
+}

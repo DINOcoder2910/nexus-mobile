@@ -715,3 +715,8 @@ extension View { nonisolated public func privacySensitive(_ sensitive: Bool = tr
 extension View {
     nonisolated public func typesettingLanguage(_ language: Locale.Language, isEnabled: Bool = true) -> some View { self }
 }
+
+// the iPhone's page (PhonePage.swift)
+public struct TabBarMinimizeBehavior: Sendable { public static let automatic = Self(), onScrollDown = Self(), onScrollUp = Self(), never = Self() }
+extension View { nonisolated public func tabBarMinimizeBehavior(_ b: TabBarMinimizeBehavior) -> some View { EmptyView() } }
+extension ToolbarContent { nonisolated public func sharedBackgroundVisibility(_ v: Visibility) -> some ToolbarContent { ToolbarSpacer() } }
