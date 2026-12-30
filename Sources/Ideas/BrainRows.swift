@@ -410,6 +410,7 @@ struct BrainListPage: View {
         BrainSideList(shelf: shelf, loaded: loaded)
             .background(Kit.page)
             .navigationTitle("People and topics")
+            .phoneName("People and topics", taken: 60)
             .navigationBarTitleDisplayMode(.inline)
             .task(id: store.snapshot.loadedAt) {
                 let root = store.folder

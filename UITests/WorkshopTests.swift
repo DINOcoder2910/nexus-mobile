@@ -296,7 +296,8 @@ class WorkshopTests: XCTestCase {
 
     func testFindAPart() {
         openWorkshop()
-        let box = app.searchFields.firstMatch
+        if phone { press("workshop-find-open", "Find") }
+        let box = phone ? app.textFields["workshop-find"].firstMatch : app.searchFields.firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 10), "Find a build or part")
         box.tap()
         box.typeText("arm crank")

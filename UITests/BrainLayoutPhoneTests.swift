@@ -25,7 +25,10 @@ final class BrainLayoutPhoneTests: XCTestCase {
         open(["-NexusTestDark"])
         sleep(1)
         tableShot("brain-phone-normal-dark")
-        app.buttons["brain-open-list"].firstMatch.tap()
+        app.buttons["brain.more"].firstMatch.tap()
+        let list = app.buttons["brain-open-list"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5), "People and topics isn't in the menu")
+        list.tap()
         let chem = app.el("brain.topic.Chemistry")
         XCTAssertTrue(chem.waitForExistence(timeout: 20), "no Chemistry in the list")
         tableShot("brain-phone-list-dark")

@@ -52,7 +52,7 @@ class BrainLinksTests: XCTestCase {
 
     /// the hubs: the right half as a list on the iPad, a page on the iPhone
     func openList() {
-        if phone { el("brain-open-list").tap() } else { app.segmentedControls["brain.side"].firstMatch.buttons["List"].tap() }
+        if phone { el("brain.more").tap(); XCTAssertTrue(el("brain-open-list").waitForExistence(timeout: 5), "no list in the menu"); el("brain-open-list").tap() } else { app.segmentedControls["brain.side"].firstMatch.buttons["List"].tap() }
         XCTAssertTrue(el("brain.hub.Geography HL").waitForExistence(timeout: 30), "no hubs: the graph didn't come")
     }
 

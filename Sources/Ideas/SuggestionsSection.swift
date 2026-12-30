@@ -7,6 +7,7 @@ import NexusCore
 /// suggest it again without new evidence. A tab of its own on the Roadmap.
 struct SuggestionsPage: View {
     let model: IdeasModel
+    @Environment(\.horizontalSizeClass) private var across
 
     var body: some View {
         let open = model.items.filter(Roadmap.isSuggested)
@@ -17,6 +18,18 @@ struct SuggestionsPage: View {
                     .accessibilityIdentifier("suggestions.none")
             }
             .background(Kit.page)
+        } else if Device.isPhone && across == .compact {
+            SwiftUI.List {
+                Group {
+                    PhoneFold("Suggested", page: "roadmap", id: "suggested", count: "\(open.count)", ink: Theme.claude, said: "Suggested · \(open.count)") {
+                        ForEach(open) { x in row(x) }
+                    }
+                    Text("From the daily run, each with why. Accept makes it an ask; Not now sets it aside for good.")
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
+                .phoneRow()
+            }
+            .phoneList()
         } else {
             List {
                 Section {

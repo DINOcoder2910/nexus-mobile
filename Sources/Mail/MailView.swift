@@ -117,6 +117,7 @@ struct MailView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Mail")
+        .phoneName("Mail")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, isPresented: $searching, prompt: onPeople ? "A name, address or role" : "Search mail")
         .onSubmit(of: .search) { if !onPeople { run(query) } }
@@ -693,6 +694,11 @@ struct MailReader: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.space) private var space
     @Environment(\.detailPushed) private var pushed
+    @Environment(\.horizontalSizeClass) private var across
+    /// he asked Claude for it just now, so what it says stands open
+    @State private var asked = false
+    /// the iPhone's own way: what can be done is in the bar, and what Claude says is one line that opens
+    private var phone: Bool { Device.isPhone && across == .compact && pushed }
 
     private func leave() { if let close { close() } else { dismiss() } }
     /// the draft the answer box holds: the last one waiting
@@ -726,10 +732,10 @@ struct MailReader: View {
     }
 
     private var page: some View {
-        Detail(title, id: id, onClose: leave, maxWidth: 760, titleID: convo == nil ? "detail-title" : "mail-subject", boxFoot: true) {
+        Detail(title, id: id, onClose: leave, maxWidth: 760, titleID: convo == nil ? "detail-title" : "mail-subject", boxFoot: true, headInBar: phone) {
             if let c = convo { said(c) } else { notYet }
         } head: {
-            if let c = convo { acts(c) }
+            if let c = convo, !phone { acts(c) }
         } foot: {
             if let c = convo {
                 MailAnswer(convo: c, draft: waiting, reading: read?.reading == true, start: { start($0, c) },
@@ -737,8 +743,35 @@ struct MailReader: View {
                            catchUp: long(c) && catchUp == nil && !catchingUp ? { Task { await catchMeUp(c) } } : nil)
             }
         }
+        .toolbar {
+            if phone, let c = convo {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { Task { await modify(add: [], remove: ["INBOX"], leave: true) } } label: { Image(systemName: "archivebox") }
+                        .accessibilityLabel("Archive").accessibilityIdentifier("mail-archive")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu { snoozeRows } label: { Image(systemName: "clock") }.accessibilityLabel("Snooze").accessibilityIdentifier("mail-snooze")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu { phoneRows(c); moreRows(c) } label: { Image(systemName: "ellipsis") }.accessibilityLabel("More").accessibilityIdentifier("mail-more")
+                }
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("mail-thread")
+    }
+
+    /// The iPhone's ⋯, over what every ⋯ has: what the iPad has as signs of their own.
+    @ViewBuilder private func phoneRows(_ c: MailBox.Conversation) -> some View {
+        Button { Task { await modify(add: c.starred ? [] : ["STARRED"], remove: c.starred ? ["STARRED"] : [], leave: false) } } label: {
+            Label(c.starred ? "Unstar" : "Star", systemImage: c.starred ? "star.slash" : "star")
+        }
+        .accessibilityIdentifier("mail-star")
+        Button { startTask(c) } label: { Label("Make a task", systemImage: "checklist") }.accessibilityIdentifier("mail-task")
+        Button { Task { await suggest() } } label: { Label("Suggest what to do", systemImage: "sparkles") }
+            .disabled(read?.reading == true)
+            .accessibilityIdentifier("mail-suggest")
+        Divider()
     }
 
     private func long(_ c: MailBox.Conversation) -> Bool { c.messages.filter { !$0.draft }.count >= MailCatchUp.least }
@@ -746,6 +779,42 @@ struct MailReader: View {
     // MARK: what is in it
 
     @ViewBuilder private func said(_ c: MailBox.Conversation) -> some View {
+        if let words = quiet {
+            PhoneLine(page: "mail", id: "claude", openTitle: "Claude") {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.claude)
+                    Text(words).font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
+                }
+            } content: {
+                VStack(alignment: .leading, spacing: 12) { claudeSays(c) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18).padding(.vertical, 8)
+            }
+            .padding(.horizontal, -space.colPad)
+        } else {
+            claudeSays(c)
+        }
+        let messages = c.messages.filter { $0.id != waiting?.id }
+        ForEach(messages) { m in
+            if m.id != messages.first?.id { Kit.line.frame(height: 1).accessibilityHidden(true) }
+            card(m, open: m.id == messages.last?.id || messages.count <= 2)
+        }
+    }
+
+    /// What the iPhone's one line says of all Claude has on this mail; nil: it stands open (asked for just now, or for today or tomorrow).
+    private var quiet: String? {
+        guard phone, !asked, catchUp == nil, !catchingUp, read?.reading != true else { return nil }
+        let soon: String = Days.add(store.today, 1)
+        if read?.suggestions.contains(where: { ($0.due ?? "9") >= store.today && ($0.due ?? "9") <= soon }) == true { return nil }
+        let summary: String = read?.summary ?? ""
+        if let r = read, !r.isEmpty {
+            if !summary.isEmpty { return summary }
+            return r.suggestions.isEmpty ? "Claude couldn't read it" : r.suggestions.count == 1 ? "1 suggestion" : "\(r.suggestions.count) suggestions"
+        }
+        return flagged ? mail.status.flagLabel : nil
+    }
+
+    @ViewBuilder private func claudeSays(_ c: MailBox.Conversation) -> some View {
         if flagged { labelled }
         if long(c) && catchUp == nil {
             Button { Task { await catchMeUp(c) } } label: {
@@ -758,11 +827,6 @@ struct MailReader: View {
         if let text = catchUp { MailCatchUpCard(text: text) { catchUp = nil } }
         if let r = read, !r.isEmpty {
             MailClaudeCard(read: r, busy: busy, add: { ids in Task { await accept(ids) } }, dismiss: { Task { await dismissAll() } })
-        }
-        let messages = c.messages.filter { $0.id != waiting?.id }
-        ForEach(messages) { m in
-            if m.id != messages.first?.id { Kit.line.frame(height: 1).accessibilityHidden(true) }
-            card(m, open: m.id == messages.last?.id || messages.count <= 2)
         }
     }
 
@@ -838,15 +902,17 @@ struct MailReader: View {
         moreMenu(c)
     }
 
-    private var snoozeMenu: some View {
-        Menu {
-            Section("Snooze until…") {
-                ForEach(MailTimes.snooze(now: Date())) { ch in
-                    Button(ch.label + " · " + MailTimes.label(ch.ms, now: Date())) { Task { await snoozeIt(ch.ms) } }
-                        .accessibilityIdentifier("mail-snooze-\(ch.id)")
-                }
+    private var snoozeRows: some View {
+        Section("Snooze until…") {
+            ForEach(MailTimes.snooze(now: Date())) { ch in
+                Button(ch.label + " · " + MailTimes.label(ch.ms, now: Date())) { Task { await snoozeIt(ch.ms) } }
+                    .accessibilityIdentifier("mail-snooze-\(ch.id)")
             }
-        } label: { signFace("clock", Kit.muted) }
+        }
+    }
+
+    private var snoozeMenu: some View {
+        Menu { snoozeRows } label: { signFace("clock", Kit.muted) }
         .buttonStyle(.plain)
         .accessibilityLabel("Snooze")
         .accessibilityIdentifier("mail-snooze")
@@ -871,13 +937,15 @@ struct MailReader: View {
         .accessibilityIdentifier("mail-suggest")
     }
 
-    private func moreMenu(_ c: MailBox.Conversation) -> some View {
-        Menu {
-            Button { Task { await modify(add: ["UNREAD"], remove: [], leave: true) } } label: { Label("Mark as unread", systemImage: "envelope.badge") }
+    @ViewBuilder private func moreRows(_ c: MailBox.Conversation) -> some View {
+        Button { Task { await modify(add: ["UNREAD"], remove: [], leave: true) } } label: { Label("Mark as unread", systemImage: "envelope.badge") }
             if let u = URL(string: c.link), !c.link.isEmpty { Button { MailLinks.outside(u) } label: { Label("Open in Gmail", systemImage: "safari") } }
             Divider()
             Button(role: .destructive) { Task { await trash() } } label: { Label("Move to the Bin", systemImage: "trash") }
-        } label: { signFace("ellipsis", Kit.muted) }
+    }
+
+    private func moreMenu(_ c: MailBox.Conversation) -> some View {
+        Menu { moreRows(c) } label: { signFace("ellipsis", Kit.muted) }
         .buttonStyle(.plain)
         .accessibilityLabel("More")
         .accessibilityIdentifier("mail-more")
@@ -928,6 +996,7 @@ struct MailReader: View {
     }
 
     private func suggest() async {
+        asked = true
         do {
             _ = try await mail.call("mailSuggest", [("id", .string(id))])
             withAnimation(Kit.snap) { read = MailBox.Read(key: id, summary: read?.summary ?? "", subjectName: read?.subjectName ?? "", reading: true, suggestions: read?.suggestions ?? []) }

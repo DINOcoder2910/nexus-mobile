@@ -13,17 +13,80 @@ struct CoursesView: View {
     @State private var starting: String?
     @Environment(\.pushPage) private var pushPage
     @State private var open: String?
+    @Environment(\.horizontalSizeClass) private var across
+    /// the courses whose description is open (the iPhone's rows)
+    @State private var told: Set<String> = []
 
     var body: some View {
+        page
+            .navigationTitle("Courses beyond IB")
+            .phoneName("Courses beyond IB", taken: 24)
+            .navigationBarTitleDisplayMode(.inline)
+            .task { await load() }
+            .refreshable { await load() }
+            .navigationDestination(item: $open) { id in StudyPage(workstreamId: id) }
+    }
+
+    @ViewBuilder private var page: some View {
+        if Device.isPhone && across == .compact { phonePage } else { cards }
+    }
+
+    // MARK: the iPhone
+
+    /// What they are as the one line, then a fold for each subject of plain rows: the name, its facts, Start. The rest opens with the row.
+    private var phonePage: some View {
+        SwiftUI.List {
+            Group {
+                PhoneLine(page: "courses", id: "about", openTitle: "Free university courses") {
+                    Text("Free university courses for engineering").font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+                } content: {
+                    VStack(alignment: .leading, spacing: 10) { about }.padding(.horizontal, 18).padding(.bottom, 12)
+                }
+                .padding(.horizontal, -phoneEdge)
+                if let failed { ProblemNote(what: failed) }
+                if data == nil && failed == nil { LoadingNote(what: "Reading your courses") }
+                ForEach(tracks, id: \.id) { t in
+                    let here: [Course] = courses(in: t.id)
+                    PhoneFold(t.name, page: "courses", id: t.id, count: "\(here.count)") {
+                        ForEach(here, id: \.id) { c in phoneRow(c) }
+                    }
+                }
+            }
+            .phoneRow()
+        }
+        .phoneList()
+    }
+
+    private func phoneRow(_ c: Course) -> some View {
+        let isOpen: Bool = told.contains(c.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Button { withAnimation(.snappy(duration: 0.25)) { if isOpen { told.remove(c.id) } else { told.insert(c.id) } } } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.name).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
+                        Text("\(c.level), \(c.units) units" + (c.fromIb > 0 ? ", \(c.fromIb) from IB" : "")).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(c.name), \(facts(c))")
+                .accessibilityValue(isOpen ? "Open" : "Closed")
+                .accessibilityIdentifier("course-\(c.id)")
+                begin(c)
+            }
+            if isOpen { more(c).padding(.bottom, 8) }
+        }
+        .buttonStyle(.borderless)
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: the iPad
+
+    private var cards: some View {
         List {
             Section {
-                Text("Free first and second-year university courses for engineering. Start one and it becomes a subject with its units, decks, practice and question bank.")
-                    .font(.nx(.callout)).foregroundStyle(.secondary)
-                if StudyLibrary.shared.canWrite(store) {
-                    Toggle("Units my IB subjects covered start partly done", isOn: $ib)
-                        .font(.nx(.callout))
-                        .accessibilityIdentifier("courses-ib")
-                }
+                about
             }
             if let failed { Section { ProblemNote(what: failed).bareRow() } }
             if data == nil && failed == nil { Section { LoadingNote(what: "Reading your courses") } }
@@ -37,11 +100,16 @@ struct CoursesView: View {
         }
         .listStyle(.insetGrouped)
         .listTop()
-        .navigationTitle("Courses beyond IB")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
-        .refreshable { await load() }
-        .navigationDestination(item: $open) { id in StudyPage(workstreamId: id) }
+    }
+
+    @ViewBuilder private var about: some View {
+        Text("Free first and second-year university courses for engineering. Start one and it becomes a subject with its units, decks, practice and question bank.")
+            .font(.nx(.callout)).foregroundStyle(.secondary)
+        if StudyLibrary.shared.canWrite(store) {
+            Toggle("Units my IB subjects covered start partly done", isOn: $ib)
+                .font(.nx(.callout))
+                .accessibilityIdentifier("courses-ib")
+        }
     }
 
     private struct Track { let id: String; let name: String }
@@ -74,6 +142,19 @@ struct CoursesView: View {
         return "\(c.code) · \(c.level) · \(c.units) units" + ibPart
     }
 
+    @ViewBuilder private func begin(_ c: Course) -> some View {
+        if let w = c.started {
+            Button("Open") { go(w) }
+                .softButton()
+                .accessibilityIdentifier("course-open-\(c.id)")
+        } else if StudyLibrary.shared.canWrite(store) {
+            Button(starting == c.id ? "Starting…" : "Start") { Task { await start(c) } }
+                .mainButton()
+                .disabled(starting != nil)
+                .accessibilityIdentifier("course-start-\(c.id)")
+        }
+    }
+
     @ViewBuilder
     private func row(_ c: Course) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -81,43 +162,39 @@ struct CoursesView: View {
                 Text(c.name).font(.nx(.headline))
                     .accessibilityIdentifier("course-\(c.id)")
                 Spacer()
-                if let w = c.started {
-                    Button("Open") { go(w) }
-                        .softButton()
-                        .accessibilityIdentifier("course-open-\(c.id)")
-                } else if StudyLibrary.shared.canWrite(store) {
-                    Button(starting == c.id ? "Starting…" : "Start") { Task { await start(c) } }
-                        .mainButton()
-                        .disabled(starting != nil)
-                        .accessibilityIdentifier("course-start-\(c.id)")
-                }
+                begin(c)
             }
             Text(facts(c))
                 .font(.nx(.caption)).foregroundStyle(.secondary)
-            Text(c.blurb).font(.nx(.callout))
-            if LearnMap.isUniversity(c.name) {
-                Label("Taught from scratch in Nexus: full lessons, problems and tests", systemImage: "graduationcap")
-                    .font(.nx(.caption)).foregroundStyle(Theme.accent)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Taught from scratch in Nexus: full lessons, problems and tests")
-                    .accessibilityIdentifier("course-lessons-\(c.id)")
-            }
-            if !c.links.isEmpty {
-                DisclosureGroup("Lectures and notes") {
-                    ForEach(Array(c.links.enumerated()), id: \.offset) { _, l in
-                        if let u = l["url"]?.string.flatMap(URL.init(string:)) {
-                            Button { openURL(u) } label: {
-                                Label(l["title"]?.string ?? u.host() ?? "Link", systemImage: CourseLinks.icon(l["kind"]?.string))
-                            }
-                        }
-                    }
-                }
-                .font(.nx(.callout))
-            }
+            more(c)
         }
         .padding(.vertical, 4)
         // the id is on the name: an id on this container would be taken by its Start button too (docs/ci-lessons.md, Dec 5)
         .accessibilityElement(children: .contain)
+    }
+
+    /// what it teaches, whether Nexus teaches it itself, and its lectures
+    @ViewBuilder private func more(_ c: Course) -> some View {
+        Text(c.blurb).font(.nx(.callout))
+        if LearnMap.isUniversity(c.name) {
+            Label("Taught from scratch in Nexus: full lessons, problems and tests", systemImage: "graduationcap")
+                .font(.nx(.caption)).foregroundStyle(Theme.accent)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Taught from scratch in Nexus: full lessons, problems and tests")
+                .accessibilityIdentifier("course-lessons-\(c.id)")
+        }
+        if !c.links.isEmpty {
+            DisclosureGroup("Lectures and notes") {
+                ForEach(Array(c.links.enumerated()), id: \.offset) { _, l in
+                    if let u = l["url"]?.string.flatMap(URL.init(string:)) {
+                        Button { openURL(u) } label: {
+                            Label(l["title"]?.string ?? u.host() ?? "Link", systemImage: CourseLinks.icon(l["kind"]?.string))
+                        }
+                    }
+                }
+            }
+            .font(.nx(.callout))
+        }
     }
 
     /// the subject's Study page: on the iPad a page of the stack's path (an item destination of a page pushed by a link was dropped

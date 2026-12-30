@@ -18,12 +18,15 @@ struct ClientOverviewView: View {
     /// a page over this one, where this one was pushed itself (the iPhone): Back is this page again
     @State private var over: ClientPage?
     private static let first = 8
+    @Environment(\.horizontalSizeClass) private var across
+    /// the iPhone's own way: its name in the bar, and its parts as folds
+    private var phone: Bool { Device.isPhone && across == .compact && pushed }
 
     var body: some View {
         ScrollView {
             if let c = lib.list?[client] {
                 let facts = lib.apps[client]
-                VStack(alignment: .leading, spacing: space.partGap) {
+                VStack(alignment: .leading, spacing: phone ? 6 : space.partGap) {
                     head(c, ClientProject.of(c, in: store.snapshot), facts?.goal)
                     if let ready = c.ready { ClientReadyCard(client: c, ready: ready) }
                     requests(c, facts?.asks ?? [])
@@ -32,7 +35,7 @@ struct ClientOverviewView: View {
                 }
                 .frame(maxWidth: 860, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, space.colPad)
+                .padding(.horizontal, phone ? phoneEdge : space.colPad)
                 .padding(.top, pushed ? 8 : space.colPad)
                 .padding(.bottom, 80)
             } else {
@@ -41,7 +44,7 @@ struct ClientOverviewView: View {
         }
         .background(Kit.page)
         .task(id: lib.version) { await lib.loadApp(client, store) }
-        .modifier(ClientBar(pushed: pushed, title: lib.list?[client]?.name ?? ""))
+        .modifier(ClientBar(pushed: pushed, title: lib.list?[client]?.name ?? "", wordsId: "client-overview"))
         .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { over = $0 }).id(p) }
     }
 
@@ -51,7 +54,21 @@ struct ClientOverviewView: View {
 
     // MARK: its name
 
-    private func head(_ c: Client, _ project: Workstream?, _ goal: String?) -> some View {
+    @ViewBuilder private func head(_ c: Client, _ project: Workstream?, _ goal: String?) -> some View {
+        if phone {
+            HStack(spacing: 14) {
+                Text(goal ?? c.appName).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                if let project {
+                    PhoneNoteButton(title: "Project", id: "client-project-page", said: "Its project page") { WindowRouter.shared.live = .tab(project.id, .overview) }
+                }
+            }
+            .frame(minHeight: 44)
+        } else {
+            wideHead(c, project, goal)
+        }
+    }
+
+    private func wideHead(_ c: Client, _ project: Workstream?, _ goal: String?) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 12) {
                 name(c, goal).frame(minWidth: 240, alignment: .leading)
@@ -87,8 +104,7 @@ struct ClientOverviewView: View {
     // MARK: what they asked for
 
     private func requests(_ c: Client, _ asks: [ClientRequest]) -> some View {
-        ClientPart {
-            ClientPartHead(name: "Requests", words: c.requestWords, id: "client-overview-requests") { show(.requests(client: c.id, open: nil)) }
+        ClientFold(name: "Requests", words: c.requestWords, id: "client-overview-requests", open: { show(.requests(client: c.id, open: nil)) }) {
             ForEach(asks) { r in
                 if r.id != asks.first?.id { Kit.line.frame(height: 1) }
                 Button { show(.requests(client: c.id, open: r.id)) } label: { ask(r) }
@@ -120,12 +136,7 @@ struct ClientOverviewView: View {
     private func people(_ c: Client) -> some View {
         let order = c.inOrder
         let shown = all ? order : Array(order.prefix(Self.first))
-        return ClientPart {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("People").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
-                if order.count > 1 { Text("\(order.count)").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
-            }
-            .frame(minHeight: 32)
+        return ClientFold(name: "People", words: order.count > 1 ? "\(order.count)" : nil, id: "client-people") {
             if order.isEmpty {
                 Text(c.access.byCode ? "Nobody here yet. Add people on your laptop." : "Nobody here yet. People show here once they sign in.")
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
@@ -175,6 +186,44 @@ struct ClientOverviewView: View {
 struct ClientPart<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View { VStack(alignment: .leading, spacing: 0) { content }.frame(maxWidth: .infinity, alignment: .leading) }
+}
+
+/// A part with its name: on the iPhone it folds, with All (its page, where it has one) beside the name; elsewhere the name is the way to
+/// its page, or only a name.
+struct ClientFold<Content: View>: View {
+    let name: String
+    var words: String?
+    let id: String
+    var open: (() -> Void)?
+    @ViewBuilder let content: () -> Content
+    @Environment(\.horizontalSizeClass) private var across
+
+    var body: some View {
+        if Device.isPhone && across == .compact {
+            VStack(alignment: .leading, spacing: 0) {
+                // (the first thing it says is what waits for him: the whole of it doesn't fit beside the name)
+                PhoneFold(name, page: "client", id: name.lowercased().replacingOccurrences(of: " ", with: "-"), count: words?.components(separatedBy: ", ").first,
+                          said: [name, words].compactMap { $0 }.joined(separator: ", ")) {
+                    if let open { PhoneNoteButton(title: "All", id: id, said: "All \(name.lowercased())", press: open) }
+                } content: {
+                    VStack(alignment: .leading, spacing: 0) { content() }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 12)
+                }
+            }
+        } else {
+            ClientPart {
+                if let open {
+                    ClientPartHead(name: name, words: words, id: id, open: open)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                        if let words { Text(words).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+                    }
+                    .frame(minHeight: 32)
+                }
+                content()
+            }
+        }
+    }
 }
 
 /// A part's name with where it stands, the whole of it a way to its page.
