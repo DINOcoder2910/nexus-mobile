@@ -26,11 +26,15 @@ public struct FootScroll: Equatable, Sendable {
 
     public init() {}
 
-    /// The page is `y` points down of the `end` it can go. The bounce past either end is not a scroll.
-    public mutating func moved(to y: Double, end: Double) {
-        let at: Double = min(max(0, y), max(0, end))
+    /// The page is `y` points down of the `end` it can go. The bounce past either end is not a scroll. `byHand`: his finger moves it
+    /// (its glide too); a page that moves by itself (a jump to a row, other rows) only changes from where the next scroll counts.
+    public mutating func moved(to y: Double, end: Double, byHand: Bool = true) {
+        let last: Double = max(0, end)
+        let at: Double = min(max(0, y), last)
         if at <= Self.top || end < Self.down * 2 { low = false; turn = at; return }
-        let from: Double = turn ?? at
+        guard byHand else { turn = at; return }
+        // (a page that got shorter under him took him up with it: that is no scroll up)
+        let from: Double = min(turn ?? at, last)
         let far: Double = low ? max(from, at) : min(from, at)
         let turned: Bool = low ? far - at >= Self.up : at - far >= Self.down
         if turned { low.toggle() }

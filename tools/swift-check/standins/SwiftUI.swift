@@ -719,4 +719,12 @@ extension View {
 // the iPhone's page (PhonePage.swift)
 public struct TabBarMinimizeBehavior: Sendable { public static let automatic = Self(), onScrollDown = Self(), onScrollUp = Self(), never = Self() }
 extension View { nonisolated public func tabBarMinimizeBehavior(_ b: TabBarMinimizeBehavior) -> some View { EmptyView() } }
+public struct Glass: Equatable, Sendable {
+    public static var regular: Glass { Glass() }
+    public static var clear: Glass { Glass() }
+    public static var identity: Glass { Glass() }
+    public func tint(_ color: Color?) -> Glass { self }
+    public func interactive(_ on: Bool = true) -> Glass { self }
+}
+extension View { nonisolated public func glassEffect(_ glass: Glass = .regular, in shape: some Shape) -> some View { EmptyView() } }
 extension ToolbarContent { nonisolated public func sharedBackgroundVisibility(_ v: Visibility) -> some ToolbarContent { ToolbarSpacer() } }

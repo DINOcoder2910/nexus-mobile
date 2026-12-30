@@ -30,6 +30,41 @@ final class PhonePageTests: XCTestCase {
         XCTAssertTrue(f.low)
     }
 
+    func testTheEndMovesUnderHim() {
+        var f = FootScroll()
+        for y in [0.0, 500, 1000] { f.moved(to: y, end: 1000) }
+        XCTAssertTrue(f.low)
+        f.moved(to: 951, end: 951)
+        XCTAssertTrue(f.low, "the page got shorter while he stood at its end")
+        f.moved(to: 951, end: 1000); f.moved(to: 1000, end: 1000); f.moved(to: 1040, end: 1000); f.moved(to: 1000, end: 1000)
+        XCTAssertTrue(f.low, "longer again, and the bounce")
+        f.moved(to: 980, end: 1000)
+        XCTAssertFalse(f.low, "a real way up from the end")
+        f.moved(to: 400, end: 1000); f.moved(to: 600, end: 1000)
+        XCTAssertTrue(f.low)
+        f.moved(to: 20, end: 20)
+        XCTAssertFalse(f.low, "a page too short to scroll has its foot")
+    }
+
+    func testAPageThatMovesByItself() {
+        var f = FootScroll()
+        f.moved(to: 0, end: 2000, byHand: false); f.moved(to: 700, end: 2000, byHand: false)
+        XCTAssertFalse(f.low, "the jump to now as the page opens is no scroll")
+        f.moved(to: 710, end: 2000)
+        XCTAssertFalse(f.low, "the finger's way counts from where the jump ended")
+        f.moved(to: 730, end: 2000)
+        XCTAssertTrue(f.low)
+        f.moved(to: 300, end: 2000, byHand: false)
+        XCTAssertTrue(f.low, "a jump up is no scroll up")
+        f.moved(to: 290, end: 2000)
+        XCTAssertTrue(f.low)
+        f.moved(to: 280, end: 2000)
+        XCTAssertFalse(f.low)
+        f.moved(to: 400, end: 2000)
+        f.moved(to: 0, end: 2000, byHand: false)
+        XCTAssertFalse(f.low, "at the top it is back, however he got there")
+    }
+
     func testTheBarsShowTwoRowsUntilOpened() {
         func cut(_ lines: Int, _ lanes: Int, _ open: Bool = false) -> [Int] {
             let c = BarCut(lines: lines, lanes: lanes, open: open)

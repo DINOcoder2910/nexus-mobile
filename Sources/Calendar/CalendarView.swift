@@ -227,7 +227,7 @@ struct CalendarView: View {
         }
         .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: anchor == nil ? 156 : 224,
                    step: { n in withAnimation(.snappy) { step(n) } }, press: { leftOver = true })
-        // the + beside the shrunken tab bar is drawn over the tabs (App.swift)
+        // the + on the low line, once the tab bar has gone, is drawn over the tabs (App.swift, lowFoot)
         .onChange(of: PhoneFootState.shared.newEvents) { _, _ in sheet = .new(newEventStart()) }
         .sheet(isPresented: $placing) {
             NavigationStack { PlaceTasksList(day: focus, close: { placing = false }) }

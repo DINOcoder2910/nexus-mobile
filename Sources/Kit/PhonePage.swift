@@ -431,19 +431,61 @@ struct PhoneWeekStrip: View {
 
 // MARK: the foot
 
-/// The iPhone's foot: whether the tab bar has shrunk and the + stands beside it. Only `FootPlace` reads `low`: read in RootView's
-/// body it would draw the whole app again at every turn of a scroll.
+/// The iPhone's foot: whether the tab bar has gone, with a round button for it at the left and the + at the right on one low line.
+/// This is the only state of it: the system's own shrinking bar (`tabBarMinimizeBehavior`) goes by rules nothing can read, and the +
+/// lay on the bar's Go. Read `low` in a small view of its own, never in RootView's body: it would draw the whole app again.
 @MainActor @Observable
 final class PhoneFootState {
     static let shared = PhoneFootState()
     private(set) var low = false
-    /// Counts the presses of the Calendar's + while the root draws it (beside the shrunken bar); the Calendar watches it.
+    /// The height the tab bar takes of a page (over the home indicator), as measured while it is there. A page keeps it free while the
+    /// bar is gone, so nothing jumps and the page's end stays where it is.
+    private(set) var barHeight: CGFloat = 49
+    /// Counts the presses of the Calendar's + while the root draws it (on the low line); the Calendar watches it.
     var newEvents = 0
+    /// The bar stays (FootHolds says why).
+    @ObservationIgnored var held = false { didSet { if held { reset() } } }
     @ObservationIgnored private var scroll = FootScroll()
+    /// The scroll view his finger moved last: what another one does by itself says nothing.
+    @ObservationIgnored private weak var mover: FootFinger?
+    /// Goes up at every reset: a page still gliding from before it no longer counts, only a new touch does.
+    @ObservationIgnored private(set) var round = 0
 
-    func moved(to y: Double, end: Double) { scroll.moved(to: y, end: end); say() }
-    func reset() { scroll.reset(); say() }
-    private func say() { if low != scroll.low { low = scroll.low } }
+    func moved(to y: Double, end: Double, by finger: FootFinger) {
+        guard !held, !TestSpeed.footStays else { return }
+        let byHand: Bool = finger.moves && finger.round == round
+        if byHand && mover !== finger {
+            mover = finger
+            scroll.moved(to: y, end: end, byHand: false)
+        } else if byHand || mover === finger {
+            scroll.moved(to: y, end: end, byHand: byHand)
+        }
+        say()
+    }
+
+    /// The bar is back (another tab or page, the iPhone turned, its button pressed).
+    func reset() {
+        round += 1
+        mover = nil
+        scroll.reset()
+        say()
+    }
+
+    /// `foot`: what stands under a page while the bar is there, the home indicator's room with it.
+    func measured(_ foot: CGFloat) {
+        guard !low, !KeyboardWatch.shared.up else { return }
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        let bar: CGFloat = foot - (window?.safeAreaInsets.bottom ?? 0)
+        if bar >= 40, bar <= 80, bar != barHeight { barHeight = bar }
+    }
+
+    private func say() { if low != scroll.low { withAnimation(.snappy) { low = scroll.low } } }
+}
+
+/// Whether his finger moves a scroll view now (its glide after it too), and since which reset of the foot.
+final class FootFinger {
+    var moves = false
+    var round = -1
 }
 
 private struct PhoneFootKey: EnvironmentKey { static let defaultValue = false }
@@ -457,22 +499,26 @@ extension EnvironmentValues {
 
 private struct FeedsFoot: ViewModifier {
     @Environment(\.overPhoneFoot) private var over
-    @Environment(\.verticalSizeClass) private var tall
+    @State private var finger = FootFinger()
 
     private struct At: Equatable { var y: Double; var end: Double }
 
     func body(content: Content) -> some View {
-        // (the tab bar shrinks from iOS 26 on)
-        if #available(iOS 26.0, *) {
-            content.onScrollGeometryChange(for: At.self) { g in
-                // (in steps of four points: this runs on every frame of a scroll)
-                let y: CGFloat = g.contentOffset.y + g.contentInsets.top
-                let end: CGFloat = g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height
-                return At(y: Double((y / 4).rounded() * 4), end: Double(end.rounded()))
-            } action: { _, now in
-                guard over, !TestSpeed.footStays, !PhoneSideways.on(tall), !KeyboardWatch.shared.ownFoot else { return }
-                PhoneFootState.shared.moved(to: now.y, end: now.end)
-            }
+        // (what a scroll view does can be read from iOS 18 on; before, the bar stays)
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollPhaseChange { _, phase in
+                    if phase == .interacting && !finger.moves { finger.round = PhoneFootState.shared.round }
+                    finger.moves = phase == .interacting || phase == .decelerating
+                }
+                .onScrollGeometryChange(for: At.self) { g in
+                    // (in steps of four points: this runs on every frame of a scroll)
+                    let y: CGFloat = g.contentOffset.y + g.contentInsets.top
+                    let end: CGFloat = g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height
+                    return At(y: Double((y / 4).rounded() * 4), end: Double(end.rounded()))
+                } action: { _, now in
+                    if over { PhoneFootState.shared.moved(to: now.y, end: now.end, by: finger) }
+                }
         } else {
             content
         }
@@ -484,21 +530,31 @@ extension View {
     func feedsPhoneFoot() -> some View { modifier(FeedsFoot()) }
 }
 
-/// The tab bar shrinks on the way down; not on a page with a foot of its own, nor with the iPhone on its side (the timer and the +
-/// stand beside the whole bar there).
-struct ShrinkingTabBar: ViewModifier {
+/// When the tab bar comes back and stays, for the whole tab view: another tab or page (`place`), the iPhone on its side (the timer and
+/// the + stand beside the bar there), the keyboard, a page with a foot of its own, and the Undo bar, which would lie on the two low buttons.
+struct FootHolds: ViewModifier {
+    let place: [AnyHashable]
+    @Environment(NexusStore.self) private var store
     @Environment(\.verticalSizeClass) private var tall
+
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.tabBarMinimizeBehavior(TestSpeed.footStays || PhoneSideways.on(tall) || KeyboardWatch.shared.ownFoot ? .never : .onScrollDown)
-        } else {
-            content
-        }
+        let holds: Bool = PhoneSideways.on(tall) || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot || store.toast != nil
+        content
+            .onChange(of: holds, initial: true) { _, on in PhoneFootState.shared.held = on }
+            .onChange(of: place) { _, _ in PhoneFootState.shared.reset() }
+            .onChange(of: tall) { _, _ in PhoneFootState.shared.reset() }
     }
 }
 
-/// What stands in one of the foot's two places: over the tab bar (`low` false), or beside it once it has shrunk. The one goes down
-/// as the other comes from above, so it is seen as one + that moves.
+/// What floats at a page's foot (the timer, a recording, Nexus Live) stays where it is while the tab bar is gone: over the two low buttons.
+struct OverLowFoot: ViewModifier {
+    func body(content: Content) -> some View {
+        content.padding(.bottom, PhoneFootState.shared.low ? PhoneFootState.shared.barHeight : 0)
+    }
+}
+
+/// What stands in one of the foot's two places: over the tab bar (`low` false), or on the low line once the bar has gone. The one goes
+/// down as the other comes from above, so it is seen as one + that moves.
 struct FootPlace<Content: View>: View {
     let low: Bool
     @ViewBuilder let content: Content
@@ -509,6 +565,40 @@ struct FootPlace<Content: View>: View {
             if on { content.transition(.offset(y: low ? -80 : 80).combined(with: .opacity)) }
         }
         .animation(.snappy, value: on)
+    }
+}
+
+/// The tab bar while it has gone: the tab that shows, as a round button that brings the bar back.
+struct PhoneTabsBack: View {
+    let icon: String
+    /// something waits on that tab (its badge, without the number)
+    let waits: Bool
+
+    var body: some View {
+        Button { PhoneFootState.shared.reset() } label: {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 56, height: 56)
+                .modifier(RoundGlass())
+                .overlay(alignment: .topTrailing) {
+                    if waits { Circle().fill(Color(uiColor: .systemRed)).frame(width: 10, height: 10).padding(5) }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show tabs")
+        .accessibilityIdentifier("phone-tabs-back")
+    }
+}
+
+private struct RoundGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            content.background(.regularMaterial, in: Circle()).overlay { Circle().strokeBorder(Kit.line, lineWidth: 1) }
+        }
     }
 }
 

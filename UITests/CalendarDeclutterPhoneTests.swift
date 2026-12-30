@@ -54,6 +54,25 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 5) && plus.isHittable, "the + can't be pressed")
     }
 
+    /// The whole tab bar, and the + clear of it.
+    private func checkBar(_ when: String) {
+        let bar = app.tabBars.firstMatch, plus = app.buttons["New event"].firstMatch
+        XCTAssertTrue(app.tabBars.buttons["Go"].waitForExistence(timeout: 5) && app.tabBars.buttons["Go"].isHittable, "Go can't be pressed \(when)")
+        XCTAssertFalse(app.buttons["phone-tabs-back"].exists, "the button for the tab bar stands beside the bar \(when)")
+        XCTAssertTrue(plus.waitForExistence(timeout: 5) && plus.isHittable, "the + can't be pressed \(when)")
+        XCTAssertFalse(plus.frame.intersects(bar.frame), "the + \(plus.frame) lies on the tab bar \(bar.frame) \(when)")
+    }
+
+    /// The bar gone, its button and the + on one low line.
+    private func checkLow() {
+        let bar = app.tabBars.firstMatch, back = app.buttons["phone-tabs-back"].firstMatch, plus = app.buttons["New event"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5) && back.isHittable, "no button for the tab bar after scrolling down")
+        XCTAssertFalse(bar.exists && bar.isHittable, "the tab bar is still there after scrolling down")
+        XCTAssertTrue(plus.exists && plus.isHittable, "the + can't be pressed after scrolling down")
+        XCTAssertEqual(back.frame.midY, plus.frame.midY, accuracy: 2, "the two low buttons aren't on one line")
+        XCTAssertGreaterThan(back.frame.midY, app.windows.firstMatch.frame.height - 80, "the low buttons stand too high")
+    }
+
     func testLight() {
         open(dark: false)
         XCTAssertTrue(el("cal-allday").waitForExistence(timeout: 12), "no bar for the holiday")
@@ -75,6 +94,8 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
         let screen = app.windows.firstMatch.frame.height
         XCTAssertLessThan(grid.frame.minY, screen * 0.37, "the hours start too low")
         checkPlus()
+        app.nameIsWhole("cal-range", "cal-left", atLeast: 90)
+        checkBar("as the page opens")
         shot("shut")
 
         line.tap()
@@ -99,15 +120,28 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(late.exists, "the late hours' row isn't there")
         XCTAssertLessThanOrEqual(late.frame.maxY, bar, "the last row stays under the tab bar")
-        checkPlus()
+        checkLow()
         shot("scrolled")
-        // the + beside the shrunken bar makes an event too
+        app.buttons["phone-tabs-back"].firstMatch.tap()
+        sleep(1)
+        checkBar("after its button was pressed")
+        hours?.swipeDown()
+        hours?.swipeUp()
+        sleep(1)
+        checkLow()
+        hours?.swipeDown(velocity: .slow)
+        sleep(1)
+        checkBar("after a way up")
+        hours?.swipeUp()
+        sleep(1)
+        checkLow()
+        // the + on the low line makes an event too
         app.buttons["New event"].firstMatch.tap()
         let cancel = app.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the + did nothing")
         cancel.tap()
         app.footBack()
-        XCTAssertTrue(app.tabBars.buttons["Go"].isHittable, "scrolling up didn't bring the tabs back")
+        XCTAssertTrue(app.tabBars.buttons["Go"].isHittable, "the tabs didn't come back")
 
         let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'week-day-'"))
         XCTAssertEqual(days.count, 7, "the strip isn't a week")
