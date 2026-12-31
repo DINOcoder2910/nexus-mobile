@@ -6,7 +6,8 @@ import NexusCore
 struct CardAsked: View {
     @Environment(\.space) private var space
     let session: StudySession
-    let workstream: String
+    /// what the card is from: the class, or its deck when the round goes over the whole class
+    let place: String
     let isNew: Bool
     @Binding var typed: String
     var typing: FocusState<Bool>.Binding
@@ -44,7 +45,7 @@ struct CardAsked: View {
     private var meta: String {
         let id = session.card?.group ?? ""
         let group = session.deck.groups.first { $0.id == id }?.title ?? ""
-        return [workstream, group, isNew ? "new card" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        return [place, group, isNew ? "new card" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private var from: String { session.deck.sources.map(\.title).joined(separator: ", ") }

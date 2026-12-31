@@ -35,7 +35,8 @@ struct ReviewView: View {
     private var lib: StudyLibrary { StudyLibrary.shared }
     private var ended: Bool { stopped || session.phase == .end }
     private var columns: CardColumns { .review(width, slim: Device.isPhone || size == .compact) }
-    private var title: String { session.cram ? "Your weakest cards" : session.deck.title }
+    private var title: String { session.cram ? "Your weakest cards" : session.wholeClass ? className : session.deck.title }
+    private var className: String { lib.study(workstreamId)?.workstream.name ?? "Everything due" }
 
     var body: some View {
         NavigationStack {
@@ -71,7 +72,7 @@ struct ReviewView: View {
         VStack(spacing: space.partGap - 6) {
             RoundLine(round: round, current: session.current)
             if Device.isPhone { phoneLine }
-            CardAsked(session: session, workstream: lib.study(workstreamId)?.workstream.name ?? "", isNew: past == nil, typed: $typed,
+            CardAsked(session: session, place: session.wholeClass ? session.deck.title : lib.study(workstreamId)?.workstream.name ?? "", isNew: past == nil, typed: $typed,
                      typing: $typing, pick: { session.pick($0) }, submit: submit)
             ReviewFoot(session: session, canCheck: !typed.trimmingCharacters(in: .whitespaces).isEmpty,
                        reveal: { session.reveal() }, submit: submit, giveUp: giveUp, grade: grade)
@@ -132,7 +133,7 @@ struct ReviewView: View {
 
     /// this card's schedule as it is kept (a practice round has none of its own)
     private var past: SRSCard? {
-        guard let card = session.current, let book = lib.study(workstreamId)?.book else { return nil }
+        guard let card = session.card?.id, let book = lib.study(workstreamId)?.book else { return nil }
         let c = book.states(session.deck.id, session.dir)[card]
         return c?.state == .new ? nil : c
     }
@@ -200,9 +201,9 @@ struct ReviewView: View {
 
     private func undo() {
         guard session.canUndo else { return }
-        let deckId = session.deck.id, dir = session.dir
         if let back = session.undo() {
-            lib.keep(store, workstream: workstreamId, deck: deckId, dir: dir, card: back.card, state: back.state)
+            // (the session is at the card taken back now, which may be another deck's than the one he was at)
+            lib.keep(store, workstream: workstreamId, deck: session.deck.id, dir: session.dir, card: back.card, state: back.state)
         }
         round.undo(now: StudyLibrary.now)
         stopped = false
@@ -341,17 +342,13 @@ private struct ReviewEnd: View {
         return "\(cards) in about \(time), \(round.right) right the first time."
     }
 
-    private var ids: [String] { StudySession.cardIds(session.deck, tag: session.tag, dir: session.dir) }
-
     private var then: String {
         if session.practise { return "When your cards come back hasn't changed." }
-        return StudySession.nextDueText(session.states, ids: ids, now: StudyLibrary.now)
+        return session.nextDue(StudyLibrary.now)
     }
 
     private var more: Bool {
-        guard goOn == nil, !session.practise else { return false }
-        let left = FSRS.counts(ids, session.states, StudyLibrary.now)
-        return left.due > 0 || left.new > 0
+        goOn == nil && !session.practise && session.hasMore(StudyLibrary.now)
     }
 
     private var buttons: some View {

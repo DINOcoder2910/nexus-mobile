@@ -27,6 +27,14 @@ enum CardDemo {
             c.log = [SRSCard.LogEntry(at: last, grade: 3, mode: "flip")]
             out["rates", .forward, x.id] = c
         }
+        // `-NexusTestDueTwice`: two cards of the sample deck are due as well, so a class's review goes over two decks
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDueTwice") {
+            for (i, id) in ["hx", "carb"].enumerated() {
+                var c = SRSCard(state: .review, due: now - Int64(3 - i) * day, s: 6, d: 5, reps: 3, lapses: 0, last: now - 8 * day)
+                c.log = [SRSCard.LogEntry(at: now - 8 * day, grade: 3, mode: "flip")]
+                out["acids", .forward, id] = c
+            }
+        }
         return out
     }
 

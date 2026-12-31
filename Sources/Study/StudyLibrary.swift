@@ -65,18 +65,19 @@ final class StudyLibrary {
     /// Cards due now in every deck (the sidebar's number).
     var dueTotal: Int { dueCounts.values.reduce(0, +) }
 
-    /// Cards due by workstream, kept for a minute while the decks, the reviews and the decks' settings stay the same: the sidebar and
-    /// a subject's page ask on every redraw, and each count goes over every card of every deck.
+    /// Cards due by workstream, kept for a minute while the decks and the reviews stay the same: the sidebar and
+    /// a subject's page ask on every redraw, and each count goes over every card of every deck. Both ways where a deck goes both ways, as
+    /// the laptop counts, so the number is what a class's review brings.
     private var dueCounts: [String: Int] {
         let all = studies // (read first, so a view that asks follows the studies even when the count is a kept one)
         let now = Self.now
-        if let k = dueKept, k.prefs == DeckPrefs.version, now >= k.at, now - k.at < 60_000 { return k.of }
+        if let k = dueKept, now >= k.at, now - k.at < 60_000 { return k.of }
         var of: [String: Int] = [:]
-        for s in all { of[s.id, default: 0] += s.decks.reduce(0) { $0 + (counts(s, $1, now: now)?.due ?? 0) } }
-        dueKept = (now, DeckPrefs.version, of)
+        for s in all { of[s.id, default: 0] += s.decks.reduce(0) { $0 + ($1.deck.map { StudySession.due($0, s.book, now: now) } ?? 0) } }
+        dueKept = (now, of)
         return of
     }
-    @ObservationIgnored private var dueKept: (at: Int64, prefs: Int, of: [String: Int])?
+    @ObservationIgnored private var dueKept: (at: Int64, of: [String: Int])?
 
     /// Cards due now in one workstream's decks (the sidebar's Study row under a subject).
     func due(_ workstreamId: String) -> Int {
@@ -387,15 +388,13 @@ struct DeckPrefs: Codable, Equatable {
         kept = read
         return read
     }
-    /// The settings as last read or written here (nothing else writes them), and a number that goes up when one changes.
+    /// The settings as last read or written here (nothing else writes them).
     private static var kept: [String: DeckPrefs]?
-    private(set) static var version = 0
     static func of(_ workstream: String, _ deck: String) -> DeckPrefs { all()[workstream + "/" + deck] ?? DeckPrefs() }
     static func set(_ p: DeckPrefs, _ workstream: String, _ deck: String) {
         var a = all()
         a[workstream + "/" + deck] = p
         kept = a
-        version += 1
         if let d = try? JSONEncoder().encode(a) { UserDefaults.standard.set(d, forKey: key) }
     }
 }

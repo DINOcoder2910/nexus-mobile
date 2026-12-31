@@ -31,6 +31,7 @@ struct SubjectPage: View {
     @State private var said: CourseSaid?
     /// an IA's Add feedback, open
     @State private var iaSheet: IASheetStart?
+    @State private var reviewing = false
 
     /// a side project's page: how many tests it has (nil: not read, or a core without them), and whether it has a page in the Workshop
     @State private var trials: Int?
@@ -142,6 +143,7 @@ struct SubjectPage: View {
         }
         .workstreamPrompts(wsActions, store: store)
         .sheet(item: $iaSheet) { IAFeedbackSheet(start: $0) }
+        .classReview(w.id, asked: $reviewing)
         .onAppear {
             // a workstream made from here opens in the sidebar (which steps inside it) on the iPad; pushed on the iPhone's tab
             wsActions.made = { id in if let selectScreen { selectScreen(.subject(id)) } else { go(.subject(id)) } }
@@ -224,8 +226,10 @@ struct SubjectPage: View {
         }
         let due = lib.due(w.id)
         if !phone && due > 0 {
-            Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Text("Review \(due)") }
+            Button { reviewing = true } label: { Text("Review \(due)") }
                 .buttonStyle(.kitPrimary)
+                .disabled(!lib.canWrite(store))
+                .accessibilityIdentifier("subject-review")
         }
         if IA.kind(w) != nil { IAAddButton { iaSheet = IASheetStart(workstream: w.id) } }
     }
@@ -331,7 +335,9 @@ struct SubjectPage: View {
         }
         let due = lib.due(w.id)
         if due > 0 {
-            Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Label("Review \(due)", systemImage: "rectangle.on.rectangle") }
+            Button { reviewing = true } label: { Label("Review \(due)", systemImage: "rectangle.on.rectangle") }
+                .disabled(!lib.canWrite(store))
+                .accessibilityIdentifier("subject-review")
         }
     }
 

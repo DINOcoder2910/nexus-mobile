@@ -15,6 +15,7 @@ struct ClassBand: View {
     @Environment(\.space) private var space
     @Environment(\.horizontalSizeClass) private var size
     @State private var tools = false
+    @State private var reviewing = false
     /// the blocks' width, once known
     @State private var width: CGFloat?
 
@@ -31,6 +32,7 @@ struct ClassBand: View {
             .accessibilityIdentifier("home-tools")
             .readsLearn(workstream, store: store)
             .sheet(isPresented: $tools) { ClassToolsSheet(study: study).environment(store) }
+            .classReview(workstream.id, asked: $reviewing)
         }
     }
 
@@ -169,10 +171,11 @@ struct ClassBand: View {
     }
 
     private func dueButton(_ due: Int) -> some View {
-        Button { withAnimation(Kit.spring) { SubjectNav.shared.tabs[workstream.id] = .study } } label: {
+        Button { reviewing = true } label: {
             words(due == 1 ? "1 card due" : "\(due) cards due", "rectangle.on.rectangle")
         }
         .buttonStyle(.plain)
+        .disabled(!StudyLibrary.shared.canWrite(store))
         .accessibilityIdentifier("home-review")
     }
 
