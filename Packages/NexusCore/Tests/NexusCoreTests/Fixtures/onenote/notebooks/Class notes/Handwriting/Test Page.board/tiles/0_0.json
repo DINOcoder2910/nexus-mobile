@@ -1,0 +1,6 @@
+{"format":"nexus-board-tile/1","pointFields":["x","y","force","azimuth","altitude","t","w","h","opacity"],
+"strokes":[],
+"items":[
+{"id":"9s22a","type":"text","x":0,"y":0,"w":624.48},
+{"id":"t3dom","type":"text","x":48,"y":115.2,"w":576.48}
+]}

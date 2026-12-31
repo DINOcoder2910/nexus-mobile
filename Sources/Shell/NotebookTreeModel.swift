@@ -52,6 +52,12 @@ final class NotebookTreeModel {
         return top.flatMap { [$0] + level($0).notebooks }
     }
 
+    /// The top notebooks filed under a subject (its id by the notebook's path).
+    func filed(_ root: URL) -> [String: String] {
+        _ = candidates(root)
+        return Dictionary((top ?? []).compactMap { p in level(p).subject.map { (p, $0) } }, uniquingKeysWith: { a, _ in a })
+    }
+
     /// One notebook's level, read once.
     func level(_ path: String) -> NotebookLevel {
         if let l = levels[path] { return l }

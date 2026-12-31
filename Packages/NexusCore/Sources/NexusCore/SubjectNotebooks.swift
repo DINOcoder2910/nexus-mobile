@@ -1,7 +1,8 @@
 import Foundation
 
 /// Which notebooks a subject (a workstream) holds in the new look's sidebar, where each subject keeps its tasks, notebooks, study
-/// and files together. Notebooks live apart from workstreams in the data folder (`notebooks/`), so they are matched by name: a
+/// and files together. Notebooks live apart from workstreams in the data folder (`notebooks/`): one filed under a subject
+/// (`notebook.json` `subject`: a OneNote import, the laptop) is that subject's whatever its name; the rest are matched by name: a
 /// notebook belongs to "Chemistry HL" when its name is the subject's ("Chemistry", "Chem HL"), or one of the subject's aliases.
 /// Words like HL, SL, AA, ab initio don't count, and a word of four letters or more matches a longer one it begins
 /// ("Math" and "Maths", "Chem" and "Chemistry"). Pure.
@@ -37,10 +38,14 @@ public enum SubjectNotebooks {
     }
 
     /// The notebooks a subject holds, from `candidates` (notebook paths, "notebooks/Chemistry" or "notebooks/School/Chemistry"),
-    /// in their order. A notebook inside one that already belongs is left out (it shows inside it).
-    public static func match(name: String, aliases: [String] = [], candidates: [String]) -> [String] {
+    /// in their order. A notebook inside one that already belongs is left out (it shows inside it). `filed`: the subject's id each
+    /// top notebook is filed under, for those that are; such a one, and what is inside it, is only that subject's (`id`).
+    public static func match(id: String? = nil, name: String, aliases: [String] = [], candidates: [String], filed: [String: String] = [:]) -> [String] {
         var out: [String] = []
-        for p in candidates where belongs((p as NSString).lastPathComponent, to: name, aliases: aliases) {
+        for p in candidates {
+            if let under = filed[p.split(separator: "/").prefix(2).joined(separator: "/")] {
+                guard under == id else { continue }
+            } else if !belongs((p as NSString).lastPathComponent, to: name, aliases: aliases) { continue }
             if out.contains(where: { p.hasPrefix($0 + "/") }) { continue }
             out.append(p)
         }
