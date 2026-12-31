@@ -21,6 +21,9 @@ final class OneNoteImporter {
     /// the name the notebook gets, typed over in the preview
     var name = ""
 
+    /// he pressed Stop
+    private(set) var stopped = false
+
     /// the class it is filed under
     @ObservationIgnored private let subject: String
     @ObservationIgnored private var job: OneNoteJob?
@@ -97,6 +100,7 @@ final class OneNoteImporter {
         let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let j = OneNoteJob(folder: folder)
         job = j
+        stopped = false
         step = .run("Starting…", 0)
         // (a screen that sleeps stops the work)
         let awake = UIApplication.shared.isIdleTimerDisabled
@@ -125,7 +129,10 @@ final class OneNoteImporter {
         }
     }
 
-    func stop() { job?.stop() }
+    func stop() {
+        stopped = true
+        job?.stop()
+    }
 
     /// The sheet is gone: whatever is still going ends.
     func close() {

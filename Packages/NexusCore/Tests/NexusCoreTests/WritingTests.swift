@@ -123,6 +123,12 @@ final class MarkdownEditTests: XCTestCase {
         XCTAssertEqual(MarkdownEdit.wrap("**word**", r(2, 4), "*"), MDEdit("***word***", r(2, 6)))
     }
 
+    func testRaisedAndLowered() {
+        let t = "H<sub>2</sub>O x<sup>**2**</sup> <sub>open"
+        XCTAssertEqual(LiveMarkdown.parse(t)[0].spans.map(\.kind), [.raised(up: false), .raised(up: true), .bold])
+        XCTAssertEqual(LiveMarkdown.visibleText(t), "H2O x2 <sub>open")
+    }
+
     func testHighlightColoursAndUnderline() {
         XCTAssertEqual(MarkdownEdit.highlight("x", r(0, 1), color: "yellow").text, "==x==")
         XCTAssertEqual(MarkdownEdit.highlight("x", r(0, 1), color: "green").text, "<mark data-c=\"green\">x</mark>")

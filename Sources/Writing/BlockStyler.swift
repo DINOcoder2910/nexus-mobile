@@ -378,6 +378,9 @@ enum BlockStyler {
             storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: r)
         case .underline:
             storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: r)
+        case .raised(let up):
+            changeFonts(storage, r) { $0.withSize($0.pointSize * 0.72) }
+            storage.addAttribute(.baselineOffset, value: size * (up ? 0.33 : -0.14), range: r)
         case .code:
             changeFonts(storage, r) { BlockLook.font(family: "mono", size: $0.pointSize * 0.9, weight: .regular, italic: false) }
             storage.addAttribute(.backgroundColor, value: BlockLook.codeBack, range: r)

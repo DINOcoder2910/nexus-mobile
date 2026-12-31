@@ -48,7 +48,7 @@ struct OneNoteSheet: View {
         case .preview(let scan): preview(scan)
         case .run(let line, let share): running(line, share)
         case .failed(let error):
-            ProblemNote(what: "The import stopped: \(error).",
+            ProblemNote(what: importer.stopped ? "You stopped the import." : "The import stopped: \(error).",
                         safe: "Whatever was written so far is in Notebooks; delete it there if you want to start again.", id: "on-err")
         case .done(let r): done(r)
         }

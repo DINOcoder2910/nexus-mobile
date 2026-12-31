@@ -81,7 +81,8 @@ extension XCUIApplication {
         let tile = el("page-Test Page")
         XCTAssertTrue(tile.waitForExistence(timeout: 15), "the import isn't under the class")
         tile.tap()
-        XCTAssertTrue(tile.waitForNonExistence(timeout: 20), "the page didn't open as a board")
+        // (the iPhone keeps the page under the board in the tree, so ask for the board's own bar)
+        XCTAssertTrue(buttons["board-title"].firstMatch.waitForExistence(timeout: 20), "the page didn't open as a board")
         sleep(3)
         test.tableShot("\(name)-board-\(tag)")
     }
@@ -123,7 +124,7 @@ extension XCUIApplication {
         sleep(3)
         oneNotePress("on-stop")
         XCTAssertTrue(el("on-err").waitForExistence(timeout: 15), "Stop didn't stop it")
-        XCTAssertTrue(el("on-err").label.contains("You stopped it"), "what it says: \(el("on-err").label)")
+        XCTAssertTrue(el("on-err").label.contains("You stopped the import"), "what it says: \(el("on-err").label)")
         test.tableShot("\(name)-stopped-dark")
         oneNotePress("on-end")
         XCTAssertTrue(buttons["on-end"].firstMatch.waitForNonExistence(timeout: 10), "Close left the sheet")
