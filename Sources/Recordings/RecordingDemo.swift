@@ -123,7 +123,8 @@ enum RecordingDemo {
     /// `-NexusTestRecSnip` (UITests/SnipStudyTests): a snip the laptop put into the class while it recorded, as it leaves one: only a
     /// file in snips/, named by its moment, nothing in recording.json.
     static func snipped(_ store: NexusStore) {
-        guard let lesson = Recordings.list(store.folder).first(where: { $0.meta.kind == .lesson }), let data = board("E° cell = E° cathode − E° anode") else { return }
+        // (the class with his pins: another test's class can stand before it)
+        guard let lesson = Recordings.list(store.folder).first(where: { $0.meta.kind == .lesson && !$0.meta.pins.isEmpty }), let data = board("E° cell = E° cathode − E° anode") else { return }
         try? FolderAccess.writeData(store.folder.appendingPathComponent(lesson.path + "/snips/0012.jpg"), data)
     }
 

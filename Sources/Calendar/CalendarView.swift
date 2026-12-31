@@ -227,7 +227,7 @@ struct CalendarView: View {
             FootPlace(low: false) { PhonePlus(label: "New event", id: "cal-new-event") { sheet = .new(newEventStart()) } }
                 .padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84))
         }
-        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: anchor == nil ? 166 : 178,
+        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: trayInBar ? 166 : anchor == nil ? 112 : 178,
                    step: { n in withAnimation(.snappy) { step(n) } }, press: { leftOver = true })
         // the + on the low line, once the tab bar has gone, is drawn over the tabs (App.swift, lowFoot)
         .onChange(of: PhoneFootState.shared.newEvents) { _, _ in sheet = .new(newEventStart()) }
@@ -237,6 +237,9 @@ struct CalendarView: View {
         }
         .sheet(isPresented: $leftOver) { leftSheet(shown, words: footWords(shown, loads)) }
     }
+
+    /// Place tasks has a button of its own on the iPhone: nothing else asks for the room ("31 Dec – 20 Jan" does)
+    private var trayInBar: Bool { anchor == nil && !pushed && title.count <= 13 }
 
     private func look(at day: String) { anchor = day == date ? nil : day }
 
@@ -249,14 +252,14 @@ struct CalendarView: View {
             Button { PlanSwitch.planner() } label: { Image(systemName: "rectangle.split.3x1") }
                 .accessibilityLabel("Planner")
                 .accessibilityIdentifier("calendar-planner")
-            // (beside Today, or a back arrow, it is in ⋯: with one more iOS puts ⋯ itself inside a second ⋯)
-            if anchor == nil && !pushed {
+            // (beside Today, a back arrow or a long name it is in ⋯: with one more iOS puts ⋯ itself inside a second ⋯)
+            if trayInBar {
                 Button { placing.toggle() } label: { Image(systemName: placing ? "tray.full.fill" : "tray.full") }
                     .accessibilityLabel("Place tasks")
                     .disabled(!store.snapshot.isDataFolder)
             }
             Menu {
-                if anchor != nil || pushed {
+                if !trayInBar {
                     Button { placing.toggle() } label: { Label("Place tasks", systemImage: "tray.full") }
                         .disabled(!store.snapshot.isDataFolder)
                 }

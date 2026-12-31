@@ -29,6 +29,8 @@ public struct FootScroll: Equatable, Sendable {
     private var turn: Double?
 
     static let down: Double = 24, up: Double = 16, top: Double = 12
+    /// The tab bar's height and a little: as it goes, a page that stands at its end can move up by that much by itself.
+    static let bar: Double = 56
 
     public init() {}
 
@@ -42,7 +44,8 @@ public struct FootScroll: Equatable, Sendable {
         // (a page that got shorter under him took him up with it: that is no scroll up)
         let from: Double = min(turn ?? at, last)
         let far: Double = low ? max(from, at) : min(from, at)
-        let turned: Bool = low ? far - at >= Self.up : at - far >= Self.down
+        let up: Double = far > last - Self.bar ? Self.up + Self.bar : Self.up
+        let turned: Bool = low ? far - at >= up : at - far >= Self.down
         if turned { low.toggle() }
         turn = turned ? at : far
     }
