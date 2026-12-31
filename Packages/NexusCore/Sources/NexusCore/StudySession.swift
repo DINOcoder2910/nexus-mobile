@@ -225,7 +225,8 @@ public struct StudySession: Sendable {
         phase = .shown
     }
 
-    /// Grade the shown card (1 Again … 4 Easy); read `deck` and `dir` before, they go on to the next card. Returns the card and its new state to keep, or nil when practising (nothing is kept).
+    /// Grade the shown card (1 Again … 4 Easy); read `deck` and `dir` before, they go on to the next card. Returns the card and its new
+    /// state to keep, or nil when practising (nothing is kept).
     @discardableResult
     public mutating func grade(_ g: Int, now: Int64) -> (card: String, state: SRSCard)? {
         guard phase == .shown, let cur = current else { return nil }
@@ -242,8 +243,8 @@ public struct StudySession: Sendable {
         return practise ? nil : (id, next)
     }
 
-    /// Takes the last grade back: that card is asked again (`deck` and `dir` are then its own). Returns the card and its state before (nil: it had none), or nil when
-    /// there is nothing to undo or the session is practising.
+    /// Takes the last grade back: that card is asked again (`deck` and `dir` are then its own). Returns the card and its state before
+    /// (nil: it had none), or nil when there is nothing to undo or the session is practising.
     @discardableResult
     public mutating func undo() -> (card: String, state: SRSCard?)? {
         guard let last = history.popLast() else { return nil }
