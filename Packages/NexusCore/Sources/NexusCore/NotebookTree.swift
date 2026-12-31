@@ -6,12 +6,14 @@ public struct NotebookLevel: Hashable {
     public var path: String
     /// Its colour from `notebook.json` (`#RRGGBB`), or nil.
     public var color: String?
+    /// The subject it is filed under (`notebook.json` `subject`, a workstream's id), or nil.
+    public var subject: String?
     /// The notebooks in it (their paths), then its boards, each in the notebook page's order.
     public var notebooks: [String]
     public var boards: [Notebook.BoardRef]
 
-    public init(path: String, color: String? = nil, notebooks: [String] = [], boards: [Notebook.BoardRef] = []) {
-        self.path = path; self.color = color; self.notebooks = notebooks; self.boards = boards
+    public init(path: String, color: String? = nil, subject: String? = nil, notebooks: [String] = [], boards: [Notebook.BoardRef] = []) {
+        self.path = path; self.color = color; self.subject = subject; self.notebooks = notebooks; self.boards = boards
     }
 
     public var name: String { (path as NSString).lastPathComponent }

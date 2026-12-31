@@ -1,0 +1,5 @@
+{"format":"nexus-board-tile/1","pointFields":["x","y","force","azimuth","altitude","t","w","h","opacity"],
+"strokes":[],
+"items":[
+{"id":"ska8y","type":"text","x":0,"y":0,"w":624.48}
+]}

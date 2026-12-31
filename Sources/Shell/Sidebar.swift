@@ -807,9 +807,9 @@ struct Sidebar: View {
         .tag(SidebarItem.screen(s))
     }
 
-    /// The notebooks a subject holds, by their names (NexusCore SubjectNotebooks).
+    /// The notebooks a subject holds, filed under it or by their names (NexusCore SubjectNotebooks).
     private func subjectNotebooks(_ w: Workstream) -> [String] {
-        SubjectNotebooks.match(name: w.name, aliases: w.aliases, candidates: notebookTree.candidates(store.folder))
+        SubjectNotebooks.match(id: w.id, name: w.name, aliases: w.aliases, candidates: notebookTree.candidates(store.folder), filed: notebookTree.filed(store.folder))
     }
 
     // MARK: inside a subject

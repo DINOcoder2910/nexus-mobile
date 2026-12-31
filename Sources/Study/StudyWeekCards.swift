@@ -6,6 +6,7 @@ struct StudyWeekCards: View {
     let study: StudyLibrary.Study
     @Environment(NexusStore.self) private var store
     @State private var week: [Int] = []
+    @State private var reviewing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -16,6 +17,13 @@ struct StudyWeekCards: View {
                     .font(.nx(.subheadline)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
             } else {
                 if week.count == 7 { StudyWeekBars(week: week) }
+                if due > 0 {
+                    Button("Review \(due)") { reviewing = true }
+                        .softButton()
+                        .disabled(!StudyLibrary.shared.canWrite(store))
+                        .padding(.bottom, 6)
+                        .accessibilityIdentifier("study-review")
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     DeckRows(study: study)
                     PracticeRows(study: study)
@@ -24,6 +32,7 @@ struct StudyWeekCards: View {
             }
             }
         }
+        .classReview(study.id, asked: $reviewing)
         .task(id: "\(study.id)|\(store.snapshot.loadedAt)|\(StudyLibrary.shared.due(study.id))|\(study.decks.count)") {
             week = CardStand.ahead(study.decks.compactMap(\.deck), study.book, days: 7, now: StudyLibrary.now)
         }

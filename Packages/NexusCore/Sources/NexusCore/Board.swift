@@ -708,7 +708,7 @@ public struct Notebook: Identifiable, Hashable {
     public static func level(_ root: URL, _ rel: String) -> NotebookLevel {
         let meta = try? String(contentsOf: root.appendingPathComponent(rel).appendingPathComponent(NotebookMeta.file), encoding: .utf8)
         let kids = NotebookMeta.ordered(folders(root, rel), NotebookMeta.order(meta))
-        return NotebookLevel(path: rel, color: NotebookMeta.color(meta),
+        return NotebookLevel(path: rel, color: NotebookMeta.color(meta), subject: NotebookMeta.subject(meta),
                              notebooks: kids.filter { !$0.lowercased().hasSuffix(".board") }.map { rel + "/" + $0 },
                              boards: kids.filter { $0.lowercased().hasSuffix(".board") }.map { BoardRef(name: String($0.dropLast(6)), path: rel + "/" + $0) })
     }
@@ -741,6 +741,12 @@ public enum NotebookMeta {
         guard let text, let v = try? JSONValue.parse(text), let c = v["color"]?.string,
               c.range(of: #"^#[0-9a-fA-F]{6}$"#, options: .regularExpression) != nil else { return nil }
         return c
+    }
+
+    /// `subject`: the workstream (its id) a top notebook is filed under, as the OneNote import and the laptop write it.
+    public static func subject(_ text: String?) -> String? {
+        guard let text, let v = try? JSONValue.parse(text), let s = v["subject"]?.string, !s.isEmpty else { return nil }
+        return s
     }
 
     /// `order`: the folder's notebooks and boards (folder names, "<name>.board") in the order they were made in, as the laptop's

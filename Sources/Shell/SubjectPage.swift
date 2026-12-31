@@ -31,6 +31,7 @@ struct SubjectPage: View {
     @State private var said: CourseSaid?
     /// an IA's Add feedback, open
     @State private var iaSheet: IASheetStart?
+    @State private var reviewing = false
 
     /// a side project's page: how many tests it has (nil: not read, or a core without them), and whether it has a page in the Workshop
     @State private var trials: Int?
@@ -142,12 +143,14 @@ struct SubjectPage: View {
         }
         .workstreamPrompts(wsActions, store: store)
         .sheet(item: $iaSheet) { IAFeedbackSheet(start: $0) }
+        .classReview(w.id, asked: $reviewing)
         .onAppear {
             // a workstream made from here opens in the sidebar (which steps inside it) on the iPad; pushed on the iPhone's tab
             wsActions.made = { id in if let selectScreen { selectScreen(.subject(id)) } else { go(.subject(id)) } }
         }
         .spanishAutoSetup(w.id)
         .notebookPrompts(actions, store: store)
+        .oneNoteImport(actions, store: store, go: go)
         .classNotePrompts(noteActions, in: w, store: store)
         .task(id: "\(w.id)|\(store.notebooksVersion)|\(store.snapshot.loadedAt)") { readNotebooks(w) }
         // (on the page, which is always there, never on the section it decides)
@@ -224,8 +227,10 @@ struct SubjectPage: View {
         }
         let due = lib.due(w.id)
         if !phone && due > 0 {
-            Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Text("Review \(due)") }
+            Button { reviewing = true } label: { Text("Review \(due)") }
                 .buttonStyle(.kitPrimary)
+                .disabled(!lib.canWrite(store))
+                .accessibilityIdentifier("subject-review")
         }
         if IA.kind(w) != nil { IAAddButton { iaSheet = IASheetStart(workstream: w.id) } }
     }
@@ -315,6 +320,9 @@ struct SubjectPage: View {
         Button { noteActions.ask() } label: { Label("New note", systemImage: "square.and.pencil") }
             .disabled(store.snapshot.readOnlyReason != nil)
             .accessibilityIdentifier("class-new-note")
+        Button { actions.oneNote = w } label: { Label("Import from OneNote…", systemImage: "book.closed") }
+            .disabled(store.snapshot.readOnlyReason != nil)
+            .accessibilityIdentifier("import-onenote")
         learnAndReview(w)
         if Device.isPhone && lib.study(w.id) != nil { ClassStartLength() }
         Divider()
@@ -331,7 +339,9 @@ struct SubjectPage: View {
         }
         let due = lib.due(w.id)
         if due > 0 {
-            Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Label("Review \(due)", systemImage: "rectangle.on.rectangle") }
+            Button { reviewing = true } label: { Label("Review \(due)", systemImage: "rectangle.on.rectangle") }
+                .disabled(!lib.canWrite(store))
+                .accessibilityIdentifier("subject-review")
         }
     }
 
@@ -822,11 +832,12 @@ struct SubjectPage: View {
         }
     }
 
-    /// The notebooks named for this subject, and their first boards (one listing per top notebook).
+    /// The notebooks filed under this subject or named for it, and their first boards (one listing per top notebook).
     private func readNotebooks(_ w: Workstream) {
         let root = store.folder
-        let candidates = Notebook.top(root).flatMap { [$0] + Notebook.level(root, $0).notebooks }
-        notebooks = SubjectNotebooks.match(name: w.name, aliases: w.aliases, candidates: candidates)
+        let tops = Notebook.top(root).map { Notebook.level(root, $0) }
+        let filed = Dictionary(tops.compactMap { l in l.subject.map { (l.path, $0) } }, uniquingKeysWith: { a, _ in a })
+        notebooks = SubjectNotebooks.match(id: w.id, name: w.name, aliases: w.aliases, candidates: tops.flatMap { [$0.path] + $0.notebooks }, filed: filed)
         boards = Array(notebooks.flatMap { Notebook.level(root, $0).boards }.prefix(8))
     }
 }
