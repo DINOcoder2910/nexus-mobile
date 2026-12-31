@@ -178,7 +178,18 @@ struct ClassNotebooks: View {
             else if picked != nil { "Nothing in this notebook yet. New page starts one." }
             else if notebooks.isEmpty { "No notebook is named for \(workstream.name) yet. New page makes one first." }
             else { "No pages yet. New page starts one." }
-        return Text(said).font(.nx(.callout)).foregroundStyle(Kit.muted).padding(.vertical, 12).accessibilityIdentifier("class-nothing")
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(said).font(.nx(.callout)).foregroundStyle(Kit.muted).padding(.vertical, 12).accessibilityIdentifier("class-nothing")
+            if notebooks.isEmpty && words.isEmpty {
+                Button { actions.oneNote = workstream } label: {
+                    Text("Import one from OneNote").font(.nx(.callout, .medium)).foregroundStyle(locked ? Kit.faint : Theme.accent)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(locked)
+                .accessibilityIdentifier("nb-import-onenote")
+            }
+        }
     }
 
     /// Find looks at the names only: what is written on the pages is found on the notebook's own page, or in Search boards

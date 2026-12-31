@@ -148,6 +148,7 @@ struct SubjectPage: View {
         }
         .spanishAutoSetup(w.id)
         .notebookPrompts(actions, store: store)
+        .oneNoteImport(actions, store: store, go: go)
         .classNotePrompts(noteActions, in: w, store: store)
         .task(id: "\(w.id)|\(store.notebooksVersion)|\(store.snapshot.loadedAt)") { readNotebooks(w) }
         // (on the page, which is always there, never on the section it decides)
@@ -315,6 +316,9 @@ struct SubjectPage: View {
         Button { noteActions.ask() } label: { Label("New note", systemImage: "square.and.pencil") }
             .disabled(store.snapshot.readOnlyReason != nil)
             .accessibilityIdentifier("class-new-note")
+        Button { actions.oneNote = w } label: { Label("Import from OneNote…", systemImage: "book.closed") }
+            .disabled(store.snapshot.readOnlyReason != nil)
+            .accessibilityIdentifier("import-onenote")
         learnAndReview(w)
         if Device.isPhone && lib.study(w.id) != nil { ClassStartLength() }
         Divider()
@@ -822,11 +826,12 @@ struct SubjectPage: View {
         }
     }
 
-    /// The notebooks named for this subject, and their first boards (one listing per top notebook).
+    /// The notebooks filed under this subject or named for it, and their first boards (one listing per top notebook).
     private func readNotebooks(_ w: Workstream) {
         let root = store.folder
-        let candidates = Notebook.top(root).flatMap { [$0] + Notebook.level(root, $0).notebooks }
-        notebooks = SubjectNotebooks.match(name: w.name, aliases: w.aliases, candidates: candidates)
+        let tops = Notebook.top(root).map { Notebook.level(root, $0) }
+        let filed = Dictionary(tops.compactMap { l in l.subject.map { (l.path, $0) } }, uniquingKeysWith: { a, _ in a })
+        notebooks = SubjectNotebooks.match(id: w.id, name: w.name, aliases: w.aliases, candidates: tops.flatMap { [$0.path] + $0.notebooks }, filed: filed)
         boards = Array(notebooks.flatMap { Notebook.level(root, $0).boards }.prefix(8))
     }
 }
