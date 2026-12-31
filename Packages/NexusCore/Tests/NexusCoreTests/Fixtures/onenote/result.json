@@ -1,0 +1,71 @@
+{
+ "scan": {
+  "notebook": "Class notes",
+  "sections": [
+   {
+    "name": "Attachment",
+    "path": "Attachment.one",
+    "pages": 1,
+    "titles": [
+     "Untitled page"
+    ],
+    "strokes": 0
+   },
+   {
+    "name": "Handwriting",
+    "path": "Handwriting.one",
+    "pages": 2,
+    "titles": [
+     "Test Page",
+     "Test Page"
+    ],
+    "strokes": 62
+   },
+   {
+    "name": "New Section 1",
+    "path": "New Section Group/New Section 1.one",
+    "pages": 1,
+    "titles": [
+     "Test Page 2"
+    ],
+    "strokes": 0
+   },
+   {
+    "name": "New Section 2",
+    "path": "New Section Group/New Section 2.one",
+    "pages": 2,
+    "titles": [
+     "Test Page 3",
+     "Test Page 4"
+    ],
+    "strokes": 0
+   }
+  ],
+  "pages": 6,
+  "strokes": 62,
+  "one": false
+ },
+ "run": {
+  "path": "notebooks/Class notes",
+  "boards": 6,
+  "sections": 4,
+  "failed": [],
+  "notes": {
+   "strokes": 62,
+   "blocks": 10,
+   "pictures": 2,
+   "files": 2,
+   "tables": 2,
+   "pdfs": 0
+  },
+  "lost": {},
+  "pages": [
+   "notebooks/Class notes/Attachment/Untitled page.board",
+   "notebooks/Class notes/Handwriting/Test Page.board",
+   "notebooks/Class notes/Handwriting/Test Page 2.board",
+   "notebooks/Class notes/New Section Group/New Section 1/Test Page 2.board",
+   "notebooks/Class notes/New Section Group/New Section 2/Test Page 3.board",
+   "notebooks/Class notes/New Section Group/New Section 2/Test Page 4.board"
+  ]
+ }
+}

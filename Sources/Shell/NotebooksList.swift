@@ -255,6 +255,8 @@ final class NotebookActions {
     var removingNotebook: Notebook?
     /// A notebook or board being moved (the Move to… sheet).
     var moving: String?
+    /// The class a OneNote notebook is being brought into (OneNoteSheet).
+    var oneNote: Workstream?
     var problem: String?
 
     func ask(_ kind: Kind, in path: String, name: String = "") {
