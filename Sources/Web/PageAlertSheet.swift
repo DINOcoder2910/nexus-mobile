@@ -118,7 +118,8 @@ struct PageAlertSheet: View {
     @ViewBuilder private func more(_ c: PageAlerts.Choice) -> some View {
         switch c {
         case .below:
-            TextField("Price", text: $draft.price).keyboardType(.decimalPad).focused($typing)
+            // (the iPad's number pad is a bubble over the choices, and the first press on Tell me only closes it)
+            TextField("Price", text: $draft.price).keyboardType(Device.isPhone ? .decimalPad : .numbersAndPunctuation).focused($typing)
                 .accessibilityLabel("Price to wait for").accessibilityIdentifier("page-alert-price")
         case .appear, .gone:
             TextField(c == .appear ? "Applications are open" : "Sold out", text: $draft.words).focused($typing).submitLabel(.done)

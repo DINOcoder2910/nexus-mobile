@@ -53,6 +53,9 @@ struct PageAlertRows: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(a.title.isEmpty ? WebLists.site(a.url) : a.title).font(.nx(.subheadline, a.unseen > 0 ? .semibold : .regular)).foregroundStyle(Kit.ink).lineLimit(2)
                     if a.unseen > 0 { Circle().fill(Theme.accent).frame(width: 8, height: 8).accessibilityLabel("New") }
+                    // (on the name's line: beside everything it left the words under the name half the iPhone's width)
+                    Spacer(minLength: 8)
+                    if let now = a.now { Text(now).font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink).multilineTextAlignment(.trailing).frame(maxWidth: 120, alignment: .trailing) }
                 }
                 if a.unseen > 0, let c = a.newest { Text(c.words).font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink).lineLimit(3) }
                 Text("\(WebLists.site(a.url)) · when \(a.countsWords)").font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
@@ -61,8 +64,6 @@ struct PageAlertRows: View {
                 }
             }
             .multilineTextAlignment(.leading)
-            Spacer(minLength: 8)
-            if let now = a.now { Text(now).font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink).multilineTextAlignment(.trailing).frame(maxWidth: 120, alignment: .trailing) }
         }
         .padding(.leading, 12).padding(.vertical, 10)
         .contentShape(Rectangle())

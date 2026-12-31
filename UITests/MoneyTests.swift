@@ -62,7 +62,8 @@ class MoneyPadTests: XCTestCase {
             shot("1-setup")
             setUp.tap()
         }
-        let idea = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'money-idea-'")).firstMatch
+        // (one under Go: the ideas come in another order each day, and a bet not begun isn't asked for under Needs you)
+        let idea = app.buttons["money-idea-websites-for-shops-you-know"].firstMatch
         let see = el("money-see")
         XCTAssertTrue(down(to: see), "no ideas worth a look")
         clear(see)
