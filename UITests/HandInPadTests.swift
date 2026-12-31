@@ -41,7 +41,10 @@ final class HandInPadTests: XCTestCase {
         menu.tap()
         let row = app.buttons.matching(NSPredicate(format: "label == 'Hand in…'")).firstMatch
         _ = row.waitForExistence(timeout: 6)
-        for _ in 0..<4 where !row.exists || !row.isHittable { app.swipeUp() }
+        // (the menu hangs from the bar's right end: a swipe in the middle of the screen closes it)
+        for _ in 0..<6 where !row.exists || !row.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.6)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.25)))
+        }
         XCTAssertTrue(row.exists, "the menu has no Hand in… (does the built core have handInPlan?)")
         row.tap()
         XCTAssertTrue(button("handin-q-1").waitForExistence(timeout: 30), "no questions")

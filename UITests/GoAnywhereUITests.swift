@@ -489,10 +489,10 @@ extension GoAnywherePadTests {
     /// a feature by its name: its card, already found in Features (Dec 27 2026, as the laptop's Ctrl K)
     func testAFeatureByItsName() {
         open("smart home")
-        let hit = app.buttons.matching(identifier: "go-feature").firstMatch
+        let hit = app.buttons.matching(identifier: "go-named-feature").firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 8), "“smart home” doesn't find the feature")
         shot("feature-by-name")
-        pick("go-feature", "the Smart home feature")
+        pick("go-named-feature", "the Smart home feature")
         XCTAssertTrue(app.descendants(matching: .any)["feat-what"].firstMatch.waitForExistence(timeout: 8), "Features didn't open on its card")
         shot("feature-by-name-opened")
     }

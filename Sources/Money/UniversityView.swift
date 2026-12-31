@@ -470,7 +470,7 @@ private struct UniEntrySheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(typed == nil || saving).accessibilityIdentifier("uni-e-save") }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(500), .large])   // (tall enough for Take it away, which .medium hid on the iPad)
     }
 
     private func save() {

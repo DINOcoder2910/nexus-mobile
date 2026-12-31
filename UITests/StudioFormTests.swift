@@ -73,7 +73,8 @@ class StudioFormPadTests: XCTestCase {
 
     private func open(_ folder: String) -> XCUIElement {
         let tile = button("studio-form-\(folder)")
-        XCTAssertTrue(tile.waitForExistence(timeout: 12), "\(folder) isn't on Studio's page")
+        // (a lazy grid's tiles are in the tree only once scrolled to: reach looks for it)
+        _ = tile.waitForExistence(timeout: 6)
         return reach(tile, "\(folder) can't be reached")
     }
 

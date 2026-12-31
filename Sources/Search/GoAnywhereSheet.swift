@@ -547,7 +547,7 @@ struct GoAnywhereSheet: View {
         case .copyText, .tool: return "go-" + it.id.replacingOccurrences(of: "c:", with: "").replacingOccurrences(of: ":", with: "-")
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
-            if it.id.hasPrefix("fe:") { return "go-feature" }
+            if it.id.hasPrefix("fe:") { return "go-named-feature" }   // (go-feature is the one the box is inside of)
             if it.id.hasPrefix("qb:") { return "go-question" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
         case .subjectTab: return "go-" + it.id.replacingOccurrences(of: ":", with: "-")

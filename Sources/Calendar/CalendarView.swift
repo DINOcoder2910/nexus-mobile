@@ -90,6 +90,8 @@ struct CalendarView: View {
     @Environment(\.space) private var space
     @AppStorage("calMode") private var modeRaw = Device.isPhone ? CalMode.day.rawValue : CalMode.week.rawValue
     /// The day the view is on; nil follows today.
+    /// opened from another page, so the iPhone's bar has a back arrow too
+    @Environment(\.isPresented) private var pushed
     @State private var anchor: String?
     @State private var sheet: EventSheet?
     /// Place tasks: a column at the right on the iPad, a sheet on the iPhone.
@@ -247,14 +249,14 @@ struct CalendarView: View {
             Button { PlanSwitch.planner() } label: { Image(systemName: "rectangle.split.3x1") }
                 .accessibilityLabel("Planner")
                 .accessibilityIdentifier("calendar-planner")
-            // (beside Today it is in ⋯: four don't fit next to the days' name)
-            if anchor == nil {
+            // (beside Today, or a back arrow, it is in ⋯: with one more iOS puts ⋯ itself inside a second ⋯)
+            if anchor == nil && !pushed {
                 Button { placing.toggle() } label: { Image(systemName: placing ? "tray.full.fill" : "tray.full") }
                     .accessibilityLabel("Place tasks")
                     .disabled(!store.snapshot.isDataFolder)
             }
             Menu {
-                if anchor != nil {
+                if anchor != nil || pushed {
                     Button { placing.toggle() } label: { Label("Place tasks", systemImage: "tray.full") }
                         .disabled(!store.snapshot.isDataFolder)
                 }

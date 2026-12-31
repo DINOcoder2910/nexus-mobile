@@ -37,12 +37,15 @@ class PageAlertsTests: XCTestCase {
         let row = app.buttons["go-p-browser"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8), "the box doesn't list the Browser")
         row.tap()
-        XCTAssertTrue(el("browser-big-search").waitForExistence(timeout: 20), "the new tab has no search box")
+        XCTAssertTrue(el(box).waitForExistence(timeout: 20), "the new tab has no search box")
     }
 
+    /// where an address is typed on a new tab: the iPhone has its bar at the foot alone
+    var box: String { phone ? "browser-address" : "browser-big-search" }
+
     func go(_ address: String) {
-        let box = el("browser-big-search")
-        box.tap()
+        if phone { return app.typeAddress(address + "\n") }
+        el(box).tap()
         app.typeText(address + "\n")
     }
 
@@ -107,7 +110,7 @@ class PageAlertsTests: XCTestCase {
         XCTAssertTrue(part.label.contains("3 March 2027"), part.label)
         app.buttons["page-alert-cancel"].firstMatch.tap()
         el("browser-start").tap()
-        XCTAssertTrue(el("browser-big-search").waitForExistence(timeout: 10))
+        XCTAssertTrue(el(box).waitForExistence(timeout: 10))
         sheet("https://private.example/page")
         XCTAssertTrue(el("page-alert-why").waitForExistence(timeout: 15), "it doesn't say why")
         XCTAssertFalse(app.buttons["page-alert-save"].firstMatch.exists)
