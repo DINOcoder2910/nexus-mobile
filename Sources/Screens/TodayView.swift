@@ -299,6 +299,10 @@ struct TodayView: View {
 
     @ViewBuilder
     private var moreChoices: some View {
+        if store.snapshot.isDataFolder {
+            Button { PagePushes.ask(.dayPage(store.today)) } label: { Label("Today’s page", systemImage: "square.and.pencil") }
+                .accessibilityIdentifier("today-day-page")
+        }
         Button { withAnimation(Kit.snap) { showEvents.toggle() } } label: {
             Label(showEvents ? "Hide events on the day" : "Show events on the day", systemImage: "calendar")
         }

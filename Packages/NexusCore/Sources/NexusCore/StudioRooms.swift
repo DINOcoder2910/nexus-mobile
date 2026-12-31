@@ -1,4 +1,4 @@
-// A Studio design or deck several people work on at once, as this device sees it (nexus docs/studio.md "2D. Together"; the laptop's
+// A Studio design or deck several people work on at once, or a film friends watch and comment on, as this device sees it (nexus docs/studio.md "2D. Together"; the laptop's
 // half is desktop/backend/src/msg/room.rs, the relay's hub/src/rooms.rs). The relay holds a room per design and can't read any of it:
 // everything is sealed with the room's key, which reaches each device wrapped for it alone (MsgCrypto, as a message's key is), or
 // through the design's link. Here: a link taken apart, the key unwrapped and given on, the room's own words opened, and which
@@ -120,16 +120,41 @@ public enum StudioRooms {
 
     // MARK: the room, in words
 
+    /// What a room is of, as its sealed head says. A kind this app doesn't know is taken as a design.
+    public enum Kind: Equatable, Sendable {
+        case design, deck, film
+        init(_ said: String?) {
+            switch said ?? "" {
+            case "slides": self = .deck
+            case "film": self = .film
+            default: self = .design
+            }
+        }
+        /// "this film", in the app's own sentences
+        public var word: String { self == .film ? "film" : "design" }
+    }
+
+    /// What a room is of, from the relay's words about it; nil when the key doesn't open them.
+    public static func kind(room: String, head: String, key: Data) -> Kind? {
+        guard let h = opened(key, room, "head", head) else { return nil }
+        return Kind(h["kind"]?.string)
+    }
+
     public struct Room: Identifiable, Equatable, Sendable {
         public var id: String
         /// nil while this device has no key to it
         public var title: String?
-        /// a deck, rather than one design
-        public var deck: Bool
+        /// a design while this device has no key to it
+        public var kind: Kind
         public var byName: String
         public var mine: Bool
-        /// edit, suggest or view
+        /// edit, suggest or view; of a film, whoever may do more than view may comment
         public var role: String
+        /// "you can comment"
+        public var may: String {
+            if kind == .film { return role == "edit" || role == "suggest" ? "you can comment" : "you can watch" }
+            return role == "edit" ? "you can edit" : role == "suggest" ? "you can suggest" : "you can view"
+        }
         public var used: Double
         /// who has it open now, without him
         public var here: [String]
@@ -161,7 +186,7 @@ public enum StudioRooms {
         }
         var members: [String] = []
         for (m, _) in v["members"]?.object ?? [] { members.append(m) }
-        return Room(id: id, title: head?["title"]?.string, deck: head?["kind"]?.string == "slides", byName: owner, mine: by == me, role: v["role"]?.string ?? "view",
+        return Room(id: id, title: head?["title"]?.string, kind: Kind(head?["kind"]?.string), byName: owner, mine: by == me, role: v["role"]?.string ?? "view",
                     used: v["used"]?.number ?? 0, here: here, hasKey: key != nil, link: link, members: members, missing: strings(v["missing"]))
     }
 

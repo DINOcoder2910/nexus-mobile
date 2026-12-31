@@ -88,6 +88,7 @@ extension BoardController {
     }
 
     var boardIsDark: Bool {
+        if onWhitePaper { return false }
         switch BoardTools.shared.dark {
         case .always: return true
         case .never: return false

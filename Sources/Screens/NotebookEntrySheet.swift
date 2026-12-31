@@ -137,7 +137,7 @@ struct NotebookEntrySheet: View {
     }
 
     /// A photo as a JPEG well under the backend's 10 MB: upright, at most 2048 px on its long side.
-    static func jpeg(_ img: UIImage) -> Data? {
+    nonisolated static func jpeg(_ img: UIImage) -> Data? {
         let side: CGFloat = Swift.max(img.size.width, img.size.height)
         guard side > 0 else { return nil }
         let scale: CGFloat = side > 2048 ? 2048 / side : 1

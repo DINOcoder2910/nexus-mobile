@@ -73,7 +73,8 @@ final class StudioRoomsTests: XCTestCase {
         let l = StudioRooms.rooms(v, keys: [room: k], me: "me", name: { _ in nil })
         XCTAssertEqual(l.count, 1)
         XCTAssertEqual(l[0].title, "Winter show")
-        XCTAssertTrue(l[0].deck)
+        XCTAssertEqual(l[0].kind, .deck)
+        XCTAssertEqual(l[0].may, "you can edit")
         XCTAssertEqual(l[0].byName, "Ali", "someone who isn't in his Messages is called what the design says")
         XCTAssertEqual(l[0].here, ["Someone"], "not himself")
         XCTAssertEqual(l[0].missing, ["z9"])
@@ -90,6 +91,28 @@ final class StudioRoomsTests: XCTestCase {
         let r = StudioRooms.room(own, key: k, me: "ali", name: { _ in nil })
         XCTAssertTrue(r.mine)
         XCTAssertEqual(r.link, "https://nexus.halfsoldered.com/design#\(room).\(secret)")
+    }
+
+    func testAFilmsRoomSaysSo() {
+        func read(_ kind: String?, _ role: String) -> StudioRooms.Room {
+            var h: [(String, JSONValue)] = [("title", .string("Summer"))]
+            if let kind { h.append(("kind", .string(kind))) }
+            let v: JSONValue = .object([("id", .string(room)), ("role", .string(role)), ("head", .string(StudioRooms.shut(k, room, "head", .object(h)) ?? ""))])
+            return StudioRooms.room(v, key: k, me: "me", name: { _ in nil })
+        }
+        let film = read("film", "suggest")
+        XCTAssertEqual(film.kind, .film)
+        XCTAssertEqual(film.title, "Summer")
+        XCTAssertEqual(film.may, "you can comment")
+        XCTAssertEqual(read("film", "view").may, "you can watch")
+        XCTAssertEqual(read("design", "suggest").may, "you can suggest")
+        XCTAssertEqual(read("slides", "view").kind, .deck)
+        XCTAssertEqual(read("hologram", "view").kind, .design, "a kind this app doesn't know is as it was")
+        XCTAssertEqual(read(nil, "view").kind, .design)
+        // from the relay's answer to a link, and with another key
+        let head: String = StudioRooms.shut(k, room, "head", .object([("kind", .string("film"))])) ?? ""
+        XCTAssertEqual(StudioRooms.kind(room: room, head: head, key: k), .film)
+        XCTAssertNil(StudioRooms.kind(room: room, head: head, key: Data(repeating: 1, count: 32)))
     }
 
     func testThePageAsksOnlyForItsOwnRoom() {

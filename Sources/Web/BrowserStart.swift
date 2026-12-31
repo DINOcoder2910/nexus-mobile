@@ -264,6 +264,7 @@ extension BrowserPage {
             case .bookmarks: return !lists.bookmarks.isEmpty
             case .highlights: return !lists.highlights.isEmpty
             case .later: return !lists.kept.isEmpty
+            case .alerts: return !PageAlertsModel.shared.items.isEmpty
             }
         }
     }

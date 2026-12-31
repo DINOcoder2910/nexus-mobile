@@ -42,6 +42,9 @@ final class BoardCardsPadTests: XCTestCase {
     func hold(_ c: XCUIElement, _ row: String) {
         touch(c, 40, 24).press(forDuration: 0.9)
         let b = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", row)).firstMatch
+        // (three rows stand beside each other, the rest are behind the menu's arrow)
+        let more = app.buttons.matching(NSPredicate(format: "label == 'Forward'")).firstMatch
+        if !b.waitForExistence(timeout: 3), more.exists { more.tap() }
         XCTAssertTrue(b.waitForExistence(timeout: 6), "the card's menu has no \(row)")
         b.tap()
     }

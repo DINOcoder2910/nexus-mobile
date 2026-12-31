@@ -470,7 +470,12 @@ final class PhoneFootState {
     /// Counts the presses of the Calendar's + while the root draws it (on the low line); the Calendar watches it.
     var newEvents = 0
     /// The bar stays (FootHolds says why).
-    @ObservationIgnored var held = false { didSet { if held { reset() } } }
+    @ObservationIgnored var held = false {
+        didSet {
+            if held != oldValue { NavTrace.note("foot held \(held)") }
+            if held { reset() }
+        }
+    }
     @ObservationIgnored private var scroll = FootScroll()
     /// When the bar last went or came, and how long that takes with the page's own settling.
     @ObservationIgnored private var turned: CFTimeInterval = 0
@@ -485,7 +490,8 @@ final class PhoneFootState {
         // while the bar goes or comes, the page's room changes under him, and at its end that takes the page up a bar's height with it:
         // no scroll of his (the bar came straight back after a fling to the end)
         let settles: Bool = CACurrentMediaTime() - turned < Self.settling
-        let byHand: Bool = finger.moves && finger.round == round && !settles
+        // (nor is the page's own way back from past its end, which `end` can't tell: with the room under the + it counts too much)
+        let byHand: Bool = finger.moves && finger.round == round && !settles && !finger.bounces(to: y)
         if byHand && mover !== finger {
             mover = finger
             scroll.moved(to: y, end: end, byHand: false)
@@ -495,9 +501,16 @@ final class PhoneFootState {
         say()
     }
 
+    /// For a UI test's failure (-NexusTestNavTrace): what his finger did, and whether the foot heeds it.
+    func note(_ what: String, _ finger: FootFinger) {
+        guard NavTrace.on else { return }
+        NavTrace.note("\(what) \(finger.at) \(finger.round)=\(round)\(held ? " held" : "")\(mover === finger ? "" : " other")\(low ? " low" : "")")
+    }
+
     /// The bar is back (another tab or page, the iPhone turned, its button pressed).
     func reset() {
         round += 1
+        NavTrace.note("foot reset \(round)")
         mover = nil
         scroll.reset()
         say()
@@ -514,6 +527,7 @@ final class PhoneFootState {
     private func say() {
         guard low != scroll.low else { return }
         turned = CACurrentMediaTime()
+        NavTrace.note("foot low \(scroll.low)")
         withAnimation(.snappy) { low = scroll.low }
     }
 }
@@ -522,6 +536,22 @@ final class PhoneFootState {
 final class FootFinger {
     var moves = false
     var round = -1
+    /// it glides, his finger is off it
+    var glides = false
+    /// where the page is, for the trace
+    var at = ""
+    private var y: Double?
+    private var down = true
+
+    /// Told every place the page comes to: whether it now glides the other way than his finger took it, as only a bounce does.
+    func bounces(to now: Double) -> Bool {
+        let from: Double = y ?? now
+        y = now
+        guard now != from else { return false }
+        if glides { return (now > from) != down }
+        down = now > from
+        return false
+    }
 }
 
 private struct PhoneFootKey: EnvironmentKey { static let defaultValue = false }
@@ -543,9 +573,11 @@ private struct FeedsFoot: ViewModifier {
         // (what a scroll view does can be read from iOS 18 on; before, the bar stays)
         if #available(iOS 18.0, *) {
             content
-                .onScrollPhaseChange { _, phase in
+                .onScrollPhaseChange { was, phase in
                     if phase == .interacting && !finger.moves { finger.round = PhoneFootState.shared.round }
                     finger.moves = phase == .interacting || phase == .decelerating
+                    finger.glides = phase == .decelerating
+                    if over { PhoneFootState.shared.note("\(was)>\(phase)", finger) }
                 }
                 .onScrollGeometryChange(for: At.self) { g in
                     // (in steps of four points: this runs on every frame of a scroll)
@@ -553,6 +585,7 @@ private struct FeedsFoot: ViewModifier {
                     let end: CGFloat = g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height
                     return At(y: Double((y / 4).rounded() * 4), end: Double(end.rounded()))
                 } action: { _, now in
+                    finger.at = "\(Int(now.y))/\(Int(now.end))"
                     if over { PhoneFootState.shared.moved(to: now.y, end: now.end, by: finger) }
                 }
         } else {

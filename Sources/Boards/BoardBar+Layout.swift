@@ -145,9 +145,19 @@ extension BoardController {
                     UIAction(title: t.title, image: UIImage(systemName: t.symbol)) { [weak self] _ in self?.selectTool(t) }
                 }))
             }
+            // (as on the laptop: a board's ⋯ › Today's page beside)
+            if let page = self.dayPageAction() { out.append(page) }
             out.append(self.editBarAction())
             done([UIMenu(options: .displayInline, children: out)] + self.boardMenu().children)
         }])
+    }
+
+    /// Today's page to write on beside the board (over it on an iPhone); nil where a board has no room of its own for it.
+    func dayPageAction() -> UIAction? {
+        guard split?.makeScreen != nil else { return nil }
+        let a = UIAction(title: Device.isPhone ? "Today’s page" : "Today’s page beside", image: UIImage(systemName: SideScreen.dayPage.symbol)) { [weak self] _ in self?.split?.showDayPage() }
+        a.accessibilityIdentifier = "board-day-page"
+        return a
     }
 
     func editBarAction() -> UIAction {

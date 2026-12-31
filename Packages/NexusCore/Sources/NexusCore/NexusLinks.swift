@@ -26,6 +26,10 @@ public enum NexusLinkTarget: Equatable, Sendable {
     case schoolMail(id: String)
     /// the Calendar on a day (`nexus://calendar/<day>?event=<id>`: the event a task was made to prepare for)
     case calendar(day: String)
+    /// a card of the Brain, by its id or its file's path (`nexus://card/<id>`, percent-encoded)
+    case card(String)
+    /// a day's page (`nexus://day/<day>`)
+    case dayPage(String)
     /// a file in the data folder (`nexus://file/<path>`), only a path inside it (`inDataFolder`)
     case file(path: String)
     /// a shared design or deck (`nexus://design#<room>.<secret>`): what follows the #, which only the app and its page ever see
@@ -75,6 +79,10 @@ public enum NexusLinkTarget: Equatable, Sendable {
             // a day opens the Calendar on it; `nexus://calendar` alone (the Planner's switch) is the place, as before
             let day = path.split(separator: "/").first.map(String.init) ?? ""
             return Days.isIso(day) ? .calendar(day: day) : .place(host)
+        case "card":
+            return path.isEmpty ? nil : .card(path)
+        case "day":
+            return Days.isIso(path) ? .dayPage(path) : nil
         case "file":
             // only the first "/" is the path's start: "nexus://file//etc" is a leading slash, refused
             let enc = String(c.percentEncodedPath.dropFirst())
@@ -97,8 +105,10 @@ public enum NexusLinkTarget: Equatable, Sendable {
         case .whatsapp(let chat): return chat.isEmpty ? "A WhatsApp chat" : "WhatsApp: \(chat)"
         case .schoolMail: return "School mail"
         case .calendar: return "Open the Calendar on that day"
+        case .card: return "Open the card"
+        case .dayPage: return "Open that day's page"
         case .file: return "Open the file it came from"
-        case .design: return "Open the design"
+        case .design: return "Open the shared design or film"
         case .place(let p): return "Open \(p)"
         }
     }

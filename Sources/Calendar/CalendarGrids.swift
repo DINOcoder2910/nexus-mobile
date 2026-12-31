@@ -160,16 +160,22 @@ struct TimeGridView: View {
         if days.count == 1 {
             load(day)
         } else if bareHeads {
-            Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
+            dayName(day)
         } else if oneLine {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
+                dayName(day)
                 load(day)
             }
         } else {
-            Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
+            dayName(day)
             load(day)
         }
+    }
+
+    /// a press opens the day, a hold has its page
+    private func dayName(_ day: String) -> some View {
+        Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain)
+            .contextMenu { Button { PagePushes.ask(.dayPage(day)) } label: { Label("The page of this day", systemImage: "square.and.pencil") } }
     }
 
     /// The things of the band by their day, and each day's lines: an event keeps one line across its days.

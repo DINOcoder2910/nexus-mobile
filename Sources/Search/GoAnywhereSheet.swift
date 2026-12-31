@@ -547,6 +547,7 @@ struct GoAnywhereSheet: View {
         case .copyText, .tool: return "go-" + it.id.replacingOccurrences(of: "c:", with: "").replacingOccurrences(of: ":", with: "-")
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
+            if it.id.hasPrefix("fe:") { return "go-named-feature" }   // (go-feature is the one the box is inside of)
             if it.id.hasPrefix("qb:") { return "go-question" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
         case .subjectTab: return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -606,6 +607,7 @@ struct GoAnywhereSheet: View {
         }
         place("home", "Home", "house", .home)
         place("today", "Today", "sun.max", .today, key: "app.today")
+        if s.isDataFolder { place("daypage", "Today’s page", "square.and.pencil", .dayPage(store.today), sub: "a page to write on, one for each day", also: "today's page day page journal diary") }
         place("planner", "Planner", "rectangle.split.3x1", .planner, key: "app.planner")
         place("tasks", "Tasks", "checklist", .tasks, key: "app.tasks")
         place("calendar", "Calendar", "calendar", .calendar)
@@ -615,6 +617,7 @@ struct GoAnywhereSheet: View {
         if StudyLibrary.shared.hasStudy { place("study", "Study", "rectangle.on.rectangle.angled", .study) }
         if s.isDataFolder { place("exams", "Exams", "calendar.badge.clock", .exams, sub: "each subject's paper, day and time") }
         place("courses", "Courses", "graduationcap", .courses, sub: "beyond IB: university and engineering courses")
+        if s.isDataFolder { place("syllabus", "From a syllabus", "doc.badge.plus", .syllabus, sub: "make a university course from its syllabus") }
         if s.isDataFolder {
             place("inbox", "Inbox", "tray", .inbox, key: "app.inbox")
             place("someday", "Someday", "moon.zzz", .someday, key: "app.someday")
@@ -642,6 +645,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
         if s.isDataFolder { place("paying", "What I pay for", "creditcard", .paying, sub: "subscriptions, free trials, what charges next", also: "money subscription subscriptions trial trials renew renewal cancel bills paying") }
+        if s.isDataFolder { place("budget", "University budget", "chart.pie", .budget, sub: "add what you spent, the month, what each school costs", also: "money spend spending spent expense university cost offers pays") }
         if s.isDataFolder {
             place("mytools", "Your tools", "square.grid.2x2", .mytools(""), sub: "small tools Claude makes for you on your own data", also: "make a tool build a tool custom tools my tools")
             for t in MyTools.shared.list { place("mytool-\(t.id)", t.name, t.symbol, .mytools(t.id), sub: "Your tools · \(t.about)") }
@@ -650,6 +654,10 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("studio", "Studio", "film", .studio(""), sub: "launch films, ads and films from your laptop, to say yes to, share and trim", also: "video editor film cut trim comment ad ads advert storyboard launch") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
         if s.isDataFolder { place("books", "Books", "books.vertical", .books, sub: "your .epub books, where you stopped and what you highlighted", also: "epub ebook reader read reading shelf novel") }
+        if s.isDataFolder {
+            place("cards", "Cards", "square.stack", .cards(.all), sub: "every card of your Brain, by tag", also: "card library notes tags database table")
+            for t in CardStore.tagNames(store.folder) { place("cards-\(t)", t, "tag", .cards(.tag(t)), sub: "Cards · a tag") }
+        }
         if !IAFacts.all(store).isEmpty { place("ias", "IAs", "text.book.closed", .ias, sub: "each IA's feedback, words and dates", also: "internal assessment teacher comments") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")
@@ -746,6 +754,10 @@ struct GoAnywhereSheet: View {
         if let iso = GoAnywhere.day(q, today: store.today) {
             out.append(Item(id: "d:" + iso, title: "\(GoAnywhere.dayTitle(iso, today: store.today)) in the Calendar", sub: "opens the Calendar on that day",
                             icon: "calendar", head: "Day", act: .day(iso)))
+            if store.snapshot.isDataFolder {
+                out.append(Item(id: "dp:" + iso, title: "The page of \(GoAnywhere.dayTitle(iso, today: store.today))", sub: "what you write on that day",
+                                icon: "square.and.pencil", act: .screen(.dayPage(iso))))
+            }
         }
         // a time range read in the words puts what is linked first (nothing else answers "last week"); a hub with words after the places
         let lk: [Item] = linkedFor == q ? (linked?.rows ?? []) : []
@@ -806,6 +818,12 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "qb:\(x.paper)#\(x.q)", title: x.line, sub: x.sub, icon: "list.bullet.rectangle", dot: store.color(workstream: x.subjectId),
                             head: k == 0 ? "Question bank" : nil, act: .screen(.bankQuestion(x.subjectId, x.paper, x.q))))
         }
+        // a feature by its name: its card (what it does, where it is, one thing to try); before what is found inside when the words name it
+        let feats = GoAnywhere.featuresNamed(q, in: FeaturesModel.named)
+        let featureRows: [Item] = feats.hits.enumerated().map { k, f in
+            Item(id: "fe:" + f.id, title: f.name, sub: f.place, icon: "sparkles.rectangle.stack", head: k == 0 ? "Features" : nil, act: .screen(.guide))
+        }
+        if feats.sure { out.append(contentsOf: featureRows) }
         // found inside: what holds the words, past what was found by its name above
         let shownIds = Set(out.map(\.id))
         let more: [Inside] = (insideFor == q ? inside : []).filter { !shownIds.contains($0.shownId) }
@@ -818,6 +836,7 @@ struct GoAnywhereSheet: View {
         }
         out.append(contentsOf: claudeChats(q))
         if !settingsFirst { out.append(contentsOf: settings) }
+        if !feats.sure { out.append(contentsOf: featureRows) }
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideChapters.all.map { (section: $0.title, text: $0.text) }
             for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
@@ -1208,7 +1227,7 @@ struct GoAnywhereSheet: View {
     private func remember(_ it: Item) {
         guard !it.id.hasPrefix("fx:"), !it.id.hasPrefix("tab:") else { return }
         guard !it.id.hasPrefix("do:"), !it.id.hasPrefix("d:"), !it.id.hasPrefix("g:"), !it.id.hasPrefix("m:") else { return }
-        guard !it.id.hasPrefix("ce:"), !it.id.hasPrefix("cc:") else { return }
+        guard !it.id.hasPrefix("fe:"), !it.id.hasPrefix("ce:"), !it.id.hasPrefix("cc:") else { return }
         var ids: [String] = recentRaw.split(separator: "|").map(String.init).filter { $0 != it.id }
         ids.insert(it.id, at: 0)
         recentRaw = ids.prefix(8).joined(separator: "|")
@@ -1241,6 +1260,7 @@ struct GoAnywhereSheet: View {
         if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
         // (a paragraph of the guide: the chapter it is in)
         if it.id.hasPrefix("g:"), let c = GuideChapters.named(it.sub ?? "") { GuideDoor.shared.ask = .chapter(c.id) }
+        if it.id.hasPrefix("fe:") { GuideDoor.shared.ask = .feature(String(it.id.dropFirst(3))) }
         dismiss()
         switch act {
         case .screen(let s): go(s)

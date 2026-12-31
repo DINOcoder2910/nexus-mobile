@@ -4,7 +4,7 @@ import NexusCore
 /// Money on the iPad and iPhone in its new layout (Dec 28 2026; nexus `desktop/src/income/`, docs/data-format.md "Money streams" and "What
 /// is being tried"): one bar with the four parts (Ideas, Samples, Messages, In and out), Find, and the part's own look; under it the part
 /// fills the page. Ideas are pictures, a list with the open one beside it, stages or the one table (MoneyIdeasPart), Messages is the one
-/// table with the message beside it (MoneyMessages), In and out what came in and What I pay for. An idea opens on its own page
+/// table with the message beside it (MoneyMessages), In and out what came in, What I pay for and University (the month's budget and what the schools cost). An idea opens on its own page
 /// (MoneyIdeaPage). MoneyModel reads and writes; what is worked out is the backend's, given its words by NexusCore MoneyIdeas and
 /// MoneyTried. Spacing comes from `space`, so Compact is the same page a little tighter.
 struct MoneyView: View {
@@ -21,7 +21,11 @@ struct MoneyView: View {
     @State private var going = false
     @State private var width: CGFloat = 0
 
-    init(part: Part = .ideas, side: Side = .earned) {
+    /// University opened to type what he just spent: the iPhone's box has the cursor at once
+    private let adding: Bool
+
+    init(part: Part = .ideas, side: Side = .earned, adding: Bool = false) {
+        self.adding = adding
         _part = State(initialValue: part)
         _side = State(initialValue: side)
     }
@@ -54,7 +58,11 @@ struct MoneyView: View {
 
     @ViewBuilder private var shown: some View {
         if part == .inOut {
-            if side == .paying { PayingView(side: $side) } else { earned }
+            switch side {
+            case .earned: earned
+            case .paying: PayingView(side: $side)
+            case .university: UniversityView(side: $side, adding: adding)
+            }
         } else if !model.ready {
             start
         } else {

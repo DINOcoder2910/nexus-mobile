@@ -29,6 +29,7 @@ struct ReminderSettingsView: View {
                 Toggle("Planned start times", isOn: $r.settings.plans)
                 Toggle("Events without an alert of their own", isOn: $r.settings.events)
                 Toggle("Start timer when a linked event begins", isOn: $r.settings.timers)
+                Toggle("A web page you watch changed", isOn: $r.settings.pages)
                 if reminders.settings.plans || reminders.settings.events {
                     Stepper("\(reminders.settings.lead) min before", value: $r.settings.lead, in: 1...120, step: reminders.settings.lead < 10 ? 1 : 5)
                 }

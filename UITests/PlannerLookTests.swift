@@ -302,6 +302,9 @@ class PlannerLookTests: XCTestCase {
     func testTheTimetableShowsInThePlanner() {
         openPlanner(dark: false, with: ["-NexusTestTimetable"])
         let period = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Form time'")).firstMatch // each event is a Button (its texts merge into the label)
+        // the iPhone keeps a day's events behind one line when there are several
+        let several = app.buttons["day-events"].firstMatch
+        if UIDevice.current.userInterfaceIdiom == .phone, several.waitForExistence(timeout: 10) { several.tap() }
         XCTAssertTrue(period.waitForExistence(timeout: 10), "the timetable's period isn't in the Planner")
         shot("planner-timetable")
     }

@@ -18,8 +18,14 @@ extension MoneyView {
 
     /// what In and out holds
     enum Side: Hashable, CaseIterable {
-        case earned, paying
-        var name: String { self == .earned ? "Earned" : "What I pay for" }
+        case earned, paying, university
+        var name: String {
+            switch self {
+            case .earned: return "Earned"
+            case .paying: return "What I pay for"
+            case .university: return "University"
+            }
+        }
     }
 }
 

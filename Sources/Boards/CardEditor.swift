@@ -26,11 +26,20 @@ final class CardEditing {
     @ObservationIgnored var onProblem: ((String) -> Void)?
     @ObservationIgnored var onColor: ((CardColor?) -> Void)?
 
-    init(_ n: CardNote, color: CardColor?, titleFirst: Bool, folder: URL, after: Task<Void, Never>) {
+    /// a kept photo's own line on top of its words, which the card's page shows as the picture and every save puts back ("": none)
+    @ObservationIgnored private var front = ""
+    @ObservationIgnored private let hidesPicture: Bool
+    /// goes up as a save lands: what was read from before one is old
+    @ObservationIgnored private(set) var saves = 0
+
+    init(_ n: CardNote, color: CardColor?, titleFirst: Bool, folder: URL, after: Task<Void, Never>, hidesPicture: Bool = false) {
         note = n
-        base = (title: n.title, text: n.text)
+        self.hidesPicture = hidesPicture
+        let at = hidesPicture ? CardPicture.split(n.text) : (picture: "", words: n.text)
+        front = at.picture
+        base = (title: n.title, text: at.words)
         title = n.title
-        text = n.text
+        text = at.words
         self.color = color
         self.titleFirst = titleFirst
         self.folder = folder
@@ -38,6 +47,18 @@ final class CardEditing {
     }
 
     private static func bare(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The note as it is now, read again after a change elsewhere: shown unless he is typing (then his next save merges it in).
+    /// `asked`: `saves` when the reading began.
+    func take(_ n: CardNote, asked: Int) {
+        guard asked == saves, Self.bare(title) == Self.bare(base.title), Self.bare(text) == Self.bare(base.text) else { return }
+        let at = hidesPicture ? CardPicture.split(n.text) : (picture: "", words: n.text)
+        note = n
+        front = at.picture
+        if title != n.title { title = n.title }
+        if Self.bare(text) != Self.bare(at.words) { text = at.words }
+        base = (title: title, text: text)
+    }
 
     func typed() {
         pause?.cancel()
@@ -59,22 +80,24 @@ final class CardEditing {
             await before.value
             defer { hold.end() }
             let title: String = self.title, text: String = self.text, was: CardNote = self.note
-            let base: (title: String, text: String) = self.base
+            let base: (title: String, text: String) = self.base, front: String = self.front
             // (a title he didn't touch isn't sent: it would undo another device's new one)
             let named: String? = Self.bare(title) == Self.bare(base.title) ? nil : title
             if named == nil, Self.bare(text) == Self.bare(base.text) { return }
             let r: Result<CardNote, Error> = await Task.detached(priority: .userInitiated) {
-                Result { try SharedBackend.shared.saveCard(was, title: named, text: text, was: base.text, folder: folder) }
+                Result { try SharedBackend.shared.saveCard(was, title: named, text: CardPicture.join(front, text), was: CardPicture.join(front, base.text), folder: folder) }
             }.value
             switch r {
             case .success(let saved):
+                self.saves += 1
                 self.note = saved
+                let words: String = self.hidesPicture ? CardPicture.split(saved.text).words : saved.text
                 self.base = (title: title, text: text)
                 // Another device's change came in with it. Nothing typed meanwhile: it shows here. Else what is typed still began from
                 // the words sent, and the next save merges it in again.
-                if Self.bare(saved.text) != Self.bare(text), self.text == text {
-                    self.text = saved.text
-                    self.base.text = saved.text
+                if Self.bare(words) != Self.bare(text), self.text == text {
+                    self.text = words
+                    self.base.text = words
                 }
                 if named == nil, !saved.title.isEmpty, Self.bare(saved.title) != Self.bare(title), self.title == title {
                     self.title = saved.title

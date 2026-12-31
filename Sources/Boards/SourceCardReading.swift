@@ -133,22 +133,23 @@ enum SourceReader {
         })
     }
 
-    static func page(_ address: String) async -> SourceCard.Page {
-        guard SourceCard.isWeb(address), let u = URL(string: address), let r = await get(u, most: SourceCard.most(address)) else { return .none }
+    static func page(_ address: String, most: Int? = nil, agent: String = plainAgent) async -> SourceCard.Page {
+        guard SourceCard.isWeb(address), let u = URL(string: address), let r = await get(u, most: most ?? SourceCard.most(address), agent: agent) else { return .none }
         if (300..<400).contains(r.answer.statusCode) {
             guard let to = r.answer.value(forHTTPHeaderField: "Location"), let next = URL(string: to, relativeTo: u) else { return .none }
             return .to(next.absoluteString)
         }
-        guard (200..<300).contains(r.answer.statusCode) else { return .none }
+        guard (200..<300).contains(r.answer.statusCode) else { return .status(r.answer.statusCode) }
         let type: String = (r.answer.value(forHTTPHeaderField: "Content-Type") ?? "text/html").lowercased()
-        guard ["text", "json", "xml", "rss", "javascript"].contains(where: { type.contains($0) }) else { return .none }
+        guard ["text", "json", "xml", "rss", "javascript"].contains(where: { type.contains($0) }) else { return .type(type) }
         return .words(String(decoding: r.data, as: UTF8.self))
     }
 
+    static let plainAgent = "Mozilla/5.0 (compatible; Nexus)"
     /// One GET, twelve seconds at the most and no further than `most` bytes, never sent on by the site itself.
-    static func get(_ u: URL, most: Int) async -> (data: Data, answer: HTTPURLResponse)? {
+    static func get(_ u: URL, most: Int, agent: String = plainAgent) async -> (data: Data, answer: HTTPURLResponse)? {
         var q = URLRequest(url: u, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 12)
-        q.setValue("Mozilla/5.0 (compatible; Nexus)", forHTTPHeaderField: "User-Agent")
+        q.setValue(agent, forHTTPHeaderField: "User-Agent")
         let one = OneRead(most: most)
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 12

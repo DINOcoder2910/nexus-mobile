@@ -23,6 +23,16 @@ struct TableKeeping {
     let pressed: (String) -> Void
     /// the page's own filters are other than this view's, so there is something to save though the table is as it was
     var differs: ((TableSavedView) -> Bool)?
+    var elsewhere: Elsewhere?
+
+    /// Views that are no file this app writes itself (the card library's, which the backend keeps in a tag's file): the text the rest of
+    /// this works on is made and taken here, and the page's own store puts Undo on the bar. `path` and `blank` are then not used.
+    struct Elsewhere {
+        /// another number when they changed, so the table reads them again
+        let turn: Int
+        let read: () -> String
+        let write: (_ text: String, _ message: String, NexusStore) -> Void
+    }
 }
 
 /// What a DataTable is told: its page (a plain slug, the same as the laptop's, since views/<page>.json is shared), its columns with the
@@ -62,6 +72,8 @@ struct TableSpec<Row: Identifiable & Equatable> where Row.ID == String {
     var lineFrom: CGFloat = 0
     /// framed: a few quiet words beside a heading (by its key, "stands=needs"), and whether it asks something of him
     var says: ((String) -> (words: String?, warns: Bool))?
+    /// its rows can stand in columns, be made and be changed where they stand (TableColumns.swift)
+    var more: TableMore<Row>?
 
     /// a row with several choices stands under each, so there its place is part of its id
     static func place(_ id: String, under key: String) -> String { key + "/" + id }
@@ -129,9 +141,17 @@ final class TableState {
         return look
     }
     func isChanged<Row>(_ spec: TableSpec<Row>) -> Bool {
-        if let now = changed[at(spec)], !TableRules.same(now, base(spec)) { return true }
+        if let now = changed[at(spec)], !TableRules.same(now, base(spec)) || (spec.more != nil && (now.layout ?? "table") != (base(spec).layout ?? "table")) { return true }
         guard let differs = spec.keeping?.differs, let mine = savedNow(spec) else { return false }
         return differs(mine)
+    }
+
+    /// "list", "table" or "board": the view's own where the page has columns, else what is picked on this device.
+    func layout<Row>(_ spec: TableSpec<Row>, slim: Bool) -> String {
+        guard let more = spec.more else { return !slim && (asTable || spec.ownHead) ? "table" : "list" }
+        let l = look(spec)
+        if l.layout == "board", TableRules.placedBy(l, spec.columns, usual: more.usualBy) != nil { return "board" }
+        return slim || !(l.layout == nil || l.layout == "table") ? "list" : "table"
     }
 
     func set<Row>(_ look: TableLook, _ spec: TableSpec<Row>) { changed[at(spec)] = look }
@@ -150,7 +170,7 @@ final class TableState {
     }
 
     /// The rows on screen in their order, for something done to all of them.
-    func shown<Row>(_ spec: TableSpec<Row>, _ rows: [Row]) -> [Row] { TableMemo<Row>().answer(spec, rows, look(spec), q).shown.rows }
+    func shown<Row>(_ spec: TableSpec<Row>, _ rows: [Row]) -> [Row] { TableMemo<Row>().answer(spec, rows, look(spec), q, now: true).shown.rows }
 
     /// A row asked for from elsewhere: Find is cleared, a view that has it shown (`other` when this one doesn't, else the first), as the
     /// list, with the headings over it open. The table look he picked is still there the next time the app runs.
@@ -179,6 +199,11 @@ final class TableState {
     // MARK: views/<page>.json
 
     func load<Row>(_ folder: URL, _ spec: TableSpec<Row>) async {
+        if let keeping = spec.keeping, let own = keeping.elsewhere {
+            let got = keeping.list(own.read())
+            if got != saved { saved = got }
+            return
+        }
         guard let path = spec.keeping?.path ?? TableViews.path(page) else { return }
         let url = folder.appendingPathComponent(path)
         let text = await Task.detached(priority: .utility) { try? FolderAccess.read(url) }.value
@@ -197,6 +222,13 @@ final class TableState {
 
     private func write(_ store: NexusStore, _ keeping: TableKeeping?, _ message: String, _ make: (String?) throws -> String) {
         do {
+            if let keeping, let own = keeping.elsewhere {
+                if let why = store.snapshot.readOnlyReason { problem = why; return }
+                let after = try make(own.read())
+                saved = keeping.list(after)
+                own.write(after, message, store)
+                return
+            }
             let (path, before) = try text(store, keeping)
             let after = try make(before)
             if let note = store.writeText(path, after, base: before ?? "", message: message) { problem = note.message; return }
@@ -256,29 +288,4 @@ enum TableDay {
         }
     }
     private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-}
-
-/// The answer kept until something in it changes: a thousand rows aren't sorted again for every redraw.
-@MainActor
-final class TableMemo<Row: Identifiable & Equatable> where Row.ID == String {
-    struct Answer { let shown: TableShown<Row>; let ctx: TableContext<Row>; let hiding: TableHiding? }
-    private var rows: [Row] = [], look = TableLook(), q = "", today = "", ids: [String] = []
-    private var answer: Answer?
-
-    func answer(_ spec: TableSpec<Row>, _ rows: [Row], _ look: TableLook, _ q: String) -> Answer {
-        let today = Days.today(), ids = spec.columns.map(\.id)
-        if let answer, self.q == q, self.look == look, self.today == today, self.ids == ids, self.rows == rows { return answer }
-        let ctx = TableRules.ready(spec.columns, rows, today: today, day: TableDay.words(today: today))
-        let some = !q.trimmingCharacters(in: .whitespaces).isEmpty, own = some ? spec.find : nil
-        let from = own.map { f in rows.filter { f($0, q) } } ?? rows, words = own == nil ? q : ""
-        let shown = TableRules.look(from, look, ctx, q: words)
-        var hiding: TableHiding?
-        if shown.rows.isEmpty {
-            let without = own != nil && !TableRules.look(rows, look, ctx).rows.isEmpty
-            hiding = without ? .search : from.isEmpty && !rows.isEmpty ? .all : TableRules.hiding(from, look, ctx, q: words)
-        }
-        let a = Answer(shown: shown, ctx: ctx, hiding: hiding)
-        (self.rows, self.look, self.q, self.today, self.ids, answer) = (rows, look, q, today, ids, a)
-        return a
-    }
 }

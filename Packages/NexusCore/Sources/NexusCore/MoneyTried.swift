@@ -17,13 +17,25 @@ public struct MoneyTried: Equatable, Sendable {
     }
 
     public struct Said: Equatable, Sendable {
+        /// `at` is this device's own day and time
         public var from = "", at = "", said = "", words = ""
+        /// how, when it wasn't by email; why they said no; what they told us and what it taught
+        public var via = "", why = "", info = "", learned = ""
         public var ours: Bool { from == "us" }
     }
+
+    public struct Promise: Equatable, Sendable { public var ours = true, what = "", due = "", done = false }
+    public struct Fact: Equatable, Sendable { public var name = "", value = "" }
 
     public struct Email: Equatable, Sendable {
         public var id = "", company = "", person = "", to = "", stream = "", offer = "", subject = "", why = "", text = "", sent = "", planned = ""
         public var next = "", due = ""
+        /// how long they took to answer, the test it is part of, its sample and its place in Gmail
+        public var took = "", test = "", link = "", gmail = ""
+        /// what came of it, what each side promised, and what the email is like
+        public var outcome: [String] = []
+        public var agreed: [Promise] = []
+        public var about: [Fact] = []
         public var talk: [Said] = []
     }
 
@@ -42,11 +54,16 @@ public struct MoneyTried: Equatable, Sendable {
     }
 
     public struct Test: Equatable, Identifiable, Sendable {
-        public struct Arm: Equatable, Sendable { public var name = ""; public var sent = 0, replied = 0, good = 0 }
-        public var id = "", question = "", guess = "", decide = "", closed = "", says = "", sure = ""
+        public struct Arm: Equatable, Sendable {
+            public var name = ""
+            public var sent = 0, replied = 0, good = 0, planned = 0, bounced = 0, won = 0
+            /// the ids of its emails
+            public var emails: [String] = []
+        }
+        public var id = "", question = "", guess = "", decide = "", hold = "", closed = "", says = "", sure = ""
         public var arms: [Arm] = []
     }
-    public struct Lesson: Equatable, Sendable { public var says = "", use = "", sure = "" }
+    public struct Lesson: Equatable, Sendable { public var says = "", use = "", sure = "", day = "" }
     public struct Compare: Equatable, Sendable { public var name = ""; public var rows: [Test.Arm] = [] }
 
     /// what lies in an idea's folder: `count` files in a folder, `size` of a file
@@ -85,6 +102,9 @@ public struct MoneyTried: Equatable, Sendable {
     public var tests: [Test] = []
     public var lessons: [Lesson] = []
     public var compare: [Compare] = []
+    /// how many are written, sent, answered, good, won and paid, and when the mail was last read
+    public var total: [String: Double] = [:]
+    public var checked = Moment()
     public var toTry: [(what: String, why: String)] = []
     public var folder = ""
     public var files: [File] = []
@@ -95,22 +115,24 @@ public struct MoneyTried: Equatable, Sendable {
 
     public static func == (a: MoneyTried, b: MoneyTried) -> Bool {
         a.entries == b.entries && a.rows == b.rows && a.tests == b.tests && a.lessons == b.lessons && a.compare == b.compare && a.folder == b.folder
-            && a.files == b.files && a.broken == b.broken && a.toTry.map(\.what) == b.toTry.map(\.what)
+            && a.files == b.files && a.broken == b.broken && a.total == b.total && a.checked == b.checked && a.toTry.map(\.what) == b.toTry.map(\.what)
     }
 
     public static func web(_ link: String) -> URL? { link.lowercased().hasPrefix("https://") ? URL(string: link) : nil }
 
     /// `now`: the local clock, YYYY-MM-DDTHH:MM, for whether a job is still open
-    public init(_ v: JSONValue?, streams: [MoneyMap.Stream], now: String) {
+    public init(_ v: JSONValue?, streams: [MoneyMap.Stream], now: String, zone: TimeZone = .current) {
         let mail = v?["emails"]
         entries = (v?["tried"]?.array ?? []).map(Self.entry)
-        emails = (mail?["emails"]?.array ?? []).map(Self.email)
+        emails = (mail?["emails"]?.array ?? []).map { Self.email($0, zone) }
         tests = (mail?["tests"]?.array ?? []).map(Self.test)
-        lessons = (mail?["lessons"]?.array ?? []).map { Lesson(says: Self.s($0, "says"), use: Self.s($0, "use"), sure: Self.s($0, "sure")) }
+        lessons = (mail?["lessons"]?.array ?? []).map { Lesson(says: Self.s($0, "says"), use: Self.s($0, "use"), sure: Self.s($0, "sure"), day: Moment(Self.s($0, "at"), zone: zone).day) }
         compare = (mail?["compare"]?.array ?? []).map { c in
             Compare(name: Self.s(c, "name"), rows: (c["rows"]?.array ?? []).map { Self.arm($0, name: "kind") })
         }
         toTry = (mail?["next"]?.array ?? []).map { (Self.s($0, "try"), Self.s($0, "why")) }
+        for (k, n) in mail?["total"]?.object ?? [] { if let n = n.number { total[k] = n } }
+        checked = Moment(mail.map { Self.s($0, "checked") } ?? "", zone: zone)
         folder = v.map { Self.s($0, "folder") } ?? ""
         files = (v?["files"]?.array ?? []).map { f in
             File(name: Self.s(f, "name"), path: Self.s(f, "path"), day: Self.s(f, "day"), count: f["count"]?.number.map { Int($0) }, size: f["size"]?.number.map { Int($0) })
@@ -157,7 +179,13 @@ public struct MoneyTried: Equatable, Sendable {
         return e
     }
 
-    private static func email(_ v: JSONValue) -> Email {
+    /// a written time as this device's own day and time; one that can't be read stays as it is
+    private static func at(_ v: JSONValue, _ k: String, _ zone: TimeZone) -> String {
+        let m = Moment(s(v, k), zone: zone)
+        return m.isEmpty ? s(v, k) : m.stamp
+    }
+
+    private static func email(_ v: JSONValue, _ zone: TimeZone) -> Email {
         var e = Email()
         e.id = s(v, "id")
         e.company = s(v, "company")
@@ -168,11 +196,28 @@ public struct MoneyTried: Equatable, Sendable {
         e.subject = s(v, "subject")
         e.why = s(v, "why")
         e.text = s(v, "text")
-        e.sent = s(v, "sent")
+        e.sent = at(v, "sent", zone)
         e.planned = s(v, "planned")
         e.next = v["next"].map { s($0, "what") } ?? ""
         e.due = v["next"].map { s($0, "due") } ?? ""
-        e.talk = (v["talk"]?.array ?? []).map { Said(from: s($0, "from"), at: s($0, "at"), said: s($0, "said"), words: s($0, "words")) }
+        e.took = s(v, "took")
+        e.test = s(v, "test")
+        e.link = s(v, "link")
+        e.gmail = s(v, "gmail")
+        if let o = v["outcome"] {
+            // (what it says again of how it stands is said once)
+            let said = s(o, "said") == s(v, "said") ? "" : s(o, "said")
+            let paid = o["paid"]?.number.map { $0 > 0 ? "\(MoneyMap.rupees(Int($0))) paid" : "" } ?? ""
+            e.outcome = [said, paid, s(o, "note")].filter { !$0.isEmpty }
+        }
+        e.agreed = (v["agreed"]?.array ?? []).map { a in
+            Promise(ours: s(a, "by") != "them", what: s(a, "what"), due: s(a, "due"), done: a["done"]?.bool ?? !s(a, "done").isEmpty)
+        }.filter { !$0.what.isEmpty }
+        e.about = (v["about"]?.array ?? []).map { Fact(name: s($0, "name"), value: s($0, "value")) }.filter { !$0.value.isEmpty }
+        e.talk = (v["talk"]?.array ?? []).map { t in
+            Said(from: s(t, "from"), at: at(t, "at", zone), said: s(t, "said"), words: s(t, "words"),
+                 via: s(t, "via") == "email" ? "" : s(t, "via"), why: s(t, "why"), info: s(t, "info"), learned: s(t, "learned"))
+        }
         return e
     }
 
@@ -199,7 +244,10 @@ public struct MoneyTried: Equatable, Sendable {
         return b
     }
 
-    private static func arm(_ v: JSONValue, name: String) -> Test.Arm { Test.Arm(name: s(v, name), sent: n(v, "sent"), replied: n(v, "replied"), good: n(v, "good")) }
+    private static func arm(_ v: JSONValue, name: String) -> Test.Arm {
+        Test.Arm(name: s(v, name), sent: n(v, "sent"), replied: n(v, "replied"), good: n(v, "good"), planned: n(v, "planned"), bounced: n(v, "bounced"),
+                 won: n(v, "won"), emails: (v["emails"]?.array ?? []).compactMap(\.string))
+    }
 
     private static func test(_ v: JSONValue) -> Test {
         var t = Test()
@@ -207,6 +255,7 @@ public struct MoneyTried: Equatable, Sendable {
         t.question = s(v, "question")
         t.guess = s(v, "guess")
         t.decide = s(v, "decide")
+        t.hold = s(v, "hold")
         t.closed = s(v, "closed")
         t.says = t.closed.isEmpty || s(v, "verdict").isEmpty ? s(v, "says") : s(v, "verdict")
         t.sure = s(v, "sure")

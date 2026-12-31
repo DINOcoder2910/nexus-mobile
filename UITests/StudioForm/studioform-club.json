@@ -1,0 +1,116 @@
+{
+ "v": 1,
+ "title": "What should the robotics club build next?",
+ "lede": "Five questions, about two minutes. We pick the build on Friday from what you say.",
+ "view": "one",
+ "button": "Send it",
+ "done": {
+  "title": "Thank you, that helps",
+  "words": "The pick goes up on the workshop door on Friday."
+ },
+ "look": {
+  "paper": "#F3F6EF",
+  "ink": "#15241B",
+  "accent": "#1C7C4A",
+  "head": "Bricolage Grotesque",
+  "body": "Inter"
+ },
+ "questions": [
+  {
+   "id": "come",
+   "kind": "choice",
+   "ask": "How often do you come to the workshop?",
+   "must": true,
+   "options": [
+    {
+     "id": "a",
+     "text": "Most days"
+    },
+    {
+     "id": "b",
+     "text": "Once a week"
+    },
+    {
+     "id": "c",
+     "text": "Never yet"
+    }
+   ]
+  },
+  {
+   "id": "stop",
+   "kind": "long",
+   "ask": "What keeps you away?",
+   "when": [
+    {
+     "q": "come",
+     "is": "is",
+     "v": "c"
+    }
+   ]
+  },
+  {
+   "id": "want",
+   "kind": "many",
+   "ask": "Which of these would you work on?",
+   "most": 2,
+   "other": true,
+   "options": [
+    {
+     "id": "a",
+     "text": "A robot arm"
+    },
+    {
+     "id": "b",
+     "text": "A drone"
+    },
+    {
+     "id": "c",
+     "text": "A line follower"
+    }
+   ]
+  },
+  {
+   "id": "sure",
+   "kind": "scale",
+   "ask": "How sure are you with a soldering iron?",
+   "min": 1,
+   "max": 5,
+   "low": "Never held one",
+   "high": "I teach it"
+  },
+  {
+   "id": "when",
+   "kind": "grid",
+   "ask": "When could you come?",
+   "rows": [
+    {
+     "id": "a",
+     "text": "Tuesday"
+    },
+    {
+     "id": "b",
+     "text": "Thursday"
+    }
+   ],
+   "options": [
+    {
+     "id": "a",
+     "text": "Lunch"
+    },
+    {
+     "id": "b",
+     "text": "After school"
+    },
+    {
+     "id": "c",
+     "text": "Not that day"
+    }
+   ]
+  },
+  {
+   "id": "say",
+   "kind": "long",
+   "ask": "Anything we should know?"
+  }
+ ]
+}

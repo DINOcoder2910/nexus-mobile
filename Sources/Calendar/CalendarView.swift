@@ -90,6 +90,8 @@ struct CalendarView: View {
     @Environment(\.space) private var space
     @AppStorage("calMode") private var modeRaw = Device.isPhone ? CalMode.day.rawValue : CalMode.week.rawValue
     /// The day the view is on; nil follows today.
+    /// opened from another page, so the iPhone's bar has a back arrow too
+    @Environment(\.isPresented) private var pushed
     @State private var anchor: String?
     @State private var sheet: EventSheet?
     /// Place tasks: a column at the right on the iPad, a sheet on the iPhone.
@@ -225,7 +227,7 @@ struct CalendarView: View {
             FootPlace(low: false) { PhonePlus(label: "New event", id: "cal-new-event") { sheet = .new(newEventStart()) } }
                 .padding(.trailing, 18).modifier(AboveUndoBar(rest: 18, lifted: 84))
         }
-        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: anchor == nil ? 166 : 178,
+        .phoneHead(title, id: "cal-left", wordsId: "cal-range", hint: "Month and calendars", taken: trayInBar ? 166 : anchor == nil ? 112 : 178,
                    step: { n in withAnimation(.snappy) { step(n) } }, press: { leftOver = true })
         // the + on the low line, once the tab bar has gone, is drawn over the tabs (App.swift, lowFoot)
         .onChange(of: PhoneFootState.shared.newEvents) { _, _ in sheet = .new(newEventStart()) }
@@ -235,6 +237,9 @@ struct CalendarView: View {
         }
         .sheet(isPresented: $leftOver) { leftSheet(shown, words: footWords(shown, loads)) }
     }
+
+    /// Place tasks has a button of its own on the iPhone: nothing else asks for the room ("31 Dec – 20 Jan" does)
+    private var trayInBar: Bool { anchor == nil && !pushed && title.count <= 13 }
 
     private func look(at day: String) { anchor = day == date ? nil : day }
 
@@ -247,14 +252,14 @@ struct CalendarView: View {
             Button { PlanSwitch.planner() } label: { Image(systemName: "rectangle.split.3x1") }
                 .accessibilityLabel("Planner")
                 .accessibilityIdentifier("calendar-planner")
-            // (beside Today it is in ⋯: four don't fit next to the days' name)
-            if anchor == nil {
+            // (beside Today, a back arrow or a long name it is in ⋯: with one more iOS puts ⋯ itself inside a second ⋯)
+            if trayInBar {
                 Button { placing.toggle() } label: { Image(systemName: placing ? "tray.full.fill" : "tray.full") }
                     .accessibilityLabel("Place tasks")
                     .disabled(!store.snapshot.isDataFolder)
             }
             Menu {
-                if anchor != nil {
+                if !trayInBar {
                     Button { placing.toggle() } label: { Label("Place tasks", systemImage: "tray.full") }
                         .disabled(!store.snapshot.isDataFolder)
                 }
@@ -516,6 +521,8 @@ struct CalendarView: View {
         if mode.timed { Toggle("Open time", isOn: Binding(get: { cal.showOpen }, set: { cal.showOpen = $0 })) }
         if mode == .week { Toggle("Weekends", isOn: Binding(get: { cal.weekends }, set: { cal.weekends = $0 })) }
         if cal.showTasks { StretchAddItem(board: stretches, today: date) }
+        Button { PagePushes.ask(.dayPage(focus)) } label: { Label(focus == store.today ? "Today’s page" : "The page of \(TodayView.dayMonth(focus))", systemImage: "square.and.pencil") }
+            .accessibilityIdentifier("calendar-day-page")
     }
 
     private var moreMenu: some View {

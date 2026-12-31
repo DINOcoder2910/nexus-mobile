@@ -14,6 +14,8 @@ final class BrowserModel {
     static var shared: BrowserModel { Device.isPhone ? PhoneWebTabs.shared.page : lone }
     private static let lone = BrowserModel()
     static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser")
+    /// a page of the library to open on (a notice about several pages: Page alerts)
+    var wantLibrary: BrowserLibrary.Page?
 
     // MARK: one page per tab (the iPad's tabs, NexusTabs.swift, Dec 15 2026)
 
@@ -469,6 +471,8 @@ struct BrowserPage: View {
     @Environment(\.pushPage) var pushPage
     /// ⋯ › Strong password… (StrongPasswordSheet)
     @State private var makingPassword = false
+    /// (Dec 27 2026) Tell me when this changes…: the page it is about
+    @State private var alerting: PageAlertAsk?
     @FocusState private var barFocused: Bool
 
     private var padPage: some View {
@@ -499,6 +503,15 @@ struct BrowserPage: View {
         Group { if Device.isPhone { phonePage } else { padPage } }
         .modifier(RecordsVisits(model: model))
         .onChange(of: model.showStart) { _, start in if !start { library = nil } }
+        // the list a notice's tap asks for
+        .onChange(of: model.wantLibrary, initial: true) { _, want in
+            guard let want else { return }
+            model.wantLibrary = nil
+            model.showStart = true
+            library = want
+        }
+        .task(id: store.snapshot.loadedAt) { await PageAlertsModel.shared.load(store) }
+        .sheet(item: $alerting) { PageAlertSheet(ask: $0) }
         .onAppear { WebVoice.shared.shown(model) }
         .onDisappear { WebVoice.shared.hidden(model) }
         .navigationTitle("Browser")
@@ -745,6 +758,10 @@ struct BrowserPage: View {
     }
     @ViewBuilder var keepItems: some View {
         Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
+            if PageAlertsModel.shared.able {
+                Button { alerting = PageAlertAsk(url: WebLists.originalURL(model.address), title: model.title) } label: { Label("Tell me when this changes…", systemImage: "bell") }
+                    .accessibilityIdentifier("browser-page-alert")
+            }
         Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
             .accessibilityIdentifier("browser-find")
     }

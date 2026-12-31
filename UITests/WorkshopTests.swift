@@ -13,7 +13,7 @@ class WorkshopTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestWorkshop", "-NexusTestSlowToast"]
+        app.launchArguments = ["-NexusTestWorkshop", "-NexusTestSlowToast"] + (name.contains("testPhotosInTheLog") ? ["-NexusTestLogPhoto"] : [])
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
@@ -135,6 +135,68 @@ class WorkshopTests: XCTestCase {
         XCTAssertTrue(card().label.contains("2 of 5 parts ready"), "the front counts the wheel: \(card().label)")
         sleep(1)
         shot("front")
+    }
+
+    /// a photo on a one-line entry: small on its row and in the strip over time, whole when pressed; and where a part is bought
+    func testPhotosInTheLog() {
+        openWorkshop()
+        XCTAssertTrue(card().waitForExistence(timeout: 10), "the build's card")
+        card().tap()
+        XCTAssertTrue(el("model-stage").waitForExistence(timeout: 30), "the 3D model")
+        row("part-row-bearing", "the bearing's row")
+        XCTAssertTrue(el("part-card").waitForExistence(timeout: 5), "the picked part's card")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Corner Hardware'")).firstMatch.waitForExistence(timeout: 5), "where it is bought")
+        shot("supplier")
+        press("part-close", "the card's close")
+
+        app.buttons["Log"].firstMatch.tap()
+        XCTAssertTrue(el("log-photo-waiting").waitForExistence(timeout: 10), "the photo beside the line")
+        XCTAssertTrue(el("log-photo-add").exists, "the camera button")
+        let strip = app.buttons.matching(identifier: "log-strip-photo")
+        // (on the iPhone the strip is under the box, past the little that shows of a list there)
+        if !phone {
+            XCTAssertTrue(strip.firstMatch.waitForExistence(timeout: 10), "the photos over time")
+            XCTAssertEqual(strip.count, 2)
+        }
+        shot("log-waiting")
+        let box = el("build-log-box")
+        box.tap()
+        box.typeText("Wheel fitted")
+        press("build-log-save", "Log it")
+        XCTAssertTrue(el("toast-undo-log").waitForExistence(timeout: 30), "logged, with Undo")
+        XCTAssertFalse(el("log-photo-waiting").exists, "it no longer waits")
+        for _ in 0..<6 where !strip.firstMatch.exists || !strip.firstMatch.isHittable {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.5 : 0.85, dy: 0.8))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -120)))
+            usleep(500_000)
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: strip)], timeout: 20), .completed, "the new photo joins the strip")
+        shot("log-photos")
+        // (the model over the list has colours of its own, so the page as it stands is the measure)
+        let small = orange()
+        strip.element(boundBy: 2).tap()
+        // Quick Look's bar and Done are in its own process, out of XCTest's reach (docs/ci-lessons.md, Nov 22): the screen itself says
+        // that the photo fills it, and a swipe down closes it
+        for _ in 0..<15 where orange() < small + 0.015 { sleep(1) }
+        XCTAssertGreaterThan(orange(), small + 0.015, "the photo full size")
+        shot("photo-full")
+        app.swipeDown(velocity: .fast)
+        for _ in 0..<10 where orange() > small + 0.01 { sleep(1) }
+        XCTAssertLessThan(orange(), small + 0.01, "back on the page")
+        XCTAssertTrue(strip.firstMatch.isHittable, "the strip is there again")
+    }
+
+    /// how much of the screen is the orange of the photographed wheel (0 to 1)
+    private func orange() -> Double {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return 0 }
+        let w = 200, h = 200
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        guard let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var n = 0
+        for i in stride(from: 0, to: px.count, by: 4) where px[i] > 200 && px[i + 1] > 90 && px[i + 1] < 165 && px[i + 2] < 100 { n += 1 }
+        return Double(n) / Double(w * h)
     }
 
     /// the model from its sides, the whole page for it and back, the picked part's name on it, and Ready folded away

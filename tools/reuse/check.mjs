@@ -192,6 +192,7 @@ const RULES = [
       'Sources/Calendar/OpenTime.swift': 'a subject\'s colour mixed with the ink, worked out from their parts',
       'Sources/Common/ModelView.swift': 'a 3D part\'s colour as its file gives it, and the plain grey of one without',
       'Sources/Ideas/BrainMap.swift': 'the night behind the map, the same in light and dark, as the laptop\'s brain.css',
+      'Sources/Cards/CardTint.swift': 'a tag\'s and a choice\'s colours by the names their files keep, the same as on the laptop',
       'Sources/Ideas/BrainLinked.swift': 'the kinds of link, the same colours as on the laptop\'s map',
       'Sources/Screens/HomeSky.swift': 'the picture of the sky on Home, a set of colours for each part of the day',
       'Sources/Screens/DoneSky.swift': 'the light of the evening\'s sky, the same picture',

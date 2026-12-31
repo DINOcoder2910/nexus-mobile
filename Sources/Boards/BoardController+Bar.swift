@@ -233,7 +233,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         if recordingTap(p) { return }
         if links.mode { linkTapped(p); return }
         if let it = hitItem(p, pdf: false) {
-            if it.type == "text", it.json["chip"]?.bool != true {
+            if it.type == "text", it.json["chip"]?.bool != true, cardChip(at: p, on: it) == nil {
                 selected = it.id
                 beginWriting(it, at: p)
             } else {
@@ -330,6 +330,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         if !replay {
             items.append(UIAction(title: "Earlier versions", image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in self?.openHistory() })
         }
+        if let h = handInItem() { items.append(h) }
         if let t = tabsItem() { items.append(t) }
         items.append(UIAction(title: "Hide the bars", image: UIImage(systemName: "rectangle.expand.vertical")) { [weak self] _ in
             self?.setBarsHidden(true)

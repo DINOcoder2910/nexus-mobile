@@ -16,6 +16,7 @@ ffi="$nexus/core/ffi"
 dst="$here/Packages/NexusCore/Rust"
 [ -f "$ffi/xcframework.sh" ] || { echo "no core/ffi at $nexus (pass the nexus checkout)"; exit 1; }
 [ -z "$(git -C "$nexus" status --porcelain -- core)" ] || echo "warning: nexus core/ has uncommitted changes; COMMIT won't name them"
+node "$here/tools/rust-core/commands.mjs" "$nexus"
 [ -n "$NEXUS_CORE_TESTED" ] || sh "$here/tools/rust-core/test.sh" "$nexus"
 (cd "$ffi" && sh bindings.sh && sh xcframework.sh)
 rm -rf "$dst"

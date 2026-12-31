@@ -2,7 +2,7 @@ import Foundation
 
 // The thinking behind a table, with no screen in it (Dec 26 2026, the user's ask that every list is "full database quality with
 // filters and sorting and views"): what a filter lets through, the order, the groups, the sums, and a saved view made safe to use.
-// The laptop's half is nexus `clients/shared/table/1/logic.js`; both answer the cases of `dev/shared/table-view.json`
+// The laptop's half is nexus `clients/shared/table/2/logic.js`; both answer the cases of `dev/shared/table-view.json`
 // (TableRulesTests), so a view made on one device shows the same rows on the other.
 
 /// What a column holds. `text` words, `person` and `choice` one id, `date` YYYY-MM-DD, `number` a number, `many` ids, `yesno` true or false.
@@ -39,7 +39,8 @@ public struct DataColumn<Row>: Identifiable {
     public var options: [TableOption]?
     /// (a number's are how it is said: "9:30am", "1h 20m")
     public var label: ((Row) -> [String]?)?
-    /// what its cell says, where that is shorter than its choices' names (a question's units by their codes)
+    /// what its cell says, where that isn't its value as it is: shorter than its choices' names (a question's units by their codes), or
+    /// the words of one that doesn't fit the kind ("" = nothing of its own)
     public var show: ((Row) -> String)?
     /// how a number is said, in its cells and in the sums at the foot (an amount of money)
     public var say: ((Double) -> String)?
@@ -364,8 +365,12 @@ public enum TableRules {
     /// What a cell says, as words: for the search and a plain cell.
     public static func text<Row>(_ row: Row, _ c: TableReady<Row>, _ ctx: TableContext<Row>) -> String {
         let v = c.col.get(row)
+        // (asked first: a value that doesn't fit the column's kind is blank to its filters and still has words)
+        if let said = c.col.show?(row), !said.isEmpty { return said }
+        return plainText(v, row, c, ctx)
+    }
+    private static func plainText<Row>(_ v: TableValue, _ row: Row, _ c: TableReady<Row>, _ ctx: TableContext<Row>) -> String {
         if v.isBlank { return "" }
-        if let show = c.col.show { return show(row) }
         switch v {
         case .bool(let b): return b ? "Yes" : ""
         case .many(let l): return l.compactMap { c.option($0)?.name }.filter { !$0.isEmpty }.joined(separator: ", ")
@@ -388,7 +393,7 @@ public enum TableRules {
     public static func found<Row>(_ row: Row, _ q: String, _ cols: [TableReady<Row>], _ ctx: TableContext<Row>) -> Bool {
         let words = q.lowercased().split(whereSeparator: \.isWhitespace)
         if words.isEmpty { return true }
-        let all = cols.map { text(row, $0, ctx) }.joined(separator: "\n").lowercased()
+        let all = cols.flatMap { c in c.col.show == nil ? [text(row, c, ctx)] : [text(row, c, ctx), plainText(c.col.get(row), row, c, ctx)] }.joined(separator: "\n").lowercased()
         return words.allSatisfy { all.contains($0) }
     }
 
@@ -534,11 +539,10 @@ public enum TableRules {
         }
     }
     /// JavaScript's Math.round: a half goes up
-    private static func round(_ n: Double, _ by: Double = 10) -> Double { (n * by + 0.5).rounded(.down) / by }
+    private static func round(_ n: Double, _ by: Double) -> Double { (n * by + 0.5).rounded(.down) / by }
 
-    /// The answer as ("Average", "4.5"), or nil.
     /// A worked out number whose column has no words of its own: thousands apart, two decimals at most, no zeros after them.
-    static func plainNumber(_ n: Double) -> String {
+    public static func plainNumber(_ n: Double) -> String {
         let r = (n * 100).rounded(.toNearestOrAwayFromZero) / 100
         guard r.isFinite, abs(r) < 1e15 else { return JSONValue.format(r) }
         let cents = Int64((abs(r) * 100).rounded())
@@ -552,6 +556,7 @@ public enum TableRules {
         return (r < 0 ? "-" : "") + whole + out + end
     }
 
+    /// The answer as ("Average", "4.5"), or nil.
     public static func calculate<Row>(_ rows: [Row], _ c: TableReady<Row>, _ name: String?, _ ctx: TableContext<Row>) -> (words: String, value: String)? {
         guard let name, !name.isEmpty else { return nil }
         let col = c.col, vals = rows.map(col.get)
@@ -567,9 +572,9 @@ public enum TableRules {
         let dates = name == "earliest" || name == "latest" ? has.compactMap(\.words).sorted() : []
         let v: String
         switch name {
-        case "count": v = String(rows.count)
-        case "filled": v = String(has.count)
-        case "empty": v = String(vals.count - has.count)
+        case "count": v = plainNumber(Double(rows.count))
+        case "filled": v = plainNumber(Double(has.count))
+        case "empty": v = plainNumber(Double(vals.count - has.count))
         case "unique":
             var seen = Set<String>()
             for x in has {

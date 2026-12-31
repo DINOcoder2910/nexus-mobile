@@ -18,7 +18,8 @@ extension NexusStore {
     }
 
     /// Undo one action (yours from any device, or Claude's): the backend puts back just that change; the bar says what came back.
-    @discardableResult
+    /// (on the main actor, as `changeBuild`: the store's changes made on another thread can be missed by the screen)
+    @MainActor @discardableResult
     func undoAction(_ id: String) async -> Bool {
         do {
             let r = try await Task.detached(priority: .userInitiated) { [folder = self.folder] in

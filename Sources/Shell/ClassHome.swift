@@ -7,7 +7,7 @@ import NexusCore
 /// Side by side from PanesPlan's width on, each scrolling by itself. On a narrower iPad the side comes over the page from a button in
 /// the bar; on an iPhone, and in a slim split, its parts follow Next up. (Not Panes itself: nothing is picked here, and the band
 /// stands over both columns.)
-struct ClassHome<Extras: View>: View {
+struct ClassHome<Extras: View, Facts: View>: View {
     let workstream: Workstream
     /// the class's own (SubjectNotebooks.match)
     let notebooks: [String]
@@ -18,6 +18,8 @@ struct ClassHome<Extras: View>: View {
     let open: (SubjectPage.Tab) -> Void
     /// what a class shows when it has it: Spanish, sources, sites
     @ViewBuilder let extras: Extras
+    /// what its syllabus said, for a course made from one: under what is next
+    @ViewBuilder let facts: Facts
 
     @Environment(NexusStore.self) private var store
     @Environment(\.space) private var space
@@ -62,7 +64,7 @@ struct ClassHome<Extras: View>: View {
             VStack(spacing: 0) {
                 band
                 HStack(spacing: 0) {
-                    ScrollView { inColumn { nextUp; rest } }
+                    ScrollView { inColumn { nextUp; facts; rest } }
                         .frame(maxWidth: .infinity)
                     Kit.line.frame(width: 1)
                     ScrollView { inColumn { besides } }
@@ -70,10 +72,10 @@ struct ClassHome<Extras: View>: View {
                 }
             }
         case .over(let w):
-            onePage { nextUp; rest }
+            onePage { nextUp; facts; rest }
                 .overlay(alignment: .trailing) { overPage(w) }
         case .pushed:
-            onePage { nextUp; besides; rest }
+            onePage { nextUp; facts; besides; rest }
         }
     }
 
