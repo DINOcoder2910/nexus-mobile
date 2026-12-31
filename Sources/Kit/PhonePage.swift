@@ -480,9 +480,6 @@ final class PhoneFootState {
     /// When the bar last went or came, and how long that takes with the page's own settling.
     @ObservationIgnored private var turned: CFTimeInterval = 0
     private static let settling: CFTimeInterval = 0.6
-    /// Where the page was last while the bar went or came, and whether his finger took it anywhere in that time.
-    private struct Late { var y: Double; var end: Double; var byHand: Bool }
-    @ObservationIgnored private var late: Late?
     /// The scroll view his finger moved last: what another one does by itself says nothing.
     @ObservationIgnored private weak var mover: FootFinger?
     /// Goes up at every reset: a page still gliding from before it no longer counts, only a new touch does.
@@ -490,20 +487,11 @@ final class PhoneFootState {
 
     func moved(to y: Double, end: Double, by finger: FootFinger) {
         guard !held, !TestSpeed.footStays else { return }
-        let byHand: Bool = finger.moves && finger.round == round
-        // while the bar goes or comes, the page's room changes under him, which takes the page along: at its end up a bar's height, at
-        // its top for a moment back to the top. Only where it stands afterwards counts (from the top a fling to the end left the bar
-        // there: it had come back on the way, and at the end there is no way down left that sends it off).
-        if CACurrentMediaTime() - turned < Self.settling {
-            guard byHand || mover === finger else { return }
-            if mover !== finger {
-                mover = finger
-                scroll.moved(to: y, end: end, byHand: false)
-            }
-            late = Late(y: y, end: end, byHand: byHand || late?.byHand == true)
-            return
-        }
-        late = nil
+        // while the bar goes or comes, the page's room changes under him, and at its end that takes the page up a bar's height with it:
+        // no scroll of his (the bar came straight back after a fling to the end)
+        let settles: Bool = CACurrentMediaTime() - turned < Self.settling
+        // (nor is the page's own way back from past its end, which `end` can't tell: with the room under the + it counts too much)
+        let byHand: Bool = finger.moves && finger.round == round && !settles && !finger.bounces(to: y)
         if byHand && mover !== finger {
             mover = finger
             scroll.moved(to: y, end: end, byHand: false)
@@ -519,19 +507,10 @@ final class PhoneFootState {
         NavTrace.note("\(what) \(finger.at) \(finger.round)=\(round)\(held ? " held" : "")\(mover === finger ? "" : " other")\(low ? " low" : "")")
     }
 
-    /// The bar has gone or come: what the page did meanwhile counts now.
-    private func settled(_ at: Int) {
-        guard at == round, !held, let l = late, CACurrentMediaTime() - turned >= Self.settling else { return }
-        late = nil
-        scroll.moved(to: l.y, end: l.end, byHand: l.byHand)
-        say()
-    }
-
     /// The bar is back (another tab or page, the iPhone turned, its button pressed).
     func reset() {
         round += 1
         NavTrace.note("foot reset \(round)")
-        late = nil
         mover = nil
         scroll.reset()
         say()
@@ -550,8 +529,6 @@ final class PhoneFootState {
         turned = CACurrentMediaTime()
         NavTrace.note("foot low \(scroll.low)")
         withAnimation(.snappy) { low = scroll.low }
-        let at: Int = round
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settling + 0.05) { [weak self] in self?.settled(at) }
     }
 }
 
@@ -559,8 +536,22 @@ final class PhoneFootState {
 final class FootFinger {
     var moves = false
     var round = -1
+    /// it glides, his finger is off it
+    var glides = false
     /// where the page is, for the trace
     var at = ""
+    private var y: Double?
+    private var down = true
+
+    /// Told every place the page comes to: whether it now glides the other way than his finger took it, as only a bounce does.
+    func bounces(to now: Double) -> Bool {
+        let from: Double = y ?? now
+        y = now
+        guard now != from else { return false }
+        if glides { return (now > from) != down }
+        down = now > from
+        return false
+    }
 }
 
 private struct PhoneFootKey: EnvironmentKey { static let defaultValue = false }
@@ -585,6 +576,7 @@ private struct FeedsFoot: ViewModifier {
                 .onScrollPhaseChange { was, phase in
                     if phase == .interacting && !finger.moves { finger.round = PhoneFootState.shared.round }
                     finger.moves = phase == .interacting || phase == .decelerating
+                    finger.glides = phase == .decelerating
                     if over { PhoneFootState.shared.note("\(was)>\(phase)", finger) }
                 }
                 .onScrollGeometryChange(for: At.self) { g in
