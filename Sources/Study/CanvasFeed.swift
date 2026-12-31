@@ -23,12 +23,12 @@ struct CanvasFeedView: View {
 
     var body: some View {
         List(plain: phone) {
-            if let failed { Section { ProblemNote(what: failed, id: "canvas-failed", action: { Task { await load() } }).bareRow() }.flatRow(phone, line: false) }
+            if let failed { Section { ProblemNote(what: failed, id: "canvas-failed", action: { Task { await load() } }).padding(.horizontal, phone ? phoneEdge : 0).bareRow() }.flatRow(phone, line: false) }
             if let page {
                 if let p = page.problem {
                     Section {
                         ProblemNote(what: "What Nexus knows of your Canvas tasks can't be read, so nothing new is made.",
-                                    safe: "Your tasks are as you left them.", details: p, id: "canvas-problem").bareRow()
+                                    safe: "Your tasks are as you left them.", details: p, id: "canvas-problem").padding(.horizontal, phone ? phoneEdge : 0).bareRow()
                     }
                     .flatRow(phone, line: false)
                 } else if page.on {
@@ -40,7 +40,7 @@ struct CanvasFeedView: View {
                                   icon: "graduationcap")
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("canvas-off")
-                            .bareRow()
+                            .padding(.horizontal, phone ? phoneEdge : 0).bareRow()
                     }
                     .flatRow(phone, line: false)
                 }

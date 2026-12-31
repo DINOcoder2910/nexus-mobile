@@ -66,7 +66,7 @@ struct MoneyWorks: View {
             Section {
                 Text(words.joined(separator: " · ")).font(.nx(.subheadline)).foregroundStyle(Kit.muted).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, phone ? 0 : 16)
+                    .padding(.horizontal, phone ? phoneEdge : 16)   // (bareRow takes the row's own edges away)
                     .accessibilityIdentifier("money-totals")
                     .bareRow()
             }

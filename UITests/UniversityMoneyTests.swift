@@ -125,6 +125,10 @@ class UniversityMoneyTests: XCTestCase {
         XCTAssertTrue(el("money-earned").waitForExistence(timeout: 10), "what came in")
         app.buttons["University"].firstMatch.tap()
         XCTAssertTrue(el("uni-sums").waitForExistence(timeout: 15), "back at the month")
+        if phone, app.keyboards.firstMatch.waitForExistence(timeout: 6) {
+            app.swipeUp(velocity: .slow)
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 6)
+        }
         reveal(app.buttons["uni-offer-northfield"].firstMatch)
         shot("dark-schools")
         reveal(el("uni-left"))
