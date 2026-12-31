@@ -1,4 +1,4 @@
-// covers: Sources/Studio/{StudioForms,StudioFormView,StudioFormFill,StudioView,StudioSetView}.swift, Sources/Common/TestHooks+Studio.swift, NC/StudioForm.swift, NC/StudioFormCore.swift, Resources/Tools/form-fill.html, UITests/StudioForm/*
+// covers: Sources/Studio/{StudioForms,StudioFormView,StudioFormFill,StudioView,StudioSetView}.swift, Sources/Common/TestHooks+Studio.swift, NC/StudioForm.swift, NC/StudioFormCore.swift, Resources/Tools/form-fill.html, UITests/StudioForm/*, Packages/NexusCore/Sources/NexusCore/Resources/formcore.js
 import XCTest
 import UIKit
 
