@@ -25,7 +25,7 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
 
     private func open(dark: Bool) {
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestFresh", UUID().uuidString] + (dark ? ["-NexusTestDark"] : []) + ["-NexusTestStretches", "-NexusTestAllDay", "-NexusTestFoot"]
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString] + (dark ? ["-NexusTestDark"] : []) + ["-NexusTestStretches", "-NexusTestAllDay", "-NexusTestFoot", "-NexusTestNavTrace"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
@@ -47,6 +47,12 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
 
     private var hours: XCUIElement? {
         app.scrollViews.allElementsBoundByIndex.first { $0.frame.height > 300 }
+    }
+
+    /// What the foot heeded (PhoneFootState.note), into the log, for a failure's why.
+    private func trace(_ at: String) {
+        let t = el("nav-trace")
+        print("UISTEP foot \(at): " + (t.exists ? t.label : "(none)"))
     }
 
     private func checkPlus() {
@@ -117,9 +123,12 @@ final class CalendarDeclutterPhoneTests: XCTestCase {
         let bar = app.tabBars.firstMatch.frame.minY
         let late = el("cal-fold-late")
         // (in the evening the day opens near its end, too near for a scroll that sends the bar away)
+        trace("before the scroll")
         for _ in 0..<2 { hours?.swipeDown() }
+        trace("at the top")
         for _ in 0..<5 { hours?.swipeUp() }
         sleep(1)
+        trace("at the end")
         XCTAssertTrue(late.exists, "the late hours' row isn't there")
         XCTAssertLessThanOrEqual(late.frame.maxY, bar, "the last row stays under the tab bar")
         checkLow()
