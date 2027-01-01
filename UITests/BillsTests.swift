@@ -14,7 +14,7 @@ class BillsPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusTestBills"] + (name.contains("Light") ? [] : ["-NexusTestDark"])
+        app.launchArguments = ["-NexusTestBills", "-NexusTestSlowToast"] + (name.contains("Light") ? [] : ["-NexusTestDark"])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
