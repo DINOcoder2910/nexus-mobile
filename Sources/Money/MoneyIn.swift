@@ -111,7 +111,7 @@ struct MoneyInSection: View {
             Button { bill(id) } label: {
                 HStack(spacing: 10) {
                     said(e)
-                    Image(systemName: "chevron.right").font(.nx(.caption, .medium)).foregroundStyle(Kit.faint).frame(width: 36, height: 40).accessibilityHidden(true)
+                    Image(systemName: "chevron.right").font(.nx(.caption, .medium)).foregroundStyle(Kit.faint).frame(width: 16, height: 40, alignment: .trailing).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }

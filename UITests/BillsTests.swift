@@ -14,8 +14,7 @@ class BillsPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        XCUIDevice.shared.appearance = .dark
-        app.launchArguments = ["-NexusTestBills"]
+        app.launchArguments = ["-NexusTestBills"] + (name.contains("Light") ? [] : ["-NexusTestDark"])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
@@ -23,8 +22,6 @@ class BillsPadTests: XCTestCase {
         XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.answerIfAsked()
         if !name.contains("testLateOverTheIdeas") { openBills() }
     }
-
-    override func tearDown() { XCUIDevice.shared.appearance = .light }
 
     func shot(_ name: String) {
         let full = (phone ? "phone-bills-" : "bills-") + name
@@ -108,8 +105,11 @@ class BillsPadTests: XCTestCase {
         XCTAssertTrue(row("Hill School").label.contains("₹2,000 of ₹10,000 paid"), "the partly paid one doesn't say so")
         XCTAssertLessThan(late.frame.minY, row("Hill School").frame.minY, "the late one isn't first")
         shot("1-list")
+        let left = late.frame.minX
         late.tap()
         says("bill-main", "Money came in", "the next step of a late invoice")
+        // (beside the iPad's sidebar its cards once began under it)
+        XCTAssertGreaterThan(el("bill-main").frame.minX, left - 2, "its cards begin left of the list's")
         shot("2-late")
         el("bill-main").tap()
         XCTAssertTrue(el("bill-paid-amount").waitForExistence(timeout: 8), "no sheet for what came in")
@@ -156,7 +156,6 @@ class BillsPadTests: XCTestCase {
     }
 
     func testSettledInTheLight() {
-        XCUIDevice.shared.appearance = .light
         let all = el("bills-all")
         for _ in 0..<5 where !(all.exists && all.isHittable) { page().swipeUp(velocity: .slow) }
         all.tap()

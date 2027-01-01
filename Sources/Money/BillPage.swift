@@ -9,7 +9,6 @@ struct BillPage: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var id: String
     @State private var desk = BillsDesk()
-    @State private var width: CGFloat = 0
 
     init(id: String) { _id = State(initialValue: id) }
 
@@ -19,7 +18,6 @@ struct BillPage: View {
 
     var body: some View {
         page
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationTitle(bill.map { "\($0.kind.word) \($0.number)" } ?? "Invoice")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if let b = bill, canWrite { ToolBarItems(own: { EmptyView() }, claude: { EmptyView() }, main: { EmptyView() }, more: { menu(b) }) } }
@@ -43,7 +41,8 @@ struct BillPage: View {
             }
         }
         .listStyle(.insetGrouped)
-        .contentMargins(.horizontal, max(16, (width - 760) / 2), for: .scrollContent)
+        // (the list keeps its own margins at the sides: one set here took the left one away beside the iPad's sidebar)
+        .contentMargins(.bottom, Device.isPhone ? PhonePlus.room : 0, for: .scrollContent)
         .refreshable { await desk.load(store) }
     }
 
@@ -75,7 +74,7 @@ struct BillPage: View {
     }
 
     @ViewBuilder private func next(_ b: Bills.Bill) -> some View {
-        let stacked = type.isAccessibilitySize || width < 420
+        let stacked = type.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
             if let step = Bills.step(b) {
