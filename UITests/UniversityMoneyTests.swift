@@ -107,7 +107,7 @@ class UniversityMoneyTests: XCTestCase {
         XCTAssertTrue(el("toast-undo-action").waitForExistence(timeout: 10), "with Undo")
     }
 
-    /// University is one of In and out's three, and its page in the dark, top to end
+    /// University is one of In and out's four, and its page in the dark, top to end
     func testUniversityDark() {
         openBudget()
         if phone {

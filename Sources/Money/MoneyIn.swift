@@ -7,6 +7,8 @@ struct MoneyInSection: View {
     @Environment(NexusStore.self) private var store
     let income: JSONValue
     let wide: Bool
+    /// opens the invoice a payment came from
+    let bill: (String) -> Void
     @State private var venture = ""
     @State private var amount = ""
     @State private var currency = "USD"
@@ -103,28 +105,50 @@ struct MoneyInSection: View {
             .accessibilityIdentifier("income-earn-add")
     }
 
-    private func entry(_ e: JSONValue) -> some View {
+    @ViewBuilder private func entry(_ e: JSONValue) -> some View {
+        if let id = e["bill"]?.string, !id.isEmpty {
+            // (one an invoice logged goes with its payment, on the invoice, which this opens)
+            Button { bill(id) } label: {
+                HStack(spacing: 10) {
+                    said(e)
+                    Image(systemName: "chevron.right").font(.nx(.caption, .medium)).foregroundStyle(Kit.faint).frame(width: 16, height: 40, alignment: .trailing).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens its invoice")
+            .accessibilityIdentifier("income-bill")
+        } else {
+            HStack(spacing: 10) {
+                said(e)
+                if store.snapshot.readOnlyReason == nil {
+                    Button { takeOff(e) } label: {
+                        Image(systemName: "xmark").font(.nx(.caption, .medium)).foregroundStyle(Kit.faint).frame(width: 36, height: 40).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Take off \(Self.words(e))")
+                    .accessibilityIdentifier("income-remove")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("income-entry")
+        }
+    }
+
+    /// what it was for, its day and its idea, and the amount
+    @ViewBuilder private func said(_ e: JSONValue) -> some View {
         let key = e["venture"]?.string ?? ""
         let name = ventures.first { $0.key == key }?.name ?? key
-        let said = e["what"]?.string ?? ""
-        return HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(said.isEmpty ? name : said).font(.nx(.callout)).foregroundStyle(Kit.ink)
-                Text(said.isEmpty ? Apps.short(e["date"]?.string) : "\(Apps.short(e["date"]?.string)), \(name)").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            }
-            Spacer(minLength: 8)
-            Text(Self.words(e)).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).monospacedDigit()
-            if store.snapshot.readOnlyReason == nil {
-                Button { takeOff(e) } label: {
-                    Image(systemName: "xmark").font(.nx(.caption, .medium)).foregroundStyle(Kit.faint).frame(width: 36, height: 40).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Take off \(Self.words(e))")
-                .accessibilityIdentifier("income-remove")
-            }
+        let what = e["what"]?.string ?? ""
+        // (one an invoice logged names no venture)
+        let under = [Apps.short(e["date"]?.string), what.isEmpty ? "" : name].filter { !$0.isEmpty }.joined(separator: ", ")
+        VStack(alignment: .leading, spacing: 2) {
+            Text(what.isEmpty ? name : what).font(.nx(.callout)).foregroundStyle(Kit.ink)
+            Text(under).font(.nx(.footnote)).foregroundStyle(Kit.muted)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("income-entry")
+        .multilineTextAlignment(.leading)
+        Spacer(minLength: 8)
+        Text(Self.words(e)).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink).monospacedDigit()
     }
 
     private static func words(_ e: JSONValue) -> String {

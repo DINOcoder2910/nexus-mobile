@@ -4,7 +4,7 @@ import NexusCore
 /// Money on the iPad and iPhone in its new layout (Dec 28 2026; nexus `desktop/src/income/`, docs/data-format.md "Money streams" and "What
 /// is being tried"): one bar with the four parts (Ideas, Samples, Messages, In and out), Find, and the part's own look; under it the part
 /// fills the page. Ideas are pictures, a list with the open one beside it, stages or the one table (MoneyIdeasPart), Messages is the one
-/// table with the message beside it (MoneyMessages), In and out what came in, What I pay for and University (the month's budget and what the schools cost). An idea opens on its own page
+/// table with the message beside it (MoneyMessages), In and out what came in, the invoices (BillsSection), What I pay for and University (the month's budget and what the schools cost). An idea opens on its own page
 /// (MoneyIdeaPage). MoneyModel reads and writes; what is worked out is the backend's, given its words by NexusCore MoneyIdeas and
 /// MoneyTried. Spacing comes from `space`, so Compact is the same page a little tighter.
 struct MoneyView: View {
@@ -19,6 +19,8 @@ struct MoneyView: View {
     @State private var works = false
     @State private var opened: MoneyIdeaOpen?
     @State private var going = false
+    /// the invoices, and the one open over any part
+    @State private var desk = BillsDesk()
     @State private var width: CGFloat = 0
 
     /// University opened to type what he just spent: the iPhone's box has the cursor at once
@@ -51,6 +53,7 @@ struct MoneyView: View {
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
             .task(id: store.snapshot.loadedAt) { await model.load(store) }
             .navigationDestination(item: $opened) { MoneyIdeaPage(model: model, id: $0.id) }
+            .navigationDestination(item: $desk.open) { BillPage(id: $0.id) }
             .fullScreenCover(isPresented: $going) { MoneyGoThrough(model: model, list: model.page.look) }
             .phoneName("Money")
             .toolbar { bar }
@@ -60,6 +63,7 @@ struct MoneyView: View {
         if part == .inOut {
             switch side {
             case .earned: earned
+            case .invoices: BillsSection(side: $side, desk: desk, slim: slim)
             case .paying: PayingView(side: $side)
             case .university: UniversityView(side: $side, adding: adding)
             }
@@ -70,7 +74,7 @@ struct MoneyView: View {
             case .samples: MoneySamplesPart(model: model, open: open)
             case .messages: MoneyMessagesPart(model: model, works: works, open: open)
             default:
-                if look == .table { every } else { MoneyIdeasPart(model: model, look: look, width: width, slim: slim, open: open, goThrough: { going = true }) }
+                if look == .table { every } else { MoneyIdeasPart(model: model, look: look, width: width, slim: slim, open: open, goThrough: { going = true }, bill: { desk.open = BillLink(id: $0) }) }
             }
         }
     }
@@ -197,7 +201,7 @@ struct MoneyView: View {
                 .accessibilityIdentifier("money-earned")
                 .bareRow()
             }
-            if let income = model.income { MoneyInSection(income: income, wide: width >= 720) }
+            if let income = model.income { MoneyInSection(income: income, wide: width >= 720, bill: { desk.open = BillLink(id: $0) }) }
         }
         .contentMargins(.bottom, slim ? PhonePlus.room : 0, for: .scrollContent)
         .listStyle(.insetGrouped)
