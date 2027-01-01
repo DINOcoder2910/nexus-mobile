@@ -48,6 +48,10 @@ final class BillsTests: XCTestCase {
         XCTAssertEqual(try f(#"{"owed":{"INR":150000},"overdue":{"INR":150000}}"#), "₹1,50,000 to come in, all of it late")
         XCTAssertEqual(try f(#"{"owed":{},"overdue":{},"paidYear":{"GBP":90}}"#), "Nothing to come in. £90 paid this year")
         XCTAssertNil(try f("{}"))
+        func h(_ t: String) throws -> [String]? { Bills.headline(Bills.Page(try JSONValue.parse(t))).map { [$0.sum, $0.says] } }
+        XCTAssertEqual(try h(#"{"owed":{"INR":12000},"overdue":{"INR":4000}}"#), ["₹12,000", "to come in, ₹4,000 of it late"])
+        XCTAssertEqual(try h(#"{"owed":{},"overdue":{},"paidYear":{"GBP":90}}"#), ["£90", "paid this year, nothing to come in"])
+        XCTAssertNil(try h("{}"))
     }
 
     func testNextStep() throws {

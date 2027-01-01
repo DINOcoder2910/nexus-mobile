@@ -1,71 +1,85 @@
 import SwiftUI
 import NexusCore
 
-/// Invoices on Money: what is to come in, each quote and invoice with where it stands (NexusCore Bills has the order and the words),
-/// who said yes and has no quote yet, and the settled ones behind Show all.
+/// Money › In and out › Invoices: what is to come in, each quote and invoice with where it stands (NexusCore Bills has the order and the
+/// words), who said yes and has no quote yet, the settled ones behind Show all, and Your details at the end. + starts a quote or an
+/// invoice. MoneyView opens a bill's page over it (`desk.open`).
 struct BillsSection: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.space) private var space
+    @Binding var side: MoneyView.Side
     let desk: BillsDesk
+    let slim: Bool
     @State private var all = false
 
     private var canWrite: Bool { store.snapshot.readOnlyReason == nil }
 
     var body: some View {
-        if desk.lacks {
-            // a UI test asks this, to tell an older core from a section that went missing
-            if TestHooks.billsSample { Text("This core has no invoices").font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityIdentifier("bills-not-here") }
-        } else if desk.loaded {
-            Section { rows } header: { head }
-        }
-    }
-
-    private var head: some View {
-        HStack(spacing: 4) {
-            SectionTitle(title: "Invoices").accessibilityIdentifier("bills-section")
-            Spacer(minLength: 8)
-            if canWrite && desk.page?.broken == nil && desk.page != nil {
-                Menu {
-                    ForEach(Bills.Kind.allCases, id: \.self) { k in
-                        Button { desk.start(k, store: store) } label: { Label(k.word, systemImage: icon(k)) }.accessibilityIdentifier("bill-new-\(k.rawValue)")
-                    }
-                } label: {
-                    Label("New", systemImage: "plus").font(.nx(.subheadline, .medium)).frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle())
-                }
-                .textCase(nil)
-                .accessibilityLabel("New quote or invoice")
-                .accessibilityIdentifier("bill-new")
-                Menu {
-                    Button { desk.sheet = .details(asked: false, then: nil) } label: { Label("Your details", systemImage: "person.text.rectangle") }
-                        .accessibilityIdentifier("bills-details")
-                } label: {
-                    Image(systemName: "ellipsis").font(.nx(.body, .medium)).foregroundStyle(Kit.muted).frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .accessibilityLabel("More for invoices")
-                .accessibilityIdentifier("bills-more")
+        List {
+            Section { MoneySideSwitch(side: $side).bareRow() }
+            if let problem = desk.problem { Section { ProblemNote(what: problem, action: { Task { await desk.load(store) } }).bareRow() } }
+            if let p = desk.page {
+                if p.broken == nil { sections(p) }
+            } else if desk.problem == nil {
+                Section { LoadingNote(what: "Reading your invoices", rows: 4).bareRow() }
             }
         }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(space.partGap)
+        .scrollContentBackground(.hidden)
+        .background(Kit.page)
+        .contentMargins(.bottom, slim ? PhonePlus.room : 0, for: .scrollContent)
+        .accessibilityIdentifier("bills-list")
+        .task(id: store.snapshot.loadedAt) { await desk.load(store) }
+        .refreshable { await desk.load(store) }
+        .toolbar {
+            if canWrite && desk.page != nil && desk.page?.broken == nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        ForEach(Bills.Kind.allCases, id: \.self) { k in
+                            Button { desk.start(k, store: store) } label: { Label(k.word, systemImage: icon(k)) }.accessibilityIdentifier("bill-new-\(k.rawValue)")
+                        }
+                    } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("New quote or invoice")
+                        .accessibilityIdentifier("bill-new")
+                }
+            }
+        }
+        .modifier(BillsOver(desk: desk))
     }
 
     private func icon(_ k: Bills.Kind) -> String { k == .quote ? "doc.plaintext" : "doc.text" }
 
-    @ViewBuilder private var rows: some View {
-        if let problem = desk.problem {
-            ProblemNote(what: problem, action: { Task { await desk.load(store) } }).bareRow()
-        }
-        if let p = desk.page, p.broken == nil {
-            let list = Bills.rows(p.bills)
-            if let facts = Bills.facts(p) { Text(facts).font(.nx(.subheadline)).foregroundStyle(p.overdue.isEmpty ? Kit.muted : Kit.ink).accessibilityIdentifier("bills-facts") }
-            if p.bills.isEmpty { empty }
-            ForEach(list.open) { row($0) }
-            if canWrite { ForEach(p.ready) { ready($0) } }
-            if all { ForEach(list.settled) { row($0) } }
-            if !list.settled.isEmpty {
-                Button(all ? "Show fewer" : "Show all \(p.bills.count)") { withAnimation(Kit.snap) { all.toggle() } }
-                    .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
-                    .accessibilityIdentifier("bills-all")
+    @ViewBuilder private func sections(_ p: Bills.Page) -> some View {
+        let list = Bills.rows(p.bills)
+        if let h = Bills.headline(p) {
+            Section {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(h.sum).font(.nx(.largeTitle, .semibold)).foregroundStyle(Kit.ink).monospacedDigit()
+                    Text(h.says).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                }
+                .padding(.horizontal, 16)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Bills.facts(p) ?? "")
+                .accessibilityIdentifier("bills-facts")
+                .bareRow()
             }
         }
+        if p.bills.isEmpty { Section { empty } }
+        if !list.open.isEmpty || !list.settled.isEmpty {
+            Section {
+                ForEach(list.open) { row($0) }
+                if all { ForEach(list.settled) { row($0) } }
+                if !list.settled.isEmpty {
+                    Button(all ? "Show fewer" : "Show all \(p.bills.count)") { withAnimation(Kit.snap) { all.toggle() } }
+                        .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
+                        .accessibilityIdentifier("bills-all")
+                }
+            }
+        }
+        if canWrite && !p.ready.isEmpty { Section { ForEach(p.ready) { ready($0) } } header: { SectionTitle(title: "Ready for a quote", count: p.ready.count) } }
+        if canWrite { Section { details(p) } }
     }
 
     private var empty: some View {
@@ -87,24 +101,51 @@ struct BillsSection: View {
         .accessibilityIdentifier("bills-empty")
     }
 
+    /// who is paid, as every bill prints it
+    private func details(_ p: Bills.Page) -> some View {
+        Button { desk.problem = nil; desk.sheet = .details(asked: false, then: nil) } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your details").font(.nx(.callout)).foregroundStyle(Kit.ink)
+                    Text(p.from.name.isEmpty ? "Who is paid isn't filled in yet" : "\(p.from.name), printed on every one").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                arrow
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("bills-details")
+    }
+
+    private var arrow: some View { Image(systemName: "chevron.right").font(.nx(.caption, .medium)).foregroundStyle(Kit.faint).accessibilityHidden(true) }
+
     private func row(_ b: Bills.Bill) -> some View {
         let small = type.isAccessibilitySize
         let layout = small ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
-        return NavigationLink {
-            BillPage(id: b.id)
-        } label: {
-            layout {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(b.who.isEmpty ? "No name yet" : b.who).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
-                    Text(Self.about(b)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
+        return Button { desk.open = BillLink(id: b.id) } label: {
+            HStack(spacing: 10) {
+                layout {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(b.who.isEmpty ? "No name yet" : b.who).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                        Text(Self.about(b)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
+                    }
+                    .multilineTextAlignment(.leading)
+                    if !small { Spacer(minLength: 8) }
+                    VStack(alignment: small ? .leading : .trailing, spacing: 2) {
+                        Text(Bills.shown(b)).font(.nx(.callout, .semibold)).monospacedDigit().foregroundStyle(b.status == "void" ? Kit.muted : Kit.ink)
+                        Text(Bills.status(b, today: store.today)).font(.nx(.footnote)).foregroundStyle(Self.tone(b)).multilineTextAlignment(small ? .leading : .trailing)
+                    }
                 }
-                if !small { Spacer(minLength: 8) }
-                VStack(alignment: small ? .leading : .trailing, spacing: 2) {
-                    Text(Bills.shown(b)).font(.nx(.callout, .semibold)).monospacedDigit().foregroundStyle(b.status == "void" ? Kit.muted : Kit.ink)
-                    Text(Bills.status(b, today: store.today)).font(.nx(.footnote)).foregroundStyle(Self.tone(b)).multilineTextAlignment(small ? .leading : .trailing)
-                }
+                if small { Spacer(minLength: 0) }
+                arrow
             }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("bill-row")
     }
 

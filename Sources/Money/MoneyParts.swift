@@ -18,10 +18,11 @@ extension MoneyView {
 
     /// what In and out holds
     enum Side: Hashable, CaseIterable {
-        case earned, paying, university
+        case earned, invoices, paying, university
         var name: String {
             switch self {
             case .earned: return "Earned"
+            case .invoices: return "Invoices"
             case .paying: return "What I pay for"
             case .university: return "University"
             }
@@ -43,11 +44,20 @@ struct MoneySwitch<T: Hashable>: View {
                 .accessibilityIdentifier(id)
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .modifier(MoneySwitchStart(last: items.last?.0 == pick))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Earned or What I pay for, at the top of In and out.
+/// Where the switch doesn't fit, it starts at its end when the last is the open one.
+private struct MoneySwitchStart: ViewModifier {
+    let last: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) { content.defaultScrollAnchor(last ? .trailing : .leading, for: .initialOffset) } else { content }
+    }
+}
+
+/// Earned, Invoices, What I pay for or University, at the top of In and out.
 struct MoneySideSwitch: View {
     @Binding var side: MoneyView.Side
     var body: some View { MoneySwitch(items: MoneyView.Side.allCases.map { ($0, $0.name) }, pick: $side, id: "money-side") }

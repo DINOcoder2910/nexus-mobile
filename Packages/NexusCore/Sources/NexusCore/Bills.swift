@@ -284,6 +284,13 @@ public enum Bills {
         return p.owed == p.overdue ? "\(owed) to come in, all of it late" : "\(owed) to come in, \(late) of it late"
     }
 
+    /// The same in two, for the top of the page: the sum in large and what it is under it ("₹12,000", "to come in, ₹4,000 of it late").
+    public static func headline(_ p: Page) -> (sum: String, says: String)? {
+        guard let said = facts(p) else { return nil }
+        guard let owed = sums(p.owed) else { return sums(p.paidYear).map { ($0, "paid this year, nothing to come in") } }
+        return (owed, String(said.dropFirst(owed.count + 1)))
+    }
+
     // MARK: what comes next
 
     public enum Step: Equatable, Sendable {

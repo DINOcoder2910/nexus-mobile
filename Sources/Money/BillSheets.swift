@@ -36,7 +36,7 @@ struct BillPaidSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save() } }.disabled(desk.busy != nil).accessibilityIdentifier("bill-paid-save") }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(500), .large])   // (.medium hid the foot on the iPad)
         .onAppear { if day.isEmpty { day = store.today } }
     }
 

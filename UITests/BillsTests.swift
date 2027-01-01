@@ -1,10 +1,10 @@
-// covers: Sources/Money/Bill*.swift, Sources/Common/TestHooks+Bills.swift, NC/{Bills,BillDraft}.swift
+// covers: Sources/Money/{Bill*,MoneyIn,MoneyView,MoneyIdeasPart}.swift, Sources/Common/TestHooks+Bills.swift, NC/{Bills,BillDraft}.swift
 import XCTest
 import UIKit
 
 /// Money › Invoices on sample bills (`-NexusTestBills`): what is to come in, the late one first, a payment logged and undone, an
-/// invoice written and its PDF made. They skip while the app's Rust library is older than `bills`. Screenshots are "bills-…" (iPad)
-/// and "phone-bills-…" (iPhone).
+/// invoice written and its PDF made, the late one over the ideas, and a payment under Earned. In the dark but for one. Screenshots are
+/// "bills-…" (iPad) and "phone-bills-…" (iPhone).
 class BillsPadTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -14,14 +14,14 @@ class BillsPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        XCUIDevice.shared.appearance = .light
+        XCUIDevice.shared.appearance = .dark
         app.launchArguments = ["-NexusTestBills"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up after the sample data")
         XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.answerIfAsked()
-        try openBills()
+        if !name.contains("testLateOverTheIdeas") { openBills() }
     }
 
     override func tearDown() { XCUIDevice.shared.appearance = .light }
@@ -40,25 +40,33 @@ class BillsPadTests: XCTestCase {
     /// Money's own list, or a sheet's: the widest one (the iPad's sidebar is a list too)
     func page() -> XCUIElement { app.collectionViews.allElementsBoundByIndex.max { $0.frame.width < $1.frame.width } ?? app }
 
-    func openBills() throws {
+    /// Go anywhere, the words typed, its row picked.
+    func go(_ words: String, _ id: String) {
         app.openGoAnywhere()
         let field = app.textFields["go-field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
         field.tap()
-        field.typeText("money")
-        let row = app.buttons["go-p-money"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 8), "the box doesn't list Money")
+        field.typeText(words)
+        let row = app.buttons[id].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "the box doesn't list \(id)")
         row.tap()
-        let setUp = el("money-setup-go")
-        if setUp.waitForExistence(timeout: 6) { setUp.tap() }
-        let head = el("bills-section"), none = el("bills-not-here")
-        for _ in 0..<14 {
-            if none.exists { throw XCTSkip("the app's Rust library doesn't know `bills` yet: rebuild it (tools/rust-core/copy.sh)") }
-            // well up the page, so the rows under it are on screen too
-            if head.waitForExistence(timeout: 2), head.frame.minY < app.windows.firstMatch.frame.height * 0.6 { return }
-            page().swipeUp(velocity: .slow)
-        }
-        XCTAssertTrue(head.exists, "no Invoices on Money")
+    }
+
+    func openBills() {
+        go("invoices", "go-p-invoices")
+        XCTAssertTrue(el("bills-facts").waitForExistence(timeout: 20), "Invoices didn't open")
+    }
+
+    /// one of Money's four parts, in the bar or in its menu
+    func part(_ name: String) {
+        let whole = el("money-part")
+        XCTAssertTrue(whole.waitForExistence(timeout: 10), "no parts in the bar")
+        let own = whole.buttons[name].firstMatch
+        if own.exists { own.tap(); return }
+        whole.tap()
+        let row = app.collectionViews.buttons[name].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no \(name) in the menu")
+        row.tap()
     }
 
     /// The row of one bill, scrolled to where a tap lands on it.
@@ -119,7 +127,10 @@ class BillsPadTests: XCTestCase {
 
     func testNewInvoice() {
         el("bill-new").tap()
-        app.buttons["Invoice"].firstMatch.tap()
+        let new = el("bill-new-invoice")
+        XCTAssertTrue(new.waitForExistence(timeout: 5), "no Invoice under +")
+        sleep(1)   // (the menu still grows)
+        new.tap()
         XCTAssertTrue(el("bill-company").waitForExistence(timeout: 8), "the editor didn't open")
         type("Green Grocer", in: "bill-company")
         type("Logo", in: "bill-item-what")
@@ -136,25 +147,60 @@ class BillsPadTests: XCTestCase {
         el("bill-main").tap()
         says("bill-status", "Due", "it isn't sent")
         el("tool-more").tap()
-        app.buttons["Words for the email"].firstMatch.tap()
+        let words = el("bill-words")
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "no words for the email in the menu")
+        sleep(1)
+        words.tap()
         XCTAssertTrue(el("bill-words-body").waitForExistence(timeout: 10), "no words for the email")
         shot("7-words")
     }
 
-    func testSettledInTheDark() {
-        XCUIDevice.shared.appearance = .dark
+    func testSettledInTheLight() {
+        XCUIDevice.shared.appearance = .light
         let all = el("bills-all")
         for _ in 0..<5 where !(all.exists && all.isHittable) { page().swipeUp(velocity: .slow) }
         all.tap()
         let old = row("Old Shop")
         XCTAssertTrue(old.exists && old.label.contains("Void"), "the void one isn't under Show all")
-        shot("8-dark-all")
+        shot("8-light-all")
         // it is above now: back up to it
         let quote = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'bill-row' AND label CONTAINS 'Lake Cafe'")).firstMatch
         for _ in 0..<5 where !(quote.exists && quote.isHittable) { page().swipeDown(velocity: .slow) }
         quote.tap()
         XCTAssertTrue(el("bill-status").waitForExistence(timeout: 8), "its page didn't open")
-        shot("9-dark-quote")
+        shot("9-light-quote")
+    }
+
+    /// The late one has a line over the ideas, which opens it; once it is paid it is gone, and Earned has the payment,
+    /// which opens its invoice again.
+    func testLateOverTheIdeas() {
+        go("money", "go-p-money")
+        let late = el("money-late"), setUp = el("money-setup-go")
+        if !late.waitForExistence(timeout: 10), setUp.exists { setUp.tap() }
+        XCTAssertTrue(late.waitForExistence(timeout: 15), "the late one isn't over the ideas")
+        XCTAssertTrue(late.label.contains("Bean & Co is 6 days late"), "its words: \(late.label)")
+        shot("10-late-over-ideas")
+        late.tap()
+        says("bill-status", "6 days late", "it opened another one")
+        el("bill-main").tap()
+        XCTAssertTrue(el("bill-paid-save").waitForExistence(timeout: 8), "no sheet for what came in")
+        el("bill-paid-save").tap()
+        says("bill-status", "Paid", "it isn't paid")
+        let back = app.navigationBars.buttons["Money"].firstMatch
+        back.exists ? back.tap() : app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(late.waitForNonExistence(timeout: 15), "the paid one is still late")
+        part("In and out")
+        let paid = app.buttons.matching(NSPredicate(format: "identifier == 'income-bill' AND label CONTAINS '₹4,000'")).firstMatch
+        for _ in 0..<5 where !(paid.waitForExistence(timeout: 3) && paid.isHittable) { page().swipeUp(velocity: .slow) }
+        XCTAssertTrue(paid.exists, "Earned hasn't the payment")
+        shot("11-earned")
+        paid.tap()
+        says("bill-status", "Paid", "the payment didn't open its invoice")
+        // (the folder is shared with MoneyTests: what came in goes again)
+        let off = el("bill-unpaid")
+        for _ in 0..<5 where !(off.waitForExistence(timeout: 2) && off.isHittable) { page().swipeUp(velocity: .slow) }
+        off.tap()
+        XCTAssertTrue(off.waitForNonExistence(timeout: 10), "the payment is still there")
     }
 }
 

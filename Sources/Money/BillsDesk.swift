@@ -2,14 +2,12 @@ import SwiftUI
 import NexusCore
 
 /// Money › Invoices on the iPad and iPhone (nexus docs/data-format.md "Invoices and quotes", backend `bills.rs` through SharedBackend):
-/// what the section on Money (BillsSection) and a bill's page (BillPage) read and do. Each of the two has one of its own, with the
-/// sheet it has open. Nothing here sends anything: the PDF goes out from his own mail, by the share sheet.
+/// what Invoices under In and out (BillsSection) and a bill's page (BillPage) read and do. Each of the two has one of its own, with the
+/// sheet it has open; MoneyView keeps the first, and opens what its `open` says over any part. Nothing here sends anything: the PDF goes out from his own mail, by the share sheet.
 @MainActor
 @Observable
 final class BillsDesk {
     private(set) var page: Bills.Page?
-    /// a core built before bills.rs: the section stays away
-    private(set) var lacks = false
     private(set) var loaded = false
     var problem: String?
     /// what is going on, in words
@@ -35,12 +33,9 @@ final class BillsDesk {
             let v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("bills", [], folder: folder) }.value
             let next = Bills.Page(v)
             if next != page { page = next }
-            lacks = false
             problem = next.broken.map { "\(Self.file) could not be read: \($0)" }
         } catch {
-            let words = Self.said(error)
-            lacks = words.hasPrefix("unknown command")
-            problem = lacks ? nil : "Couldn't read the invoices: \(words)"
+            problem = "Couldn't read the invoices: \(Self.said(error))"
         }
         loaded = true
     }
@@ -168,13 +163,16 @@ struct BillField: View {
     var many = false
     var keys: UIKeyboardType = .default
 
+    /// the iPad's number pad is a bubble, and the first press beside it (on Save) only closes it
+    private var pad: UIKeyboardType { Device.isPhone || ![.decimalPad, .phonePad].contains(keys) ? keys : .numbersAndPunctuation }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name).font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityHidden(true)
             TextField(hint, text: $text, axis: many ? .vertical : .horizontal)
                 .lineLimit(many ? 1...6 : 1...1)
                 .font(.nx(.body))
-                .keyboardType(keys)
+                .keyboardType(pad)
                 .textInputAutocapitalization(keys == .emailAddress || keys == .URL ? .never : nil)
                 .autocorrectionDisabled(keys != .default)
                 .accessibilityLabel(name)
