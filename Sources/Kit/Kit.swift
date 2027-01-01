@@ -168,6 +168,8 @@ struct KitSwitch<T: Hashable>: View {
     var tall = false
     /// each segment's id for a UI test
     var ids: [String] = []
+    /// less room beside each word, where the whole wouldn't fit
+    var tight = false
     @Namespace private var lift
 
     var body: some View {
@@ -181,7 +183,7 @@ struct KitSwitch<T: Hashable>: View {
                     Text(title)
                         .font(.nx(.subheadline, on ? .semibold : .regular))
                         .foregroundStyle(on ? Kit.ink : Kit.muted)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, tight ? 7 : 12)
                         .frame(height: tall ? 38 : 30)
                         .background {
                             if on {

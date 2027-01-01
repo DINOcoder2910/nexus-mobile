@@ -18,6 +18,8 @@ struct MoneyIdeasPart: View {
     let slim: Bool
     let open: (String) -> Void
     let goThrough: () -> Void
+    /// opens an invoice
+    let bill: (String) -> Void
 
     @AppStorage("money-list-pick") private var pick = ""
     @State private var panes = PanesState()
@@ -54,7 +56,7 @@ struct MoneyIdeasPart: View {
 
     /// one column right across the page, on its own tone
     private func rows<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        SwiftUI.List { content() }
+        SwiftUI.List { late; content() }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 1)
@@ -62,6 +64,27 @@ struct MoneyIdeasPart: View {
             .accessibilityIdentifier("money-ideas")
             .contentMargins(.bottom, phone ? PhonePlus.room : 0, for: .scrollContent)
             .refreshable { await model.load(store) }
+    }
+
+    /// the invoices past their day, in a line that opens the one most late (the laptop's LateLine)
+    @ViewBuilder private var late: some View {
+        if !finding, let b = model.v?["bills"], let words = b["words"]?.string, let id = b["id"]?.string {
+            bare(top: 12) {
+                Button { bill(id) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "clock").foregroundStyle(Theme.late).accessibilityHidden(true)
+                        Text(words).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.nx(.caption, .medium)).foregroundStyle(Kit.faint).accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: space.tap)
+                    .kitSurface()
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("money-late")
+            }
+        }
     }
 
     private func bare<C: View>(top: CGFloat = 0, bottom: CGFloat = 0, @ViewBuilder _ content: () -> C) -> some View {

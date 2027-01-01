@@ -5,7 +5,7 @@
 
 GitHub is short of arm64 Macs: it drops a job that found none after 15 to 70 minutes ("not acquired by Runner"), and the check then
 stood failed until somebody re-ran it (Dec 21 to 23 2026: trains lost most of a day). This looks once at every branch's newest check,
-and where one that runs UI tests ended with a dropped job in the last 3 hours it re-runs what didn't pass, up to 12 times. A check that passed, was cancelled (a
+a push's or one started by hand (Run workflow), and where one that runs UI tests ended with a dropped job in the last 3 hours it re-runs what didn't pass, up to 12 times. A check that passed, was cancelled (a
 newer push, or by hand) or failed only for real is left alone. A Mac whose tests really failed isn't used again for them: ui-check.yml's
 first ui step sees that this asked, not a person, and ends the job at once.
 An app version to send (client-app.yml, a run with a name) is asked for again the same way, but only when nothing in it failed for real: its Mac
@@ -16,6 +16,8 @@ import subprocess
 import time
 
 TRIES, HOURS = 12, 3
+# (Sunday's run of every test isn't asked for again: nobody waits for it)
+EVENTS = ('push', 'workflow_dispatch')
 
 
 def dropped(jobs):
@@ -77,7 +79,9 @@ def main():
     ap.add_argument('--dry', action='store_true')
     a = ap.parse_args()
     base = f'repos/{a.repo}/actions'
-    checks = (api(f'{base}/workflows/ui-check.yml/runs?event=push&per_page=100') or {}).get('workflow_runs') or []
+    checks = []
+    for event in EVENTS:
+        checks += (api(f'{base}/workflows/ui-check.yml/runs?event={event}&per_page=100') or {}).get('workflow_runs') or []
     # (only a version to send has a name in its title: a try is somebody's own to ask for again)
     apps = [r for r in (api(f'{base}/workflows/client-app.yml/runs?event=workflow_dispatch&per_page=50') or {}).get('workflow_runs') or []
             if r['display_title'].startswith('client-app ready-')]

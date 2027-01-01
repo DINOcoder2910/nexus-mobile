@@ -237,6 +237,7 @@ extension Screen {
         case .history: return "History"
         case .money: return "Money"
         case .paying: return "Money › What I pay for"
+        case .invoices: return "Money › Invoices"
         case .voice: return "My writing voice"
         case .reports: return "Reports"
         case .clients: return "Clients"

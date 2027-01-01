@@ -1241,6 +1241,7 @@
      "screen/budget",
      "screen/card",
      "screen/ideas",
+     "screen/invoices",
      "screen/money",
      "screen/paying",
      "screen/subject"
@@ -3445,6 +3446,10 @@
       "label": "Money Idea"
      },
      {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
       "to": "page/MoneyGoThrough",
       "label": "Money Go Through"
      },
@@ -3485,6 +3490,51 @@
       "label": "Money Idea"
      },
      {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/invoices",
+    "label": "Invoices",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
       "to": "page/MoneyGoThrough",
       "label": "Money Go Through"
      },
@@ -3520,6 +3570,10 @@
      {
       "to": "page/MoneyIdeaPage",
       "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
      },
      {
       "to": "page/MoneyGoThrough",
@@ -8086,11 +8140,33 @@
     ],
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
     "files": [
      "Sources/Money/MoneyIdeaPage.swift"
+    ]
+   },
+   {
+    "id": "page/BillPage",
+    "label": "Money › Bill",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Bill"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/BillPage.swift"
     ]
    },
    {
@@ -8106,6 +8182,7 @@
     "viaLink": true,
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -8126,6 +8203,7 @@
     "viaLink": true,
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -8146,6 +8224,7 @@
     "viaLink": true,
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -8166,6 +8245,7 @@
     "viaLink": true,
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -10129,6 +10209,7 @@
      "screen/budget",
      "screen/card",
      "screen/ideas",
+     "screen/invoices",
      "screen/money",
      "screen/paying",
      "screen/subject"
@@ -12353,6 +12434,10 @@
       "label": "Money Idea"
      },
      {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
       "to": "page/MoneyGoThrough",
       "label": "Money Go Through"
      },
@@ -12393,6 +12478,51 @@
       "label": "Money Idea"
      },
      {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/invoices",
+    "label": "Invoices",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
       "to": "page/MoneyGoThrough",
       "label": "Money Go Through"
      },
@@ -12428,6 +12558,10 @@
      {
       "to": "page/MoneyIdeaPage",
       "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
      },
      {
       "to": "page/MoneyGoThrough",
@@ -17067,11 +17201,34 @@
     ],
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
     "files": [
      "Sources/Money/MoneyIdeaPage.swift"
+    ]
+   },
+   {
+    "id": "page/BillPage",
+    "label": "Money › Bill",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Bill"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/BillPage.swift"
     ]
    },
    {
@@ -17088,6 +17245,7 @@
     "viaLink": true,
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -17109,6 +17267,7 @@
     "viaLink": true,
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -17130,6 +17289,7 @@
     "viaLink": true,
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -17151,6 +17311,7 @@
     "viaLink": true,
     "from": [
      "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
