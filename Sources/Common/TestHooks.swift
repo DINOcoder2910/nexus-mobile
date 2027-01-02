@@ -657,10 +657,14 @@ enum TestHooks {
 
     /// `-NexusTestMissedRepeat`: a monthly repeat whose day was three days ago, not ticked (UITests/TaskRepeatTests): it stays on Today.
     private static func missedRepeat(_ store: NexusStore) {
+        // (set up before he taps Try with sample data, the task went into a folder that was no data folder yet, and its repeat nowhere)
+        if !store.snapshot.isDataFolder { store.makeSample() }
         let title = "Pay the hall rent"
         guard !store.snapshot.tasks.values.contains(where: { $0.title == title }) else { return }
         let day: String = Days.add(store.today, -3)
-        guard let id = store.add(title: title, workstream: nil), let t = store.task(id) else { return }
+        guard let id = store.add(title: title, workstream: nil) else { return }
+        store.reload()
+        guard let t = store.task(id) else { return }
         store.setRepeat(t, NexusCore.Repeat(freq: "month", on: [String(Int(day.suffix(2)) ?? 1)], from: day))
         store.reload()
         store.toast = nil

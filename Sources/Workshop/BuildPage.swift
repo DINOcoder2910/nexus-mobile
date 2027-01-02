@@ -110,7 +110,9 @@ struct BuildPage: View {
             let all = g.size
             let beside = all.width >= 700
             let list = beside ? min(400, (all.width * 0.42).rounded()) : all.width
-            let high = beside ? all.height : max(200, (all.height * 0.45).rounded())
+            // typing in the log under the model: the model gives way, or Log it sits behind the keyboard
+            let typing = !beside && KeyboardWatch.shared.up
+            let high = beside ? all.height : typing ? 140 : max(200, (all.height * 0.45).rounded())
             // the lists stay where they are under the model when it takes the whole page, so nothing half typed is lost
             ZStack(alignment: .topLeading) {
                 side(b, under: !beside, height: beside ? all.height : max(0, all.height - high))
@@ -151,14 +153,17 @@ struct BuildPage: View {
     /// the lists, and the picked part at their foot; `under` the model there may be too little room for both: then the part takes the
     /// lists' place until it is closed, and they wait under it where they were
     private func side(_ b: Workshop.Build, under: Bool, height: CGFloat) -> some View {
-        let most = Workshop.foot(column: Double(height - Self.dryHeight), tabs: Double(Self.tabsHeight), under: under)
+        let dry = !(under && KeyboardWatch.shared.up)
+        let most = Workshop.foot(column: Double(height - (dry ? Self.dryHeight : 0)), tabs: Double(Self.tabsHeight), under: under)
         let away = hasPick(b) && most == nil
         let toPrint = b.parts.filter { $0.how == .print && $0.status != .ready }.count
         return VStack(spacing: 0) {
-            DryWay(build: b) { go(.workshop(DryRun.place(id))) }
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .padding(.horizontal, max(12, space.colPad)).frame(height: Self.dryHeight)
-                .overlay(alignment: .bottom) { Kit.line.frame(height: 1) }
+            if dry {
+                DryWay(build: b) { go(.workshop(DryRun.place(id))) }
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .padding(.horizontal, max(12, space.colPad)).frame(height: Self.dryHeight)
+                    .overlay(alignment: .bottom) { Kit.line.frame(height: 1) }
+            }
             KitSwitch(items: [(Tab.parts, named("Parts", b.parts.count)), (.prints, named("Print", toPrint)), (.steps, "Steps"), (.log, "Log")], selection: tabs)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("build-tabs")
