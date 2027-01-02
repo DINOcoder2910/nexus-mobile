@@ -25,7 +25,7 @@ extension View {
         sheet(item: item) { s in
             switch s {
             case .show(let e):
-                EventShow(event: e) { item.wrappedValue = nil; store.reloadCalendars() }
+                EventShow(event: e, cal: store) { item.wrappedValue = nil; store.reloadCalendars() }
             case .new(let d):
                 EventEditSheet(store: store.ek, start: d, calendar: store.newEventCalendar) { item.wrappedValue = nil; store.reloadCalendars() }
                     .ignoresSafeArea()
@@ -61,12 +61,27 @@ private struct EventTasksShow: View {
 private struct EventShow: View {
     @Environment(NexusStore.self) private var store
     let event: EKEvent
+    let cal: CalendarStore
     let onDone: () -> Void
 
     var body: some View {
+        // (read so that a time changed in its Edit is said anew)
+        let _ = cal.version
+        if let words = EventZoneLine.say(event, zone: cal.otherZone) {
+            // under the system's view, which takes no row of ours
+            VStack(spacing: 0) {
+                detail.ignoresSafeArea(.container, edges: [.top, .horizontal])
+                EventZoneLine(words: words)
+            }
+            .ignoresSafeArea(.keyboard)
+        } else {
+            detail.ignoresSafeArea()
+        }
+    }
+
+    private var detail: some View {
         let w: Workstream? = CaptureParse.eventWorkstream(event.title ?? "", in: store.snapshot)
-        EventDetailSheet(event: event, onDone: onDone, subject: w.map { EventDetailSheet.Subject(id: $0.id, name: $0.name) }, store: store)
-            .ignoresSafeArea()
+        return EventDetailSheet(event: event, onDone: onDone, subject: w.map { EventDetailSheet.Subject(id: $0.id, name: $0.name) }, store: store)
     }
 }
 

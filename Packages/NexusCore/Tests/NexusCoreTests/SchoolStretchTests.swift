@@ -65,6 +65,22 @@ final class SchoolStretchTests: XCTestCase {
         XCTAssertEqual(try means(#"{"applying":true,"decision":{"result":"denied"}}"#), "")
     }
 
+    func testTheDayThatCloses() throws {
+        let today = "2026-12-23"
+        func on(_ json: String) throws -> String? { SchoolStretch.closesOn(try school(json), today: today) }
+        XCTAssertNil(try on("{}"))
+        XCTAssertNil(try on(#"{"applying":true}"#))
+        let due = #"{"applying":true,"round":"rd","research":{"rounds":{"rd":{"dl":"2027-01-06"}}}}"#
+        XCTAssertEqual(try on(due), "2027-01-06")
+        XCTAssertEqual(SchoolStretch.closesOn(try school(due), today: "2027-01-06"), "2027-01-06")
+        XCTAssertEqual(SchoolStretch.closesOn(try school(due), today: "2027-01-07"), "2027-01-06")
+        XCTAssertNil(SchoolStretch.closesOn(try school(due), today: "2027-01-08"))
+        XCTAssertNil(try on(#"{"applying":true,"applied":"2026-11-01"}"#))
+        XCTAssertNil(try on(#"{"applying":true,"decision":{"result":"denied","at":"2026-12-15"}}"#))
+        XCTAssertEqual(try on(#"{"applying":true,"decision":{"result":"admitted","at":"2026-12-15"}}"#), "2027-05-01")
+        XCTAssertNil(try on(#"{"applying":true,"committed":"2026-12-20","decision":{"result":"admitted","at":"2026-12-15"}}"#))
+    }
+
     func testRoundsWithNothingKnownTakeNoRow() throws {
         let s = try school(#"{"applying":true,"round":"rd","research":{"rounds":{"ed":{"dl":"2026-11-01"},"ea":{"rate":12}}}}"#)
         XCTAssertEqual(SchoolStretch.rounds(s, nil).shown, ["ed", "ea", "rd"])

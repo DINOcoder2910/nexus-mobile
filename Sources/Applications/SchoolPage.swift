@@ -84,7 +84,7 @@ struct SchoolPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header(s, m, r)
-                    SchoolHero(school: s, mark: m.mark(of: s.id), hours: m.items.filter { $0.school == s.id }.reduce(0) { $0 + $1.hours })
+                    SchoolHero(school: s, mark: m.mark(of: s.id), hours: m.items.filter { $0.school == s.id }.reduce(0) { $0 + $1.hours }, state: r?.u?.st)
                     if wide {
                         HStack(alignment: .top, spacing: 16) {
                             VStack(alignment: .leading, spacing: 16) { main(s, m) }.frame(maxWidth: .infinity, alignment: .top)

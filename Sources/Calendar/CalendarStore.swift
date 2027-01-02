@@ -70,6 +70,11 @@ final class CalendarStore {
         didSet { UserDefaults.standard.set(newEventsPick, forKey: "calNewEventsTo") }
     }
 
+    /// The second time zone, a place's IANA name ("America/New_York"); nil = none (SecondZone.swift).
+    var otherZone: String? {
+        didSet { UserDefaults.standard.set(otherZone, forKey: "calZone") }
+    }
+
     /// The school timetable (the data folder's timetable.json, set by the store when it reads the folder): its periods show with the
     /// events, read only, as on the laptop.
     var timetable: Timetable? {
@@ -92,6 +97,7 @@ final class CalendarStore {
         weekends = d.object(forKey: "calWeekends") as? Bool ?? true
         eventsOnPlan = d.object(forKey: "calEventsOnPlan") as? Bool ?? true
         newEventsPick = d.string(forKey: "calNewEventsTo")
+        otherZone = d.string(forKey: "calZone").flatMap { $0.isEmpty ? nil : $0 }
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: ek, queue: .main) { [weak self] _ in
             self?.reloadCalendars()
         }

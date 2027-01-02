@@ -11,6 +11,8 @@ struct SchoolHero: View {
     let mark: AppsSeason.Mark?
     /// The hours of its open work.
     let hours: Double
+    /// Its US state, for when its deadline closes here.
+    var state: String?
     /// The whole card's width, measured outside its padding.
     @State private var width: CGFloat = 0
     @ScaledMetric(relativeTo: .subheadline) private var unit: CGFloat = 1
@@ -47,6 +49,7 @@ struct SchoolHero: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("school-means")
             }
+            SchoolCloses(school: school, state: state, today: today)
         }
     }
 
