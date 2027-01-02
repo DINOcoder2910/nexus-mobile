@@ -259,6 +259,8 @@ enum Screen: Hashable, Codable {
     case syllabus
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
+    /// Study walk: exam questions asked and answered aloud, AirPods in ("": every class, else the class it was opened from).
+    case studyWalk(String)
     /// A page Exams opened: a subject's cram, mastery or mistakes, or All papers with no subject (ExamGoPage), a page of the path as those above
     case examPage(String, String)
     /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
@@ -508,6 +510,12 @@ struct RootView: View {
             AppServices.calendar.periodColors = colors
             AppServices.calendar.timetable = t
         }
+        // people's birthdays and other yearly dates, on their pages: all-day rows in the Calendar
+        .task(id: store.snapshot.loadedAt) {
+            let asked = PersonDates.Files(store)
+            let people = await Task.detached(priority: .utility) { asked.people() }.value
+            if !Task.isCancelled { AppServices.calendar.people = people }
+        }
         .task {
             AppServices.start()
             CardStore.shared.use(store)
@@ -610,7 +618,11 @@ struct RootView: View {
             guard let w = store.workstream(id) else { return }
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
             // a class opens the page the sidebar and Subjects open (its old page has no Study, Notebooks or Files)
-            if kind == "school" { screen = .school(id) } else if w.kind == "class" { screen = .subject(id) } else { screen = .workstream(id) }
+            if kind == "school" { screen = .school(id) } else if w.kind == "class" || w.kind == "person" { screen = .subject(id) } else { screen = .workstream(id) }
+            return
+        case .person(let who)?:
+            // a birthday in the Calendar or its reminder: their People page, else their Brain page
+            if let w = store.workstream(who) { screen = w.kind == "person" ? .subject(who) : .workstream(who) } else { showPage(.brainTopic(who)) }
             return
         case .project(let id)?:
             // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them
@@ -703,6 +715,10 @@ struct RootView: View {
         case "budget": screen = .budget
         case "books": screen = .books
         case "voice": screen = .voice
+        // Study walk; /start from Siri, Shortcuts or the Action button (StartStudyWalkIntent)
+        case "studywalk":
+            if url.lastPathComponent == "start" { StudyWalkPlace.shared.startAsked = true }
+            screen = .studyWalk("")
         // Your tools, or one of them (the toast when Claude has made one)
         case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
         case "reports": screen = .reports
@@ -1414,6 +1430,7 @@ struct RootView: View {
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
         case .examPage(let id, let page): return (store.workstream(id).map { "\($0.name)'s \(page)" } ?? "All papers (every question bank's papers)")
+        case .studyWalk: return "Study walk (exam questions asked aloud and answered aloud, AirPods in)"
         case .canvas: return "From Canvas (Canvas's assignments as tasks: study/canvas.yaml)"
         case .syllabus: return "From a syllabus (a university course made from its syllabus)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
@@ -1653,6 +1670,7 @@ struct RootView: View {
             case .canvas: CanvasFeedView()
             case .syllabus: SyllabusView(inPath: true)
             case .exams: ExamsView()
+            case .studyWalk(let id): StudyWalkView(workstreamId: id.isEmpty ? nil : id)
             case .examPage(let id, let page): ExamGoPage(to: page == "papers" ? .papers : .tool(id, page))
             case .habits: HabitsView(go: go)
             case .stickyNotes: StickyNotesView()

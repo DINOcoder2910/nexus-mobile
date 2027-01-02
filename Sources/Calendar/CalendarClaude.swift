@@ -18,6 +18,11 @@ extension CalendarStore {
             if !query.isEmpty && !words.contains(query) { continue }
             guard let e = c.event else {
                 let day = Days.iso(c.start)
+                if c.person != nil {
+                    let date = ClaudeDo.Event(title: c.title, day: day, start: nil, end: nil, place: nil)
+                    lines.append(ClaudeDo.eventLine(date, year: year) + " (a yearly date on their page, read only)")
+                    continue
+                }
                 let slot = ClaudeDo.Event(title: c.title, day: day, start: Self.clock(c.start), end: Self.clock(c.end), place: c.location)
                 lines.append(ClaudeDo.eventLine(slot, year: year) + " (the school timetable, read only)")
                 continue

@@ -9,20 +9,28 @@ enum EventSheet: Identifiable {
     case new(Date)
     /// the tasks linked to an event, with the line to add one (its Tasks button's page, opened from its hold menu)
     case tasks(EKEvent)
+    /// no sheet: a person's date opens their page (`PeopleDates.link`)
+    case page(String)
 
     var id: String {
         switch self {
         case .show(let e): return "show|\(e.eventIdentifier ?? "")|\(e.startDate?.timeIntervalSince1970 ?? 0)"
         case .new(let d): return "new|\(d.timeIntervalSince1970)"
         case .tasks(let e): return "tasks|\(EventLinks.id(e))|\(e.startDate?.timeIntervalSince1970 ?? 0)"
+        case .page(let l): return "page|" + l
         }
     }
+}
+
+extension EventSheet {
+    /// the page it opens instead of a sheet
+    var page: String? { if case .page(let l) = self { return l }; return nil }
 }
 
 extension View {
     /// The system's event sheets over this view, for the calendar's taps.
     func eventSheet(_ item: Binding<EventSheet?>, store: CalendarStore) -> some View {
-        sheet(item: item) { s in
+        sheet(item: Binding(get: { item.wrappedValue?.page == nil ? item.wrappedValue : nil }, set: { item.wrappedValue = $0 })) { s in
             switch s {
             case .show(let e):
                 EventShow(event: e, cal: store) { item.wrappedValue = nil; store.reloadCalendars() }
@@ -31,7 +39,14 @@ extension View {
                     .ignoresSafeArea()
             case .tasks(let e):
                 EventTasksShow(event: e) { item.wrappedValue = nil }
+            case .page:
+                EmptyView()
             }
+        }
+        .onChange(of: item.wrappedValue?.page) { _, link in
+            guard let link else { return }
+            item.wrappedValue = nil
+            WindowRouter.shared.link = URL(string: link)
         }
     }
 }

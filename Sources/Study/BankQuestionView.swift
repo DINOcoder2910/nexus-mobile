@@ -241,6 +241,7 @@ struct BankQuestionView: View {
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
+                RedPenPhotoButton(ask: RedPenAsk(workstreamId: workstreamId, paper: paper, q: q)).disabled(!lib.canWrite(store))
                 if mark == "hard" {
                     WhyPick(workstreamId: workstreamId, paper: paper, q: q, why: d.why)
                 }

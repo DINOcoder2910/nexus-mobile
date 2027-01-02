@@ -18,6 +18,8 @@ public enum NexusLinkTarget: Equatable, Sendable {
     case school(id: String, name: String)
     /// a class, project or person's page (`nexus://subject/<id>`: an event's subject)
     case subject(String)
+    /// someone's page, by their People page's id or their name (`nexus://person/<who>`: a date of theirs in the Calendar, its reminder)
+    case person(String)
     /// a side project's page (`nexus://project/<id>`: someone wrote to its mailbox, nexus enquiries.rs)
     case project(String)
     case whatsapp(chat: String)
@@ -67,6 +69,8 @@ public enum NexusLinkTarget: Equatable, Sendable {
             return .school(id: id, name: query("name") ?? "")
         case "subject":
             return path.isEmpty ? nil : .subject(path)
+        case "person":
+            return path.isEmpty ? nil : .person(path)
         case "project":
             return path.isEmpty || path.contains("/") ? nil : .project(path)
         case "whatsapp":
@@ -101,7 +105,7 @@ public enum NexusLinkTarget: Equatable, Sendable {
         case .recording: return "Open the recording where it was said"
         case .idea: return "Open the idea it came from"
         case .school(_, let name): return name.isEmpty ? "Open the school" : "Open \(name)'s essays"
-        case .subject, .project: return "Open its page"
+        case .subject, .project, .person: return "Open its page"
         case .whatsapp(let chat): return chat.isEmpty ? "A WhatsApp chat" : "WhatsApp: \(chat)"
         case .schoolMail: return "School mail"
         case .calendar: return "Open the Calendar on that day"

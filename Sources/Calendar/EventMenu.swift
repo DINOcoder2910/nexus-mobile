@@ -13,14 +13,14 @@ struct EventMenu: View {
 
     var body: some View {
         if let sheet = event.sheet {
-            Button { show(sheet) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+            Button { show(sheet) } label: { Label(event.person == nil ? "Open" : "Open their page", systemImage: "arrow.up.right.square") }
                 .accessibilityIdentifier("event-menu-open")
         }
         if let call = event.call {
             Button { UIApplication.shared.open(call) } label: { Label("Join the call", systemImage: "video") }
                 .accessibilityIdentifier("event-menu-join")
         }
-        if let w = CaptureParse.eventWorkstream(event.title, in: store.snapshot) {
+        if event.person == nil, let w = CaptureParse.eventWorkstream(event.title, in: store.snapshot) {
             Button { WindowRouter.shared.link = URL(string: NexusLinkTarget.subjectLink(w.id)) } label: { Label("Open \(w.name)", systemImage: "arrow.up.right.circle") }
         }
         // (a study block is a planned task's own copy: it needs no task to prepare for it)

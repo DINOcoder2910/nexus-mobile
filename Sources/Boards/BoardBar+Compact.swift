@@ -116,10 +116,10 @@ extension BoardController {
         }
         let room = !hasWorkRoom ? [] : [UIAction(title: "Room to work", image: UIImage(systemName: BoardTool.space.symbol)) { [weak self] _ in self?.openWorkRoom() }]
         return [
-            UIMenu(options: .displayInline, children: room),
+            UIMenu(options: .displayInline, children: room + (redPenFirst ? [redPenMenu()] : [])),
             UIMenu(options: .displayInline, children: extras),
             UIMenu(options: .displayInline, children: view),
-            UIMenu(options: .displayInline, children: boardMenu().children),
+            UIMenu(options: .displayInline, children: boardMenu(redPen: !redPenFirst).children),
         ]
     }
 

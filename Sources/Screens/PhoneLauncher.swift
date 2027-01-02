@@ -165,6 +165,7 @@ struct PhoneLauncherGrid: View {
         case "learn": return learnable.isEmpty ? nil : Tile(id: id, title: "Learn", icon: "graduationcap", ax: "launch-learn")
         case IntroCourse.id: return s.introCourse ? Tile(id: id, title: IntroCourse.name, icon: "atom", ax: "sidebar-physics10", screen: .learn(id, "")) : nil
         case "exams": return data ? Tile(id: id, title: "Exams", icon: "calendar.badge.clock", screen: .exams) : nil
+        case "studywalk": return data && StudyLibrary.shared.hasStudy ? Tile(id: id, title: "Study walk", icon: "figure.walk", screen: .studyWalk("")) : nil
         case "courses": return data && StudyLibrary.shared.hasStudy ? Tile(id: id, title: "Courses", icon: "building.columns", screen: .courses) : nil
         case "recordings": return data ? Tile(id: id, title: "Recordings", icon: "waveform", count: RecordingsCount.review(store), ax: "sidebar-recordings", screen: .recordings) : nil
         case "applications":
@@ -300,6 +301,7 @@ struct PhoneLauncherGrid: View {
         case "study": return .study
         case IntroCourse.id: return .learn(id, "")
         case "exams": return .exams
+        case "studywalk": return .studyWalk("")
         case "courses": return .courses
         case "recordings": return .recordings
         case "applications": return .applications

@@ -72,6 +72,8 @@ public extension Brain {
         let rest = t.dropFirst(4)
         guard let end = rest.range(of: "\n---") else { return (m, t) }
         for line in rest[rest.startIndex..<end.lowerBound].split(separator: "\n") {
+            // (an indented line or a "- " row is part of the value above it: a date's own `kind:` is not the page's)
+            if line.hasPrefix(" ") || line.hasPrefix("\t") || line.hasPrefix("- ") { continue }
             guard let colon = line.firstIndex(of: ":") else { continue }
             let k = line[line.startIndex..<colon].trimmingCharacters(in: .whitespaces)
             let v = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)

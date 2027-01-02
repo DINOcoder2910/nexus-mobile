@@ -1,0 +1,65 @@
+{
+  "rule": "people-dates",
+  "about": "A person's yearly dates (`dates:` on their People page's workstream.yaml, or in a Brain person page's front matter). A row is {what, day, remind}: `day` YYYY-MM-DD, or MM-DD with no year; `remind` days before (0 to 60), or off; 3 when missing. 29 Feb is 28 Feb in other years. 2027-03-14 is a Sunday. `read`: [what, day, remind or null] of each row that is a date, each once; `line`: the same list as one line. `between`: every day it falls on. `coming`: [title, next day, days to go, detail, day as kept, remind]. `reminders`: [key, fire, title, words] that must be there, and people or kinds with none. `told`: an all-day calendar event of that day is that date already. `change`: the list after it, and the undo gives the first list back.",
+  "people": [
+    { "name": "Maya", "ws": "maya-k2", "names": ["Maya Rivera"], "dates": [{ "what": "Birthday", "day": "2009-03-14", "remind": 3 }, { "what": "Name day", "day": "05-02", "remind": "off" }] },
+    { "name": "Leo", "ws": null, "dates": [{ "what": "bday", "day": "2008-02-29" }, { "what": "Anniversary", "day": "2026-01-02", "remind": 0 }] },
+    { "name": "Noor", "dates": [{ "what": "Birthday", "day": "01-01", "remind": 7 }, { "what": "Birthday", "day": "2008-02-31" }, "a stray line", { "day": "2008-03-03" }] }
+  ],
+  "read": [
+    { "about": "several lines, a year or none, his own key kept, a bad day and a row without what skipped", "yaml": "id: maya-k2\nname: Maya\ndates:\n  - what: Birthday\n    day: 2008-03-14\n    remind: 3\n    gift: a book\n  - what: Name day\n    day: 05-02\n    remind: off\n  - what: Wedding\n    day: 2008-13-40\n  - day: 2008-03-03\n", "expect": [["Birthday", "2008-03-14", 3], ["Name day", "05-02", null]] },
+    { "about": "one line", "yaml": "kind: person\ndates: [{what: Birthday, day: 2008-03-14, remind: 3}, {what: \"Mum & Dad: wedding\", day: 06-20}]\naliases: [May]", "expect": [["Birthday", "2008-03-14", 3], ["Mum & Dad: wedding", "06-20", 3]], "line": "[{what: Birthday, day: 2008-03-14, remind: 3}, {what: \"Mum & Dad: wedding\", day: 06-20}]" },
+    { "about": "the same date twice is one, the first as written", "yaml": "dates: [{what: bday, day: 03-14}, {what: Birthday, day: 2008-03-14}]", "expect": [["bday", "03-14", 3]] },
+    { "about": "a reminder that makes no sense is the usual three days", "yaml": "dates: [{what: Birthday, day: 03-14, remind: soon}, {what: Wedding, day: 03-14, remind: 900}, {what: Move, day: 03-15, remind: 0}]", "expect": [["Birthday", "03-14", 3], ["Wedding", "03-14", 3], ["Move", "03-15", 0]] },
+    { "about": "none", "yaml": "kind: person\ndates: soon", "expect": [] }
+  ],
+  "between": [
+    { "about": "March", "from": "2027-03-01", "to": "2027-03-31", "expect": [{ "person": "Maya", "ws": "maya-k2", "what": "Birthday", "day": "2027-03-14", "years": 18, "title": "Maya's birthday", "detail": "turns 18", "key": "maya-k2|birthday|2027-03-14" }] },
+    { "about": "29 Feb is the 28th, over the new year, both ends counted", "from": "2027-01-01", "to": "2027-02-28", "expect": [
+      { "person": "Noor", "ws": null, "what": "Birthday", "day": "2027-01-01", "years": null, "title": "Noor's birthday", "detail": null, "key": "noor|birthday|2027-01-01" },
+      { "person": "Leo", "ws": null, "what": "Anniversary", "day": "2027-01-02", "years": 1, "title": "Leo: Anniversary", "detail": "1 year", "key": "leo|anniversary|2027-01-02" },
+      { "person": "Leo", "ws": null, "what": "bday", "day": "2027-02-28", "years": 19, "title": "Leo's birthday", "detail": "turns 19", "key": "leo|birthday|2027-02-28" }] },
+    { "about": "29 Feb in a leap year, a stretch of two years holds it twice", "from": "2027-02-27", "to": "2028-02-29", "expect": [
+      { "person": "Leo", "ws": null, "what": "bday", "day": "2027-02-28", "years": 19, "title": "Leo's birthday", "detail": "turns 19", "key": "leo|birthday|2027-02-28" },
+      { "person": "Maya", "ws": "maya-k2", "what": "Birthday", "day": "2027-03-14", "years": 18, "title": "Maya's birthday", "detail": "turns 18", "key": "maya-k2|birthday|2027-03-14" },
+      { "person": "Maya", "ws": "maya-k2", "what": "Name day", "day": "2027-05-02", "years": null, "title": "Maya: Name day", "detail": null, "key": "maya-k2|name day|2027-05-02" },
+      { "person": "Noor", "ws": null, "what": "Birthday", "day": "2028-01-01", "years": null, "title": "Noor's birthday", "detail": null, "key": "noor|birthday|2028-01-01" },
+      { "person": "Leo", "ws": null, "what": "Anniversary", "day": "2028-01-02", "years": 2, "title": "Leo: Anniversary", "detail": "2 years", "key": "leo|anniversary|2028-01-02" },
+      { "person": "Leo", "ws": null, "what": "bday", "day": "2028-02-29", "years": 20, "title": "Leo's birthday", "detail": "turns 20", "key": "leo|birthday|2028-02-29" }] }
+  ],
+  "coming": [
+    { "about": "the soonest first", "person": "Maya", "today": "2027-03-02", "expect": [["Maya's birthday", "2027-03-14", 12, "turns 18", "2009-03-14", 3], ["Maya: Name day", "2027-05-02", 61, null, "05-02", null]] },
+    { "about": "today counts, gone by is next year's", "person": "Leo", "today": "2026-01-02", "expect": [["Leo: Anniversary", "2026-01-02", 0, null, "2026-01-02", 0], ["Leo's birthday", "2026-02-28", 57, "turns 18", "2008-02-29", 3]] },
+    { "about": "bad rows say nothing", "person": "Noor", "today": "2027-01-02", "expect": [["Noor's birthday", "2028-01-01", 364, null, "01-01", 7]] }
+  ],
+  "reminders": [
+    { "about": "its day ahead, off ones never", "today": "2027-03-02", "expect": [["date:maya-k2|birthday|2027-03-14", "2027-03-11", "Maya's birthday in 3 days", "Sun 14 Mar · turns 18"]], "none": ["name day"] },
+    { "about": "late: in the words of today", "today": "2027-03-13", "expect": [["date:maya-k2|birthday|2027-03-14", "2027-03-11", "Maya's birthday tomorrow", "Sun 14 Mar · turns 18"]], "none": [] },
+    { "about": "on the day, the last day it can come", "today": "2027-03-14", "expect": [["date:maya-k2|birthday|2027-03-14", "2027-03-11", "Maya's birthday today", "Sun 14 Mar · turns 18"]], "none": [] },
+    { "about": "over the new year, and one told on the day", "today": "2026-12-26", "expect": [["date:noor|birthday|2027-01-01", "2026-12-25", "Noor's birthday in 6 days", "Fri 1 Jan"], ["date:leo|anniversary|2027-01-02", "2027-01-02", "Leo: Anniversary today", "Sat 2 Jan · 1 year"]], "none": [] }
+  ],
+  "told": [
+    { "person": { "name": "Maya" }, "what": "Birthday", "title": "Maya's birthday", "expect": true },
+    { "person": { "name": "Maya" }, "what": "Birthday", "title": "Maya Rivera’s Birthday", "expect": true },
+    { "person": { "name": "Maya Rivera" }, "what": "bday", "title": "Happy birthday Maya!", "expect": true },
+    { "person": { "name": "Mum", "names": ["Ana Rivera"] }, "what": "Birthday", "title": "Ana's 50 birthday", "expect": true },
+    { "person": { "name": "Mr Lopez" }, "what": "Birthday", "title": "Lopez's birthday", "expect": true },
+    { "person": { "name": "James" }, "what": "Birthday", "title": "James' birthday", "expect": true },
+    { "person": { "name": "Maya" }, "what": "Anniversary", "title": "Maya: Anniversary", "expect": true },
+    { "person": { "name": "Maya" }, "what": "Birthday", "title": "Leo's birthday", "expect": false },
+    { "person": { "name": "Maya Rivera" }, "what": "Birthday", "title": "Maya Lopez's birthday", "expect": false },
+    { "person": { "name": "Maya" }, "what": "Birthday", "title": "Maya: Anniversary", "expect": false },
+    { "person": { "name": "Maya" }, "what": "Birthday", "title": "Lunch with Maya", "expect": false },
+    { "person": { "name": "Maya" }, "what": "Birthday", "title": "Buy Maya's birthday present", "expect": false },
+    { "person": { "name": "Maya" }, "what": "Birthday", "title": "Birthday", "expect": false }
+  ],
+  "change": [
+    { "about": "the first one", "list": [], "change": { "what": " Birthday ", "day": "2008-03-14", "remind": 3 }, "expect": [{ "what": "Birthday", "day": "2008-03-14", "remind": 3 }] },
+    { "about": "one more, the rest as it was", "list": ["a stray line", { "what": "Birthday", "day": "03-14", "gift": "a book" }], "change": { "what": "Name day", "day": "05-02", "remind": "off" }, "expect": ["a stray line", { "what": "Birthday", "day": "03-14", "gift": "a book" }, { "what": "Name day", "day": "05-02", "remind": "off" }] },
+    { "about": "changed: his own key stays", "list": [{ "what": "Birthday", "day": "03-14", "gift": "a book" }, { "what": "Name day", "day": "05-02" }], "change": { "was": { "what": "Birthday", "day": "03-14" }, "day": "2008-03-15", "remind": 7 }, "expect": [{ "what": "Birthday", "day": "2008-03-15", "gift": "a book", "remind": 7 }, { "what": "Name day", "day": "05-02" }] },
+    { "about": "removed, its place kept for the undo", "list": [{ "what": "Birthday", "day": "03-14", "gift": "a book" }, { "what": "Name day", "day": "05-02" }], "change": { "was": { "what": "Birthday", "day": "03-14" }, "remove": true }, "expect": [{ "what": "Name day", "day": "05-02" }] },
+    { "about": "already there", "list": [{ "what": "bday", "day": "03-14" }], "change": { "what": "Birthday", "day": "2008-03-14" }, "expect": null },
+    { "about": "no such day", "list": [], "change": { "what": "Birthday", "day": "02-30" }, "expect": null },
+    { "about": "nothing to change", "list": [], "change": { "was": { "what": "Birthday", "day": "03-14" }, "remove": true }, "expect": null }
+  ]
+}

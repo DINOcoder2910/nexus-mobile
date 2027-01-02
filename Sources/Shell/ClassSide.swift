@@ -193,7 +193,7 @@ private struct ClassComingUp: View {
             guard let due = t.due, due >= today, due <= last else { continue }
             items.append(.init(day: due, kind: .due, title: t.title, task: t.id))
         }
-        for e in calendar.events(from: today, through: last) {
+        for e in calendar.events(from: today, through: last) where e.person == nil {
             guard !SubjectNotebooks.match(name: workstream.name, aliases: workstream.aliases, candidates: [e.title]).isEmpty else { continue }
             let time: String? = e.allDay ? nil : e.start.formatted(date: .omitted, time: .shortened)
             items.append(.init(day: Days.iso(e.start), time: time, kind: .lesson, title: e.title))

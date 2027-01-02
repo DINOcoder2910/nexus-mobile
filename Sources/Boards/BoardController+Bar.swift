@@ -296,7 +296,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         return UIMenu(title: "Background", children: children)
     }
 
-    func boardMenu() -> UIMenu {
+    func boardMenu(redPen: Bool = true) -> UIMenu {
         let tools = BoardTools.shared
         let dark = BoardTools.Dark.allCases.map { d in
             UIAction(title: d.title, state: tools.dark == d ? .on : .off) { [weak self] _ in
@@ -312,6 +312,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         }
         invert.accessibilityIdentifier = "board-invert-pdf"
         var items: [UIMenuElement] = [UIMenu(title: "Dark board", options: .displayInline, children: dark + [invert])]
+        if redPen, !replay, !readOnly { items.append(redPenMenu()) } // BoardController+RedPen.swift
         items += blankMenuItems()
         if !Device.isPhone { // on an iPhone the finger always draws
             items.append(UIAction(title: "Fingers draw too", image: UIImage(systemName: "hand.draw"), state: tools.fingersDraw ? .on : .off) { [weak self] _ in

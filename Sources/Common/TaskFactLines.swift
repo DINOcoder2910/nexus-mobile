@@ -664,6 +664,7 @@ extension TaskDetailView {
         case .card?: return "note.text"
         case .file?: return "doc"
         case .design?: return "rectangle.on.rectangle.angled"
+        case .person?: return "person.crop.circle"
         case .task?, .subject?, .project?, .place?: return "arrow.up.right.square"
         case nil: return "globe"
         }

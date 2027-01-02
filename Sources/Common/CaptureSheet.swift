@@ -55,6 +55,8 @@ struct CaptureSheet: View {
     @State private var sortUndo: JSONValue?
     @State private var undone = false
     @State private var photo: UIImage?
+    /// a photo of an answer to have marked (Study/RedPen)
+    @State private var markingAnswer: RedPenAsk?
     // Capture to a project (Dec 10 2026, the laptop's too): the open projects, the last written to first; a pick by hand wins over
     // what the words say (projPicked: false = the words' reading; projPick nil then = not a project, to Ideas or the Brain)
     @State private var projects: [ProjChip] = []
@@ -530,11 +532,14 @@ struct CaptureSheet: View {
                     }
                     Button { library = true } label: { Label(photo == nil ? "Choose photos" : "Add photos", systemImage: "photo.on.rectangle") }
                         .accessibilityIdentifier("capture-library")
+                    Button { markingAnswer = RedPenAsk() } label: { Label("Mark my answer", systemImage: "checkmark.seal") }
+                        .accessibilityIdentifier("capture-redpen")
                 } label: {
                     Image(systemName: "camera").font(.system(size: 16, weight: .medium)).foregroundStyle(Kit.muted).frame(width: 30, height: 38)
                 }
                 .accessibilityLabel("Add a photo")
                 .accessibilityIdentifier("capture-photo-pick")
+                .sheet(item: $markingAnswer) { RedPenPhotoSheet(ask: $0) }
             } else {
                 Image(systemName: "plus").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.faint).padding(.bottom, 9)
             }

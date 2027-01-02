@@ -85,6 +85,7 @@ struct PersonOverview<Side: View>: View {
                         .textSelection(.enabled)
                         .accessibilityIdentifier("person-brain-notes")
                 }
+                if !story.names.isEmpty { PersonDates(name: name, workstream: workstream, story: story) }
                 if !story.names.isEmpty { TutorLearns(name: name, also: Array(story.names.dropFirst())) }
             }
             .padding(16)
@@ -106,6 +107,8 @@ final class PersonStory {
     var lastHow = ""
     /// the next meeting: its day, its time ("" all day) and its title
     var next: (day: String, time: String, title: String)?
+    /// their yearly dates, the soonest first
+    var dates: [PeopleDates.Coming] = []
     /// goes up when something was written here, so the page is read again
     var asks = 0
     @ObservationIgnored private var person = ""
@@ -130,8 +133,13 @@ final class PersonStory {
         names = all
         brain = found
         let device = meetings(cal, today: store.today)
-        if person != name { answer = PersonPage.Answer(); person = name }
+        if person != name { answer = PersonPage.Answer(); dates = []; person = name }
         show(sessions, kept, device, today: store.today)
+
+        let asked = PersonDates.Files(store), today = store.today
+        let people = await Task.detached(priority: .userInitiated) { asked.people() }.value
+        guard !Task.isCancelled else { return }
+        dates = PeopleDates.find(people, ws: w?.id, name: brain?.name ?? name).map { PeopleDates.coming($0, today: today) } ?? []
 
         var args: [(String, JSONValue)] = [("name", .string(name))]
         if let w { args.append(("ws", .string(w.id))) }
@@ -152,7 +160,8 @@ final class PersonStory {
         guard cal.canRead else { return Dated() }
         let list: [CalEvent] = cal.events(from: Days.add(today, -60), through: Days.add(today, 60))
         var all: [PersonPage.Meeting] = []
-        for e in list {
+        // (their birthday is no meeting with them)
+        for e in list where e.person == nil {
             let people: [String] = (e.event?.attendees ?? []).compactMap { $0.name }
             all.append(PersonPage.Meeting(title: e.title, people: people, start: e.start, end: e.end))
         }
@@ -205,7 +214,7 @@ private struct PersonStanding: View {
         let you: [PersonPage.Answer.Owed] = story.answer.youOwe.filter { $0.id.isEmpty || store.task($0.id)?.done == false }
         VStack(alignment: .leading, spacing: 18) {
             if let role = story.role { Text(role).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
-            if story.next != nil || story.lastDay != nil { facts }
+            if story.next != nil || story.lastDay != nil || nearDate != nil { facts }
             if !they.isEmpty || !you.isEmpty { owed(they, you) }
             foot(they, you)
         }
@@ -219,8 +228,8 @@ private struct PersonStanding: View {
 
     private var facts: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 40) { nextFact; lastFact }
-            VStack(alignment: .leading, spacing: 14) { nextFact; lastFact }
+            HStack(alignment: .top, spacing: 40) { nextFact; dateFact; lastFact }
+            VStack(alignment: .leading, spacing: 14) { nextFact; dateFact; lastFact }
         }
     }
 
@@ -234,6 +243,20 @@ private struct PersonStanding: View {
             } else {
                 fact("Next meeting", when, n.title).accessibilityElement(children: .combine).accessibilityIdentifier("person-next")
             }
+        }
+    }
+
+    /// the next birthday or other date, within about two months
+    private var nearDate: PeopleDates.Coming? { story.dates.first { $0.days <= PeopleDates.near } }
+
+    @ViewBuilder private var dateFact: some View {
+        if let d = nearDate {
+            Button { WindowRouter.shared.link = URL(string: "nexus://calendar/" + d.day) } label: {
+                fact(d.what, day(d.day), d.soon).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the Calendar on that day")
+            .accessibilityIdentifier("person-date-next")
         }
     }
 
