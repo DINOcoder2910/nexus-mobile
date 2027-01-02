@@ -94,6 +94,7 @@ struct CalendarView: View {
     @Environment(\.isPresented) private var pushed
     @State private var anchor: String?
     @State private var sheet: EventSheet?
+    @State private var pickingZone = false
     /// Place tasks: a column at the right on the iPad, a sheet on the iPhone.
     @State private var placing = false
     /// The left column where there is room for it beside the days (kept), and where it comes over them or is a sheet (not kept).
@@ -140,6 +141,7 @@ struct CalendarView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .eventSheet($sheet, store: cal)
+        .sheet(isPresented: $pickingZone) { SecondZonePick().environment(cal) }
         .stretchHost(stretches, from: shown.first ?? focus, to: shown.last ?? focus)
         // a day picked in the one box ("Fri 12 Dec in the Calendar"): the view goes to it, in the mode it was in
         .onAppear { takeDay() }
@@ -363,7 +365,8 @@ struct CalendarView: View {
                              show: { sheet = $0 },
                              lit: cal.showOpen,
                              stretches: cal.showTasks ? stretches : nil,
-                             phone: phone)
+                             phone: phone,
+                             other: SecondHours(zone: cal.otherZone, day: shown.first ?? focus))
             case .month:
                 MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: date, compact: compact, now: clock, loads: loads,
                               things: { allDay(on: $0, events: events, p: p) + timed(on: $0, events: events, p: p).sorted { $0.start < $1.start } },
@@ -520,6 +523,12 @@ struct CalendarView: View {
         Toggle("Work and deadlines", isOn: Binding(get: { cal.showTasks }, set: { cal.showTasks = $0 }))
         if mode.timed { Toggle("Open time", isOn: Binding(get: { cal.showOpen }, set: { cal.showOpen = $0 })) }
         if mode == .week { Toggle("Weekends", isOn: Binding(get: { cal.weekends }, set: { cal.weekends = $0 })) }
+        Button { pickingZone = true } label: {
+            Text("Second time zone")
+            Text(cal.otherZone.map { Zones.placeName($0) } ?? "None")
+            Image(systemName: "globe")
+        }
+        .accessibilityIdentifier("cal-second-zone")
         if cal.showTasks { StretchAddItem(board: stretches, today: date) }
         Button { PagePushes.ask(.dayPage(focus)) } label: { Label(focus == store.today ? "Today’s page" : "The page of \(TodayView.dayMonth(focus))", systemImage: "square.and.pencil") }
             .accessibilityIdentifier("calendar-day-page")

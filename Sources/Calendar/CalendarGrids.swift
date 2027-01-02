@@ -28,6 +28,8 @@ struct TimeGridView: View {
     var stretches: StretchBoard?
     /// The iPhone's: what has no time is two rows of bars that open to all, and the hours run under the tab bar.
     var phone = false
+    /// The second time zone's hours, beside his own.
+    var other: SecondHours?
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.space) private var space
@@ -47,7 +49,17 @@ struct TimeGridView: View {
     private var hourHeight: CGFloat { sizeClass == .compact ? space.row - 2 : space.row + 8 }
     /// The iPhone's Week: seven columns of about 50 points each.
     private var narrow: Bool { sizeClass == .compact && days.count >= 5 }
-    private var gutter: CGFloat { narrow ? 30 : 48 }
+    /// His own hours' column, next to the days.
+    private var own: CGFloat { narrow ? 30 : 48 }
+    private static let otherWidth: CGFloat = 50
+    /// The other place's hours, where they fit: not in the upright iPhone's Week, whose seven days have about 50 points each.
+    private var beside: SecondHours? {
+        guard narrow else { return other }
+        let left: CGFloat = width - own - Self.otherWidth
+        return left / CGFloat(max(1, days.count)) >= 64 ? other : nil
+    }
+    /// Everything before the days: the heads, the bands, the bars and the hours all keep this width.
+    private var gutter: CGFloat { beside == nil ? own : own + Self.otherWidth }
 
     /// One day's width.
     private var each: CGFloat { max(0, (width - gutter) / CGFloat(max(1, days.count))) }
@@ -78,6 +90,10 @@ struct TimeGridView: View {
                 }
                 PlanLine()
             }
+            // (the iPhone's one day has no heads for the place's name)
+            if phone, days.count == 1, let beside {
+                otherName(beside).padding(.top, 5).frame(maxWidth: .infinity, alignment: .leading)
+            }
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     VStack(spacing: 0) {
@@ -86,6 +102,7 @@ struct TimeGridView: View {
                                 .id("fold-early")
                         }
                         HStack(alignment: .top, spacing: 0) {
+                            if let beside { otherHours(h, beside) }
                             hourLabels(h)
                             ForEach(days, id: \.self) { day in
                                 column(day, h)
@@ -136,7 +153,7 @@ struct TimeGridView: View {
 
     private var heads: some View {
         HStack(alignment: .top, spacing: 0) {
-            Color.clear.frame(width: gutter, height: 1)
+            if let beside { otherName(beside).padding(.top, 9) } else { Color.clear.frame(width: gutter, height: 1) }
             ForEach(days, id: \.self) { day in
                 VStack(alignment: .leading, spacing: 4) {
                     dayHead(day)
@@ -392,7 +409,8 @@ struct TimeGridView: View {
                     }
                 }
                 .foregroundStyle(Kit.muted)
-                .frame(width: gutter, height: 2 * pillHeight + 3, alignment: .top)
+                .frame(width: own, height: 2 * pillHeight + 3, alignment: .top)
+                .frame(width: gutter, alignment: .trailing)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -410,7 +428,8 @@ struct TimeGridView: View {
     private func strip(_ board: StretchBoard) -> some View {
         HStack(alignment: .top, spacing: 0) {
             StretchAdd(board: board, today: days.contains(today) ? today : days.first ?? today)
-                .frame(width: gutter)
+                .frame(width: own)
+                .frame(width: gutter, alignment: .trailing)
             StretchStrip(board: board, days: days, today: today, look: narrow ? .slim : .strip, ruled: false)
         }
     }
@@ -491,6 +510,33 @@ struct TimeGridView: View {
 
     // MARK: the grid
 
+    /// The second place's hours at his, quieter; read aloud as one thing, since each says only what his own beside it does.
+    private func otherHours(_ span: OpenDay.Hours, _ other: SecondHours) -> some View {
+        let first = span.from / 60, last = span.to / 60
+        return VStack(spacing: 0) {
+            ForEach(first..<last, id: \.self) { h in
+                Text(h == first ? "" : other.text(h))
+                    .font(.nx(.caption2)).foregroundStyle(Kit.faint).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: Self.otherWidth - 4, height: hourHeight, alignment: .topTrailing)
+                    .offset(y: -7)
+            }
+        }
+        .frame(width: Self.otherWidth, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Hours in \(other.name)")
+        .accessibilityValue("\(other.text(12)) at noon here")
+        .accessibilityIdentifier("cal-second-hours")
+    }
+
+    private func otherName(_ other: SecondHours) -> some View {
+        Text(other.name).font(.nx(.caption2, .medium)).foregroundStyle(Kit.muted)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.leading, 8)
+            .frame(width: gutter, alignment: .leading)
+            .accessibilityIdentifier("cal-second-name")
+    }
+
     private func hourLabels(_ span: OpenDay.Hours) -> some View {
         let first = span.from / 60, last = span.to / 60
         let nowShown = days.contains(today) && now < span.to
@@ -498,17 +544,17 @@ struct TimeGridView: View {
             ForEach(first..<last, id: \.self) { h in
                 Text(h == first || (nowShown && abs(h * 60 - now) < 14) ? "" : hourText(h))
                     .font(.nx(.caption2)).foregroundStyle(Kit.muted).monospacedDigit()
-                    .frame(width: gutter - (narrow ? 3 : 6), height: hourHeight, alignment: .topTrailing)
+                    .frame(width: own - (narrow ? 3 : 6), height: hourHeight, alignment: .topTrailing)
                     .offset(y: -7)
                     .id("h\(h)")
             }
         }
-        .frame(width: gutter, alignment: .leading)
+        .frame(width: own, alignment: .leading)
         .overlay(alignment: .topLeading) {
             if nowShown {
                 Text(TimeWords.clock(now)).font(.nx(size: narrow ? 10 : 11, .semibold)).foregroundStyle(Theme.late).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.8)
-                    .frame(width: gutter - (narrow ? 5 : 7), height: 14, alignment: .trailing)
+                    .frame(width: own - (narrow ? 5 : 7), height: 14, alignment: .trailing)
                     .offset(y: y(now, span) - 7)
                     .accessibilityIdentifier("cal-now")
             }
