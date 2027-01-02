@@ -820,6 +820,41 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_fsrs_until_words(int64_t due_ms, int64_
 RustBuffer uniffi_nexus_core_ffi_fn_func_maths_check(RustBuffer lines, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_BETWEEN
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_BETWEEN
+RustBuffer uniffi_nexus_core_ffi_fn_func_people_dates_between(RustBuffer people, RustBuffer from, RustBuffer to, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_CHANGE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_CHANGE
+RustBuffer uniffi_nexus_core_ffi_fn_func_people_dates_change(RustBuffer rows, RustBuffer change, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_COMING
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_COMING
+RustBuffer uniffi_nexus_core_ffi_fn_func_people_dates_coming(RustBuffer person, RustBuffer today, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_LINE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_LINE
+RustBuffer uniffi_nexus_core_ffi_fn_func_people_dates_line(RustBuffer rows, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_READ
+RustBuffer uniffi_nexus_core_ffi_fn_func_people_dates_read(RustBuffer yaml, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_REMINDERS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_REMINDERS
+RustBuffer uniffi_nexus_core_ffi_fn_func_people_dates_reminders(RustBuffer people, RustBuffer today, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_TOLD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_PEOPLE_DATES_TOLD
+int8_t uniffi_nexus_core_ffi_fn_func_people_dates_told(RustBuffer person, RustBuffer what, RustBuffer title, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_RECORDINGS_CALL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_RECORDINGS_CALL
 RustBuffer uniffi_nexus_core_ffi_fn_func_recordings_call(RustBuffer name, RustBuffer args, RustCallStatus *_Nonnull out_status
@@ -1728,6 +1763,48 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_fsrs_until_words(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_MATHS_CHECK
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_MATHS_CHECK
 uint16_t uniffi_nexus_core_ffi_checksum_func_maths_check(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_BETWEEN
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_BETWEEN
+uint16_t uniffi_nexus_core_ffi_checksum_func_people_dates_between(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_CHANGE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_CHANGE
+uint16_t uniffi_nexus_core_ffi_checksum_func_people_dates_change(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_COMING
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_COMING
+uint16_t uniffi_nexus_core_ffi_checksum_func_people_dates_coming(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_LINE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_LINE
+uint16_t uniffi_nexus_core_ffi_checksum_func_people_dates_line(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_READ
+uint16_t uniffi_nexus_core_ffi_checksum_func_people_dates_read(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_REMINDERS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_REMINDERS
+uint16_t uniffi_nexus_core_ffi_checksum_func_people_dates_reminders(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_TOLD
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_PEOPLE_DATES_TOLD
+uint16_t uniffi_nexus_core_ffi_checksum_func_people_dates_told(void
     
 );
 #endif

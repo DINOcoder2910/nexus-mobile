@@ -1,4 +1,4 @@
-// covers: Sources/Walk/*.swift, Sources/Intents/StudyWalkIntent.swift, Sources/Claude/LiveSession.swift, NC/{StudyWalk,StudyWalkWords,Launcher}.swift
+// covers: Sources/Walk/*.swift, Sources/Intents/StudyWalkIntent.swift, Sources/Claude/LiveSession.swift, NC/{StudyWalk,StudyWalkWords,StudyWalkRecord,Launcher}.swift
 import XCTest
 
 /// Study walk (Sources/Walk) on the iPhone, on its demo (`-NexusWalkDemo`: no microphone, voice or Claude; a stage's name stands still

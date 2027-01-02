@@ -9406,6 +9406,90 @@ public func mathsCheck(lines: [String]) -> MathsCheck  {
 })
 }
 /**
+ * every date from `from` to `to`: a JSON list of `{person, ws, what, day, years, title, detail, key}`
+ */
+public func peopleDatesBetween(people: String, from: String, to: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_people_dates_between(
+        FfiConverterString.lower(people),
+        FfiConverterString.lower(from),
+        FfiConverterString.lower(to),uniffiCallStatus
+    )
+})
+}
+/**
+ * a change to a person's rows (`{what, day, remind?, was?, remove?}`): `{list, undo}`, or `{error}`
+ */
+public func peopleDatesChange(rows: String, change: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_people_dates_change(
+        FfiConverterString.lower(rows),
+        FfiConverterString.lower(change),uniffiCallStatus
+    )
+})
+}
+/**
+ * one person's dates (`person`: one of `people`), the soonest first, each an occurrence with `in` (days to go), `date`, `remind`
+ */
+public func peopleDatesComing(person: String, today: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_people_dates_coming(
+        FfiConverterString.lower(person),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * a JSON list of rows as the one line a Brain page's front matter keeps: `[{what: Birthday, day: 2008-03-14, remind: 3}]`
+ */
+public func peopleDatesLine(rows: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_people_dates_line(
+        FfiConverterString.lower(rows),uniffiCallStatus
+    )
+})
+}
+/**
+ * the rows under `dates:` in some YAML (a workstream.yaml, a Brain page's front matter without its `---` lines), as a JSON list
+ */
+public func peopleDatesRead(yaml: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_people_dates_read(
+        FfiConverterString.lower(yaml),uniffiCallStatus
+    )
+})
+}
+/**
+ * each date's one reminder ahead: a JSON list of `{key, person, ws, what, fire, day, title, words}`, due from `fire` to `day`
+ */
+public func peopleDatesReminders(people: String, today: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_people_dates_reminders(
+        FfiConverterString.lower(people),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * whether an all-day calendar event of the same day, by its title, is this person's `what` already
+ */
+public func peopleDatesTold(person: String, what: String, title: String) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_people_dates_told(
+        FfiConverterString.lower(person),
+        FfiConverterString.lower(what),
+        FfiConverterString.lower(title),uniffiCallStatus
+    )
+})
+}
+/**
  * The recording format's rules (the core's recordings.rs, what the laptop runs), by name, with JSON arguments and a JSON answer:
  * clock {seconds}, status {meta, transcript, proposal, filed}, parseReply {text, subjects?}, summary {meta, proposal, subjectName?,
  * offset}, taskNote {task, title, path}, addTeaching {existing?, subjectName, date, title, path, class, moments}, localStamp and
@@ -10638,6 +10722,27 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_maths_check() != 1330) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_people_dates_between() != 366) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_people_dates_change() != 65409) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_people_dates_coming() != 38588) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_people_dates_line() != 33132) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_people_dates_read() != 698) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_people_dates_reminders() != 23035) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_people_dates_told() != 46857) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_recordings_call() != 51235) {
