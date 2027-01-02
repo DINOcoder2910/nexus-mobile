@@ -26,6 +26,8 @@ struct PartCard: View {
     let ask: () -> Void
     var changed: Workshop.Change?
     var openChange: (Workshop.Change) -> Void = { _ in }
+    /// to it in the Dry run, when it stands on the bench
+    var onBench: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -66,7 +68,8 @@ struct PartCard: View {
         Text((size.map { "\($0) mm. " } ?? "") + "It isn’t on the parts list yet.").font(.nx(.callout)).foregroundStyle(Kit.muted)
         HStack(spacing: 8) {
             Button("Add it to the list", action: add).buttonStyle(KitButtonStyle(small: true)).accessibilityIdentifier("part-add")
-            if inModel { Button("Hide", action: hide).buttonStyle(KitButtonStyle(kind: .plain, small: true)).accessibilityIdentifier("part-hide") }
+            if let onBench { Button("In the Dry run", action: onBench).buttonStyle(KitButtonStyle(small: true)).accessibilityIdentifier("part-bench") }
+        if inModel { Button("Hide", action: hide).buttonStyle(KitButtonStyle(kind: .plain, small: true)).accessibilityIdentifier("part-hide") }
         }
     }
 

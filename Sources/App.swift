@@ -1423,6 +1423,7 @@ struct RootView: View {
         case .smartHome: return "Smart home (the lights, speakers, wake-up light and schedules, the printer)"
         case .workshop(let id):
             if id.isEmpty { return "the Workshop (the things you build: each project's build/build.yaml)" }
+            if let b = DryRun.build(id) { return "the Dry run of \(store.workstream(b)?.name ?? b) (its sketch on pretend parts: build/bench.yaml)" }
             return store.workstream(id).map { "the Workshop build \($0.name) (\($0.folder)/build: its parts, print files and steps)" } ?? id
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
@@ -1655,7 +1656,7 @@ struct RootView: View {
             case .smartHome: SmartHomeView(go: go)
             case .wallet: WalletView(go: go)
             case .travel: TravelView()
-            case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else { BuildPage(id: id, go: go) }
+            case .workshop(let id): if id.isEmpty { WorkshopView(go: go) } else if let b = DryRun.build(id) { DryRunPage(id: b, go: go) } else { BuildPage(id: id, go: go) }
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()

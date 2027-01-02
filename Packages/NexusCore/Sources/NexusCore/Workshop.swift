@@ -248,6 +248,10 @@ public enum Workshop {
         public var changes: [Change] = []
         /// files no part is named after
         public var loose: [File]
+        /// it has a bench for a Dry run, how the last run went, and the rows of the parts list that stand on it
+        public var bench = false
+        public var dry: DryRun.Run?
+        public var onBench: Set<String> = []
 
         public func part(_ id: String?) -> Part? { id.flatMap { id in parts.first { $0.id == id } } }
         /// the part a piece of the 3D model is
@@ -338,7 +342,8 @@ public enum Workshop {
         guard let id = v["id"]?.string, let folder = v["folder"]?.string else { return nil }
         return Build(id: id, name: str(v, "name"), folder: folder, model: v["model"]?.string, models: files(v["models"]), live: v["about"]?["live"]?.string,
                      sum: sum(v["sum"]), parts: (v["parts"]?.array ?? []).compactMap(part), steps: (v["steps"]?.array ?? []).compactMap(step),
-                     changes: (v["changes"]?.array ?? []).compactMap(change), loose: files(v["loose"]))
+                     changes: (v["changes"]?.array ?? []).compactMap(change), loose: files(v["loose"]), bench: v["bench"]?.bool ?? false,
+                     dry: v["dry"].flatMap(DryRun.run), onBench: Set((v["onBench"]?.array ?? []).compactMap(\.string)))
     }
 
     private static func str(_ v: JSONValue, _ k: String) -> String { v[k]?.string ?? "" }
