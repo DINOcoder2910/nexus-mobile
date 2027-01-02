@@ -39,6 +39,11 @@ for (const [name, width, height, theme] of [['phone', 393, 300, 'dark'], ['phone
   await send({ do: 'try', trial: null }); await wait('result', 4); await send({ do: 'pick', part: bench.parts[0].id }); const q = await wait('picked', 1); ok((await all()).some((m) => m.say === 'picked' && m.part?.settings.length), `${name}: a part picked ${JSON.stringify(q).slice(0, 80)}`);
   await send({ do: 'breaks' }); const d = await wait('breaksDone'); ok((await all()).filter((m) => m.say === 'break').length === d?.of && d.of > 5, `${name}: all that could go wrong`);
   await send({ do: 'run' }); const g = await wait('result', 5); ok(g.pressed && !g.tried, `${name}: Run`);
+  // a part moved by hand, once he may: the finger on the motor, away and up again
+  await send({ do: 'load', bench, sources: ex.sources, edits: true }); await p.waitForTimeout(200);
+  const box = await p.locator('.dry-part').last().boundingBox(), at = [box.x + box.width / 2, box.y + box.height / 2];
+  await touch('touchStart', [at]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[at[0] - i * 3, at[1] + i * 8]]); await touch('touchEnd', []); await p.waitForTimeout(200);
+  const moved = (await all()).filter((m) => m.say === 'edit').at(-1); ok(moved?.ops[0]?.op === 'move', `${name}: a part moved by hand (needs Stage's edit)`);
   ok(!(await all()).some((m) => m.say === 'error'), `${name}: errors ${JSON.stringify((await all()).filter((m) => m.say === 'error'))}`);
   await c.close();
 }

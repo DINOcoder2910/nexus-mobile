@@ -106,6 +106,7 @@ enum TestHooks {
         if pdfAppCheck { pdfApp(store); return }
         if pdfCardsCheck { pdfCards(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestWorkshop") { workshopBuild(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDryRun") { dryRunBuild(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
         if myToolsDemo { myTools(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStudio") { studioFilms(store); return }
@@ -1229,6 +1230,20 @@ enum TestHooks {
         queueFiles(root, job: "Tool tray", rows: [
             ("w1", "Tool tray", "", "", "PLA", ""), ("w2", "Folding arm, second size", stand, "arm", "PETG", ""), ("w3", "Cable clips", "", "", "PLA", "ten of them"),
         ])
+        b.changed(nil)
+        store.reload()
+    }
+
+    /// `-NexusTestDryRun` (UITests/DryRunPadTests): a made-up build, "Wake-up shaker", with nothing on its bench yet: a test puts the
+    /// engine's own example on it. Started over each time.
+    static func dryRunBuild(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder, b = SharedBackend.shared, name = "Wake-up shaker"
+        if let v = try? b.call("workshopGet", [("id", .string(name))], folder: root), let folder = v["folder"]?.string {
+            for d in ["build", "code"] { try? FileManager.default.removeItem(at: root.appendingPathComponent(folder + "/" + d)) }
+        }
+        b.changed(nil)
+        _ = otherBuild(name, stage: "building", parts: [("motor", "Motor", 1), ("board", "Board", 1)], root)
         b.changed(nil)
         store.reload()
     }

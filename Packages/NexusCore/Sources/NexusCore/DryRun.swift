@@ -102,9 +102,9 @@ public enum DryRun {
 
     private static func base(_ p: String) -> String { p.split(separator: "/").last.map(String.init) ?? p }
 
-    /// The bench and its sketch for the page.
-    public static func load(_ b: Bench, dark: Bool, keepTrial: Bool = false) -> JSONValue {
-        .object([("do", .string("load")), ("bench", b.raw), ("sources", .array(b.files.map(\.json))), ("theme", .string(dark ? "dark" : "light")), ("trial", .bool(keepTrial))])
+    /// The bench and its sketch for the page. `edits`: parts can be moved and wires drawn by hand.
+    public static func load(_ b: Bench, dark: Bool, keepTrial: Bool = false, edits: Bool = false) -> JSONValue {
+        .object([("do", .string("load")), ("bench", b.raw), ("sources", .array(b.files.map(\.json))), ("theme", .string(dark ? "dark" : "light")), ("trial", .bool(keepTrial)), ("edits", .bool(edits))])
     }
 
     // MARK: what the page says

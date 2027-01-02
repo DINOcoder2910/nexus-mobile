@@ -60,7 +60,10 @@ import WebKit
                 return DryRun.bench(v).map { DryRun.withCopy($0, root: folder) }
             }.value
             guard let b else { problem = "The bench's answer could not be read."; return }
-            if b != bench { bench = b; forget() }
+            // a run noted in the file changes nothing of what was found
+            let same = bench.map { $0.raw.text == b.raw.text && $0.files == b.files } ?? false
+            if b != bench { bench = b }
+            if !same { forget() }
             problem = nil
             tell()
         } catch {
@@ -80,7 +83,7 @@ import WebKit
 
     private func tell() {
         guard ready, let bench else { return }
-        send(DryRun.load(bench, dark: dark, keepTrial: keepTrial))
+        send(DryRun.load(bench, dark: dark, keepTrial: keepTrial, edits: !Device.isPhone))
         keepTrial = false
         if let ask = DryAsk.part, ask.build == id {
             DryAsk.part = nil
