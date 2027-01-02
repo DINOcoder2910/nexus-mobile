@@ -1,4 +1,4 @@
-// covers: Sources/Study/{EconPaper1,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/{SharedBackend,GradesTable}.swift, @rustcore
+// covers: Sources/Study/{EconPaper1,EconChapterBar,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/{SharedBackend,GradesTable}.swift, @rustcore
 import XCTest
 
 /// Economics' Paper 1 prep and a class's Schoology grades on the iPad (Dec 3 2026), as the laptop's Study › Economics and its
@@ -114,8 +114,36 @@ final class EconTests: XCTestCase {
     func testEconAndGradesLight() { run(dark: false) }
     func testEconAndGradesDark() { run(dark: true) }
 
-    func run(dark: Bool) {
-        let mode = dark ? "dark" : "light"
+    /// The chapter picked on the page, then Paper 2's practice sets, one opened in Learn (Jan 2 2027).
+    func testChaptersAndPaper2() {
+        openEconomics(dark: true)
+        el("econ-part-micro").tap()
+        el("econ-chapters").tap()
+        let seven = app.buttons["Ch 7 Market power"].firstMatch
+        XCTAssertTrue(seven.waitForExistence(timeout: 5), "no Ch 7 in the chapter menu")
+        seven.tap()
+        XCTAssertTrue(words("Ch 7 · Market power").waitForExistence(timeout: 5), "no questions of Ch 7")
+        XCTAssertFalse(el("econ-q-q-3-1-b").exists, "a macro question shows under Ch 7")
+        shot("pad-econ-chapter-7")
+        app.buttons["Terms"].firstMatch.tap()
+        XCTAssertTrue(words("Ch 7 · Market power").waitForExistence(timeout: 5), "no terms of Ch 7")
+        shot("pad-econ-terms-7")
+        app.buttons["Paper 1"].firstMatch.tap()
+        tap("econ-paper2", "no way to Paper 2")
+        XCTAssertTrue(el("econ-p2-lede").waitForExistence(timeout: 10), "Paper 2 didn't open")
+        let set = el("econ-p2-econ-2.10-p2-mobile-merger")
+        XCTAssertTrue(set.waitForExistence(timeout: 10), "no set on market power")
+        XCTAssertFalse(el("econ-p2-econ-3.5-p2-energy-shock").exists, "a macro set shows under Ch 7")
+        shot("pad-econ-paper2")
+        set.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the set didn't open in Learn")
+        sleep(3)
+        shot("pad-econ-paper2-set")
+    }
+
+    private func words(_ s: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label == %@", s)).firstMatch }
+
+    func openEconomics(dark: Bool) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo", "-NexusTestLongToast"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
@@ -133,8 +161,16 @@ final class EconTests: XCTestCase {
 
         // the page: Paper 1's questions by unit
         XCTAssertTrue(el("econ-lede").waitForExistence(timeout: 15), "Economics didn't open")
+    }
+
+    func run(dark: Bool) {
+        let mode = dark ? "dark" : "light"
+        openEconomics(dark: dark)
         sleep(2)
         shot("pad-econ-home-\(mode)")
+        // macro only: this run's questions, diagrams and examples are its
+        el("econ-part-macro").tap()
+        sleep(1)
 
         // an answer to the business cycle question, a diagram drawn for (a), marked
         tap("econ-q-q-3-1-b", "no business cycle question")
