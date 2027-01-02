@@ -22,6 +22,15 @@ extension TestHooks {
     /// due among the mistakes), and nothing else marked; with `-NexusTestRedPenBoard` the bank check's board opens.
     @MainActor static func redPenSeed(_ store: NexusStore) {
         guard redPen else { return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDark") {
+            BoardTools.shared.dark = .always
+            // (again a moment later: the window may not be up yet)
+            for wait in [0.0, 1.5] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.windows.forEach { $0.overrideUserInterfaceStyle = .dark } }
+                }
+            }
+        }
         let dir = store.folder.appendingPathComponent("classes/chemistry-hl/study/marked", isDirectory: true)
         try? FileManager.default.removeItem(at: dir)
         for ago in [9, 5] {
