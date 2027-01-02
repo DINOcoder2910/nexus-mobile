@@ -2,9 +2,9 @@ import SwiftUI
 import PencilKit
 import NexusCore
 
-/// Economics' Paper 1 prep on the iPad and iPhone (Dec 3 2026), the laptop's Study › Economics (macro): Paper 1 questions written
+/// Economics' Paper 1 prep on the iPad and iPhone (Dec 3 2026), the laptop's Study › Economics: Paper 1 questions written
 /// and marked by Claude against the markbands with your diagrams drawn in, a plan-only mode, your marked pieces (new questions
-/// from Claude stay on the laptop); the 18 diagrams drawn from memory against the model and its checklist; the terms; your examples; the evaluation angles
+/// from Claude stay on the laptop); the diagrams drawn from memory against the model and its checklist; the terms; your examples; the evaluation angles
 /// and a short evaluation drill. All of it is the laptop's backend (nexus `desktop/backend` econ.rs: `econ`, `econMark`,
 /// `econDiagram`, `econDrill`) through NexusCore SharedBackend, its Claude turns answered by this app's Claude
 /// (API or plan through the hub); the diagram models are the laptop's, exported as pictures (Resources/Tools/econ). Shown on a subject
@@ -80,6 +80,10 @@ enum Econ {
     struct Question: Identifiable, Hashable { var id: String, unit: String, a: String, b: String, source: String }
     struct Essay: Identifiable { var path: String, question: String, mode: String, written: String, minutes: Int?, a: Int, b: Int, total: Int; var id: String { path } }
     struct Topic: Identifiable, Hashable { var id: String, unit: String, title: String, pro: [String], con: [String] }
+    struct Term { var term: String, def: String, unit: String, deck: String }
+    struct Point { var point: String, why: String }
+    /// one of the coursebook's evaluation lists
+    struct EvalList: Identifiable { var id: String, ch: Int, title: String, points: [Point], beyond: [Point] }
     struct Home {
         var units: [(code: String, title: String)] = []
         var questions: [Question] = []
@@ -89,7 +93,12 @@ enum Econ {
         var topics: [Topic] = []
         var drills: [JSONValue] = []
         var practised: [JSONValue] = []
-        var terms: [(term: String, def: String, unit: String)] = []
+        var terms: [Term] = []
+        /// the macro terms' deck, and that of Units 1, 2 and 4 (none with a core from before it); `addDecks`: still to be written
+        var deck = "econ-terms"
+        var moreDeck = ""
+        var addDecks = false
+        var lists: [EvalList] = []
         var habits: [(name: String, what: String, weak: Int, strong: Int)] = []
         var errors: [String] = []
         /// the class's folder in the data folder (an example's video is in its study/learn/clips/)
@@ -109,11 +118,32 @@ enum Econ {
             topics = (v["evaluation"]?["topics"]?.array ?? []).map { Topic(id: s($0, "id"), unit: s($0, "unit"), title: s($0, "title"), pro: list($0, "for"), con: list($0, "against")) }
             drills = v["drills"]?.array ?? []
             practised = v["diagrams"]?.array ?? []
-            terms = (v["terms"]?.array ?? []).map { (s($0, "term"), s($0, "def"), s($0, "unit")) }
+            let macro: String = s(v["deck"], "id")
+            if !macro.isEmpty { deck = macro }
+            moreDeck = s(v, "moreDeck")
+            addDecks = v["addDecks"]?.bool == true
+            for t in v["terms"]?.array ?? [] {
+                let own: String = s(t, "deck")
+                terms.append(Term(term: s(t, "term"), def: s(t, "def"), unit: s(t, "unit"), deck: own.isEmpty ? deck : own))
+            }
+            func points(_ x: JSONValue, _ k: String) -> [Point] { (x[k]?.array ?? []).map { Point(point: s($0, "p"), why: s($0, "why")) } }
+            for l in v["lists"]?.array ?? [] {
+                lists.append(EvalList(id: s(l, "id"), ch: n(l, "ch"), title: s(l, "title"), points: points(l, "points"), beyond: points(l, "beyond")))
+            }
             habits = (v["habits"]?.array ?? []).map { (s($0, "name"), s($0, "what"), n($0, "weak"), n($0, "strong")) }.filter { $0.weak + $0.strong > 0 }
             errors = list(v, "errors")
         }
-        func unitName(_ code: String) -> String { units.first { $0.code == code }.map { "\($0.code) \($0.title)" } ?? (code.isEmpty ? "Any unit" : code) }
+        var titles: [String: String] { Dictionary(units.map { ($0.code, $0.title) }, uniquingKeysWith: { a, _ in a }) }
+        /// a unit by its coursebook chapter ("Ch 10 · Unemployment and inflation"); an item's words say which of two chapters
+        func unitName(_ code: String, _ words: String = "") -> String {
+            code.isEmpty ? "Any unit" : EconChapters.label(unit: code, title: units.first { $0.code == code }?.title ?? "", words: words)
+        }
+    }
+
+    /// the chapters some units are in: "Ch 4 Government intervention · Ch 7 Market power"
+    static func chapterWords(_ units: [String], _ words: String = "") -> String {
+        let chs = Set(units.flatMap { EconChapters.chapters(unit: $0, words: words) }).sorted()
+        return chs.map { "Ch \($0) \(EconBooks.names[$0] ?? "")" }.joined(separator: " · ")
     }
 
     /// A drawing as the PNG the backend keeps and Claude looks at: dark strokes on white, whatever the screen's look.
@@ -139,6 +169,9 @@ struct EconHome: View {
     @State private var home: Econ.Home?
     @State private var problem: String?
     @AppStorage("nexus.econ.tab") private var tab = "paper1"
+    /// the chapter, part or everything (EconChapters' pick)
+    @AppStorage("nexus.econ.ch") private var pick = 0
+    @State private var askedDecks = false
     // Find examples: the unit and topic asked about, Claude's finds (each kept with Keep), what it is doing
     @State private var findUnit = ""
     @State private var findTopic = ""
@@ -157,17 +190,6 @@ struct EconHome: View {
 
     var body: some View {
         List {
-            Section {
-                Picker("Part", selection: $tab) {
-                    Text("Paper 1").tag("paper1")
-                    Text("Diagrams").tag("diagrams")
-                    Text("Terms").tag("terms")
-                    Text("Examples").tag("examples")
-                    Text("Evaluation").tag("evaluation")
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("econ-tabs")
-            }
             if let problem { ProblemNote(what: problem, id: "econ-problem", action: { Task { await load() } }).bareRow() }
             if let h = home {
                 ForEach(h.errors, id: \.self) { Text($0).font(.nx(.caption)).foregroundStyle(Theme.late) }
@@ -182,10 +204,31 @@ struct EconHome: View {
                 LoadingNote(what: "Opening Economics")
             }
         }
-        .studyTool("Economics", id: workstreamId, here: Self.shelfKey(tab))
+        .id(tab) // each part opens at its top
         .accessibilityIdentifier("econ-home")
+        .safeAreaInset(edge: .top, spacing: 0) { top }
+        .studyTool("Economics", id: workstreamId, here: Self.shelfKey(tab))
+        .studyRefresh(store)
+        .readsLearn(store.workstream(workstreamId), store: store)
         .onAppear { if !started { started = true; if let start { tab = start } } }
         .onAppear { Task { await load() } } // on first showing and on coming back (a new marked piece, a diagram's tries)
+    }
+
+    /// the tabs and the chapter, which stay while the list scrolls
+    private var top: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Part", selection: $tab) {
+                Text("Paper 1").tag("paper1")
+                Text("Diagrams").tag("diagrams")
+                Text("Terms").tag("terms")
+                Text("Examples").tag("examples")
+                Text("Evaluation").tag("evaluation")
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("econ-tabs")
+            EconChapterBar(pick: $pick)
+        }
+        .econTop()
     }
 
     /// the part's key on Study's shelf
@@ -211,7 +254,16 @@ struct EconHome: View {
     }
 
     private func load() async {
-        do { home = Econ.Home(try await Econ.call("econ", [("id", .string(workstreamId))], folder: store.folder)); problem = nil } catch { problem = "\(error)" }
+        do { home = try await read(); problem = nil } catch { problem = "\(error)"; return }
+        // a subject set up before the decks of Units 1, 2 and 4 gets them as the page opens, once (as on the laptop)
+        guard home?.addDecks == true, !askedDecks else { return }
+        askedDecks = true
+        _ = try? await Econ.call("econSetup", [("id", .string(workstreamId)), ("decks", .bool(true))], folder: store.folder)
+        if let again = try? await read() { home = again }
+    }
+
+    private func read() async throws -> Econ.Home {
+        Econ.Home(try await Econ.call("econ", [("id", .string(workstreamId))], folder: store.folder))
     }
 
     // MARK: Paper 1
@@ -223,13 +275,26 @@ struct EconHome: View {
                 .font(.nx(.callout)).foregroundStyle(Kit.muted)
                 .accessibilityIdentifier("econ-lede")
         }
-        let units = Array(Set(h.questions.map(\.unit))).sorted()
-        ForEach(units, id: \.self) { u in
+        let sets = EconPaper2View.sets(workstreamId).count
+        if sets > 0 {
             Section {
-                ForEach(h.questions.filter { $0.unit == u }) { q in
+                NavigationLink { EconPaper2View(workstreamId: workstreamId) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Paper 2").font(.nx(.body, .semibold))
+                        Text("\(sets) practice sets with data, 1 h 45 each").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    }
+                }
+                .accessibilityIdentifier("econ-paper2")
+            }
+        }
+        let groups = EconChapters.groups(h.questions, pick: pick, titles: h.titles, unit: { $0.unit }, words: { $0.a + " " + $0.b })
+        if groups.isEmpty { EconNone(what: "questions", pick: pick) }
+        ForEach(groups) { g in
+            Section {
+                ForEach(g.items) { q in
                     let done = h.essays.filter { $0.question == q.id && $0.mode != "plan" }
                     NavigationLink {
-                        EconWriteView(workstreamId: workstreamId, question: q, plan: false, unitName: h.unitName(q.unit))
+                        EconWriteView(workstreamId: workstreamId, question: q, plan: false, unitName: g.label)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("(a) " + q.a).font(.nx(.body))
@@ -244,14 +309,14 @@ struct EconHome: View {
                     }
                     .accessibilityIdentifier("econ-q-" + q.id)
                     NavigationLink {
-                        EconWriteView(workstreamId: workstreamId, question: q, plan: true, unitName: h.unitName(q.unit))
+                        EconWriteView(workstreamId: workstreamId, question: q, plan: true, unitName: g.label)
                     } label: {
                         Label("Plan it in 10 minutes", systemImage: "list.bullet.rectangle").font(.nx(.caption))
                     }
                     .accessibilityIdentifier("econ-plan-" + q.id)
                         .padding(.leading, 12)
                 }
-            } header: { SectionTitle(title: h.unitName(u)) }
+            } header: { SectionTitle(title: g.label) }
         }
         if !h.essays.isEmpty {
             Section {
@@ -298,8 +363,11 @@ struct EconHome: View {
             Text("Draw each one from memory, then look at the model and tick what you got: what a full-marks version has.")
                 .font(.nx(.callout)).foregroundStyle(Kit.muted)
         }
+        let shown = Econ.diagrams.filter { d in d.units.contains { EconChapters.has(pick: pick, unit: $0, words: d.title) } }
+        let order = EconChapters.groups(shown, unit: { $0.units.first ?? "" }, words: { $0.title }).flatMap(\.items)
         Section {
-            ForEach(Econ.diagrams) { d in
+            if order.isEmpty { EconNone(what: "diagrams", pick: pick) }
+            ForEach(order) { d in
                 let tries = h.practised.filter { $0["diagram"]?.string == d.id }
                 NavigationLink {
                     EconDiagramView(workstreamId: workstreamId, diagram: d)
@@ -307,7 +375,7 @@ struct EconHome: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(d.title)
-                            Text(d.units.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(Kit.faint)
+                            Text(Econ.chapterWords(d.units, d.title)).font(.nx(.caption)).foregroundStyle(Kit.faint)
                         }
                         Spacer()
                         if let last = tries.last {
@@ -324,25 +392,56 @@ struct EconHome: View {
 
     @ViewBuilder
     private func terms(_ h: Econ.Home) -> some View {
-        Section { Text("Definitions as Paper 1 wants them. Review them as cards in Memorise (the econ-terms deck).").font(.nx(.callout)).foregroundStyle(Kit.muted) }
-        ForEach(Array(Set(h.terms.map(\.unit))).sorted(), id: \.self) { u in
+        let groups = EconChapters.groups(h.terms, pick: pick, titles: h.titles, unit: { $0.unit }, words: { $0.term + " " + $0.def })
+        let used = Set(groups.flatMap { $0.items.map(\.deck) })
+        // each term is a card of its own deck: the macro one, or that of Units 1, 2 and 4
+        let decks = [h.deck, h.moreDeck].filter { used.contains($0) }
+        Section {
+            Text("Definitions as Paper 1 wants them. They are cards too: open their deck to review them, or to change or remove one.").font(.nx(.callout)).foregroundStyle(Kit.muted)
+            ForEach(decks, id: \.self) { d in
+                if let path = deckPath(d) {
+                    NavigationLink { DeckView(workstreamId: workstreamId, path: path) } label: {
+                        Label(d == h.moreDeck ? "Micro and global cards" : "Macro cards", systemImage: "rectangle.stack")
+                    }
+                    .accessibilityIdentifier("econ-deck-" + d)
+                }
+            }
+        }
+        if groups.isEmpty { EconNone(what: "terms", pick: pick) }
+        ForEach(groups) { g in
             Section {
-                ForEach(Array(h.terms.filter { $0.unit == u }.enumerated()), id: \.offset) { _, t in
+                ForEach(Array(g.items.enumerated()), id: \.offset) { _, t in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(t.term).font(.nx(.body, .semibold))
                         Text(t.def).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                     }
                 }
-            } header: { SectionTitle(title: h.unitName(u)) }
+            } header: { SectionTitle(title: g.label) }
         }
     }
+
+    private func deckPath(_ id: String) -> String? {
+        StudyLibrary.shared.study(workstreamId)?.decks.first { $0.deck?.id == id || $0.fileId == id }?.path
+    }
+
+    private func findUnits(_ h: Econ.Home) -> [String] {
+        h.units.map(\.code).filter { EconChapters.has(pick: pick, unit: $0) }.sorted(by: EconChapters.before)
+    }
+
+    private func inPick(_ x: JSONValue) -> Bool {
+        let words: String = Self.exampleWords(x)
+        let units: [String] = [x["unit"]?.string ?? ""] + (x["covers"]?.array?.compactMap(\.string) ?? [])
+        return units.contains { EconChapters.has(pick: pick, unit: $0, words: words) }
+    }
+
+    private static func exampleWords(_ x: JSONValue) -> String { "\(x["title"]?.string ?? "") \(x["what"]?.string ?? "")" }
 
     @ViewBuilder
     private func examples(_ h: Econ.Home) -> some View {
         Section { Text("Your real-world examples for part (b). Claude finds more on the web: pick a unit, name a topic if you like, and keep the ones you want.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
         Section {
             Picker("Unit", selection: $findUnit) {
-                ForEach(Array(h.units.enumerated()), id: \.offset) { _, u in Text("\(u.code) \(u.title)").tag(u.code) }
+                ForEach(findUnits(h), id: \.self) { u in Text(h.unitName(u)).tag(u) }
             }
             .accessibilityIdentifier("econ-find-unit")
             TextField("A topic (optional), e.g. minimum wages", text: $findTopic)
@@ -371,19 +470,22 @@ struct EconHome: View {
                 .accessibilityIdentifier("econ-found")
             }
         } header: { SectionTitle(title: "Find more") }
-        .onAppear { if findUnit.isEmpty { findUnit = h.units.first?.code ?? "" } }
+        .onAppear { if !findUnits(h).contains(findUnit) { findUnit = findUnits(h).first ?? "" } }
+        .onChange(of: pick) { if !findUnits(h).contains(findUnit) { findUnit = findUnits(h).first ?? "" } }
         // the few to know (core: true) first, numbered as on the laptop; each opens to its full explanation when tapped
-        let core = h.examples.filter { $0["core"]?.bool == true }
+        let allCore = h.examples.filter { $0["core"]?.bool == true }
+        let core = Array(allCore.enumerated()).filter { inPick($0.element) }
         if !core.isEmpty {
             Section {
-                ForEach(Array(core.enumerated()), id: \.offset) { i, x in EconExampleRow(x: x, n: i + 1, units: h.units, terms: h.terms, folder: h.folder) }
+                ForEach(core, id: \.offset) { i, x in EconExampleRow(x: x, n: i + 1, units: h.units, terms: h.terms, folder: h.folder) }
             } header: { SectionTitle(title: "The ones to know") }
         }
-        let rest = h.examples.filter { $0["core"]?.bool != true }
-        ForEach(Array(Set(rest.compactMap { $0["unit"]?.string })).sorted(), id: \.self) { u in
+        let rest = h.examples.filter { $0["core"]?.bool != true && inPick($0) }
+        if core.isEmpty && rest.isEmpty { EconNone(what: "examples", pick: pick) }
+        ForEach(EconChapters.groups(rest, titles: h.titles, unit: { $0["unit"]?.string ?? "" }, words: Self.exampleWords)) { g in
             Section {
-                ForEach(Array(rest.filter { $0["unit"]?.string == u }.enumerated()), id: \.offset) { _, x in EconExampleRow(x: x, n: 0, units: h.units, terms: h.terms, folder: h.folder) }
-            } header: { SectionTitle(title: core.isEmpty ? h.unitName(u) : "Extras · \(h.unitName(u))") }
+                ForEach(Array(g.items.enumerated()), id: \.offset) { _, x in EconExampleRow(x: x, n: 0, units: h.units, terms: h.terms, folder: h.folder) }
+            } header: { SectionTitle(title: allCore.isEmpty ? g.label : "Extras · \(g.label)") }
         }
     }
 
@@ -397,8 +499,9 @@ struct EconHome: View {
                 }
             }
         } header: { SectionTitle(title: "Evaluation angles") }
-        Section {
-            ForEach(h.topics) { t in
+        let topics = EconChapters.groups(h.topics, pick: pick, unit: { $0.unit }, words: { $0.title }).flatMap(\.items)
+        if !topics.isEmpty { Section {
+            ForEach(topics) { t in
                 NavigationLink {
                     EconDrillView(workstreamId: workstreamId, topic: t)
                 } label: {
@@ -409,7 +512,7 @@ struct EconHome: View {
                 }
                 .accessibilityIdentifier("econ-topic-" + t.id)
             }
-        } header: { SectionTitle(title: "Drill: a few lines of evaluation, marked out of 4") }
+        } header: { SectionTitle(title: "Drill: a few lines of evaluation, marked out of 4") } }
         if !h.drills.isEmpty {
             Section {
                 ForEach(Array(h.drills.enumerated()), id: \.offset) { _, d in
@@ -424,6 +527,22 @@ struct EconHome: View {
                 }
             } header: { SectionTitle(title: "Recent drills") }
         }
+        // the coursebook's lists (who gains, costs, limits), by chapter
+        let chapters = Set(h.lists.map(\.ch)).filter { EconChapters.picks(pick, $0) }.sorted()
+        ForEach(chapters, id: \.self) { c in
+            Section {
+                ForEach(h.lists.filter { $0.ch == c }) { l in
+                    NavigationLink { EconListView(list: l) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(l.title)
+                            Text(l.points.count == 1 ? "1 point" : "\(l.points.count) points").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                        }
+                    }
+                    .accessibilityIdentifier("econ-list-" + l.id)
+                }
+            } header: { SectionTitle(title: EconChapterBar.words(c)) }
+        }
+        if topics.isEmpty && chapters.isEmpty { EconNone(what: "evaluation lists", pick: pick) }
     }
 }
 
@@ -503,7 +622,7 @@ struct EconDiagramView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(diagram.units.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(Kit.faint)
+                Text(Econ.chapterWords(diagram.units, diagram.title)).font(.nx(.caption)).foregroundStyle(Kit.faint)
                 if !shown {
                     Text("Draw it from memory first: axes labelled, curves named, the change and the new equilibrium.").font(.nx(.callout)).foregroundStyle(Kit.muted)
                     EconPadBox(title: "Your drawing", drawing: $drawing)

@@ -11,7 +11,7 @@ struct EconExampleRow: View {
     let x: JSONValue
     let n: Int
     let units: [(code: String, title: String)]
-    let terms: [(term: String, def: String, unit: String)]
+    let terms: [Econ.Term]
     /// the class's folder: an example's video (`video`, from the shared backend) is in its study/learn/clips/
     var folder = ""
     @Environment(NexusStore.self) private var store
@@ -162,7 +162,7 @@ enum EconTermMarks {
         var found: [Term] = []
     }
 
-    static func terms(_ ts: [(term: String, def: String, unit: String)]) -> [Term] {
+    static func terms(_ ts: [Econ.Term]) -> [Term] {
         var out: [Term] = []
         for (i, t) in ts.enumerated() { out.append(Term(term: t.term, def: t.def, at: i)) }
         return out
@@ -180,7 +180,7 @@ enum EconTermMarks {
         var codes: [String] = []
         if let u = x["unit"]?.string, !u.isEmpty { codes.append(u) }
         for c in x["covers"]?.array?.compactMap(\.string) ?? [] where !codes.contains(c) { codes.append(c) }
-        codes.sort()
+        codes.sort(by: EconChapters.before)
         var out: [String] = []
         for c in codes {
             let title = units.first { $0.code == c }?.title ?? ""
@@ -204,7 +204,7 @@ enum EconTermMarks {
     }
 
     /// the term a link (nexusterm://t/<its place in the deck>) opens
-    static func term(_ url: URL, in ts: [(term: String, def: String, unit: String)]) -> Term? {
+    static func term(_ url: URL, in ts: [Econ.Term]) -> Term? {
         guard let i = Int(url.lastPathComponent), i >= 0, i < ts.count else { return nil }
         return Term(term: ts[i].term, def: ts[i].def, at: i)
     }

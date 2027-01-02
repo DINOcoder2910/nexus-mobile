@@ -1615,6 +1615,7 @@ enum TestHooks {
     /// The drafts, marked pieces and diagram tries an earlier run left are taken away, so every run starts fresh.
     static func economics(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: "nexus.econ.ch") // and on every chapter
         UserDefaults.standard.removeObject(forKey: "nexus.econ.tab") // opens on Paper 1, whichever tab the last run ended on
         let p = "classes/economics-hl", root = store.folder
         try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"), "id: economics-hl\nname: Economics HL\ncolor: amber\nstatus: active\n")
