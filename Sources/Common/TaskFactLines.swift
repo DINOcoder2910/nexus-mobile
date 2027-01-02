@@ -56,6 +56,7 @@ struct TaskFactLines: View {
     private var has: Set<TaskFactLine> {
         var s: Set<TaskFactLine> = []
         if task.waitingOn != nil { s.insert(.wait) }
+        if task.ask != nil { s.insert(.ask) }
         if task.sometime != nil { s.insert(.sometime) }
         if !task.remind.isEmpty { s.insert(.remind) }
         if task.event != nil { s.insert(.event) }
@@ -76,6 +77,7 @@ struct TaskFactLines: View {
         case .wait:
             line(f, waitingOn) { waitingEditor }
             if task.waitingOn != nil, let r = WaitReplies.shared.byTask[task.id] { replied(r) }
+        case .ask: line(f, asking) { TaskAskEditor(task: task, editable: editable, shut: shut) }
         case .sometime: line(f, sometime) { sometimeEditor }
         case .tags: line(f, tags) { tagsEditor }
         case .remind: FactRow(f.name) { list(task.remind.compactMap(PlanEntry.init)) }
@@ -164,6 +166,11 @@ struct TaskFactLines: View {
             return Text(r) + (missed.map { Text("  " + $0).foregroundColor(Theme.soon) } ?? Text(""))
         }
         return task.everyRaw.map { Text("As written: \($0)") } ?? none("Never")
+    }
+
+    private var asking: Text {
+        guard let who = task.ask else { return none("Nobody") }
+        return Text(who) + hint(task.isQuietAsk ? "out of your day until then" : "in your lists too")
     }
 
     private var waitingOn: Text {
@@ -677,5 +684,43 @@ extension TaskDetailView {
         case .schoolMail?: return "School mail opens in Nexus on the laptop."
         default: return nil
         }
+    }
+}
+
+/// Whom to ask it when you next meet them (NexusCore AskNext): a name, kept as it is left, and Clear.
+private struct TaskAskEditor: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.space) private var space
+    let task: NexusTask
+    let editable: Bool
+    let shut: () -> Void
+    @State private var who = ""
+    @State private var cleared = false
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField("Nobody: type a name", text: $who)
+                .font(.nx(.subheadline)).focused($typing).submitLabel(.done).onSubmit { save(); shut() }
+                .padding(.horizontal, 12).frame(minHeight: max(36, space.tap))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityIdentifier("panel-ask")
+            if task.ask != nil {
+                Button("Clear") { cleared = true; who = ""; store.setAsk(task, nil); shut() }
+                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted).buttonStyle(.plain)
+                    .frame(minHeight: max(36, space.tap)).contentShape(Rectangle())
+                    .accessibilityIdentifier("panel-ask-clear")
+            }
+        }
+        .disabled(!editable)
+        .onAppear { who = task.ask ?? ""; if editable { DispatchQueue.main.async { typing = true } } }
+        .onDisappear(perform: save)
+    }
+
+    /// (also as the line folds or the panel goes: the name typed isn't lost)
+    private func save() {
+        let w: String = who.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard editable, !cleared, let now = store.task(task.id), w != (now.ask ?? "") else { return }
+        store.setAsk(now, w.isEmpty ? nil : w)
     }
 }

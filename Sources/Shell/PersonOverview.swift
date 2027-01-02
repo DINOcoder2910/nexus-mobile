@@ -109,6 +109,8 @@ final class PersonStory {
     var next: (day: String, time: String, title: String)?
     /// their yearly dates, the soonest first
     var dates: [PeopleDates.Coming] = []
+    /// who goes by which names, for what waits to be asked (AskNext); nil until it is read
+    var book: AskNext.Book?
     /// goes up when something was written here, so the page is read again
     var asks = 0
     @ObservationIgnored private var person = ""
@@ -137,8 +139,9 @@ final class PersonStory {
         show(sessions, kept, device, today: store.today)
 
         let asked = PersonDates.Files(store), today = store.today
-        let people = await Task.detached(priority: .userInitiated) { asked.people() }.value
+        let (people, whose) = await Task.detached(priority: .userInitiated) { asked.both() }.value
         guard !Task.isCancelled else { return }
+        book = whose
         dates = PeopleDates.find(people, ws: w?.id, name: brain?.name ?? name).map { PeopleDates.coming($0, today: today) } ?? []
 
         var args: [(String, JSONValue)] = [("name", .string(name))]
@@ -208,15 +211,24 @@ private struct PersonStanding: View {
     let story: PersonStory
     let wide: Bool
     let openDay: ((String) -> Void)?
+    /// Ask next time was pressed with nothing waiting yet: its box is open
+    @State private var asking = false
 
     var body: some View {
-        let they: [NexusTask] = PersonPage.theyOwe(Array(store.snapshot.tasks.values), names: story.names)
-        let you: [PersonPage.Answer.Owed] = story.answer.youOwe.filter { $0.id.isEmpty || store.task($0.id)?.done == false }
+        let asks: [NexusTask] = story.book.map { AskNext.waiting(store.snapshot, $0, ws: workstream?.id, names: story.names) } ?? []
+        // (one to ask them is said there only)
+        let told: Set<String> = Set(asks.map(\.id))
+        let they: [NexusTask] = PersonPage.theyOwe(Array(store.snapshot.tasks.values), names: story.names).filter { !told.contains($0.id) }
+        let you: [PersonPage.Answer.Owed] = story.answer.youOwe.filter { $0.id.isEmpty || (store.task($0.id)?.done == false && !told.contains($0.id)) }
         VStack(alignment: .leading, spacing: 18) {
             if let role = story.role { Text(role).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
             if story.next != nil || story.lastDay != nil || nearDate != nil { facts }
             if !they.isEmpty || !you.isEmpty { owed(they, you) }
-            foot(they, you)
+            if !asks.isEmpty || asking {
+                AskNextList(who: workstream?.name ?? name, ws: workstream?.id, tasks: asks, heading: "Ask \(PersonPage.callThem(name)) next time",
+                            typing: asking, onLeave: { asking = false }) { store.openTaskId = $0 }
+            }
+            foot(they, you, ask: asks.isEmpty && !asking && story.book != nil && store.snapshot.readOnlyReason == nil && store.snapshot.isDataFolder)
         }
         .padding(Device.isPhone ? 16 : 22)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -322,13 +334,26 @@ private struct PersonStanding: View {
         .accessibilityIdentifier(id)
     }
 
-    private func foot(_ they: [NexusTask], _ you: [PersonPage.Answer.Owed]) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+    /// `ask`: nothing waits for them yet, so a button starts it. On the iPhone the words have a line of their own over the buttons.
+    private func foot(_ they: [NexusTask], _ you: [PersonPage.Answer.Owed], ask: Bool) -> some View {
+        let row = ask && !wide ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return row {
             if let line = PersonPage.emptyLine(name, theyOwe: !they.isEmpty, youOwe: !you.isEmpty, last: story.lastDay != nil, next: story.next != nil) {
                 Text(line).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("person-empty")
             }
-            Spacer(minLength: 0)
+            HStack(spacing: 18) {
+            if wide || !ask { Spacer(minLength: 0) }
+            if ask {
+                Button { asking = true } label: {
+                    Label("Ask next time", systemImage: "bubble.left").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .accessibilityHint("Something to ask \(PersonPage.callThem(name)) when you next meet")
+                .accessibilityIdentifier("person-ask-next")
+            }
             Button { store.capture = .init(workstream: workstream?.id, parent: nil, plan: nil) } label: {
                 Label("Task", systemImage: "plus").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
@@ -336,6 +361,7 @@ private struct PersonStanding: View {
             .buttonStyle(.plain)
             .fixedSize()
             .accessibilityIdentifier("person-add-task")
+            }
         }
     }
 }

@@ -420,7 +420,7 @@ struct MailPersonSheet: View {
         guard let h = home else { return [] }
         let skip = Set(they.map(\.id))
         var out: [NexusTask] = []
-        for t in store.snapshot.tasks.values where t.workstream == h.id && !t.done && !skip.contains(t.id) { out.append(t) }
+        for t in store.snapshot.tasks.values where t.workstream == h.id && !t.done && !t.isQuietAsk && !skip.contains(t.id) { out.append(t) }
         out.sort { ($0.due ?? "9999", $0.title) < ($1.due ?? "9999", $1.title) }
         return out
     }

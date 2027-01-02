@@ -78,20 +78,28 @@ private struct EventShow: View {
     let event: EKEvent
     let cal: CalendarStore
     let onDone: () -> Void
+    /// someone in it has something waiting (AskNext)
+    @State private var asks = false
 
     var body: some View {
         // (read so that a time changed in its Edit is said anew)
         let _ = cal.version
-        if let words = EventZoneLine.say(event, zone: cal.otherZone) {
-            // under the system's view, which takes no row of ours
-            VStack(spacing: 0) {
-                detail.ignoresSafeArea(.container, edges: [.top, .horizontal])
-                EventZoneLine(words: words)
+        let words: String? = EventZoneLine.say(event, zone: cal.otherZone)
+        // under the system's view, which takes no row of ours
+        VStack(spacing: 0) {
+            detail.ignoresSafeArea(.container, edges: words == nil && !asks ? .all : [.top, .horizontal])
+            EventAsks(event: event, cal: cal, shown: $asks) { id in
+                onDone()
+                // once this sheet is away: the task's page is a sheet too
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    store.openTaskId = id
+                }
             }
-            .ignoresSafeArea(.keyboard)
-        } else {
-            detail.ignoresSafeArea()
+            if let words { EventZoneLine(words: words) }
         }
+        // (the box to add one more stays over the keyboard; without it nothing here is typed in)
+        .ignoresSafeArea(.keyboard, edges: asks ? [] : .bottom)
     }
 
     private var detail: some View {

@@ -137,14 +137,18 @@ final class ReminderCenter {
         let timing = Set(TimeTracker.shared.running.map(\.task))
         let evs = events(from: today)
         let dated = PersonDates.Files(store)
+        // what waits to be asked, for the notice of the next meeting with each person (AskNext)
+        let met: [AskNext.Event] = evs.isEmpty || !snapshot.tasks.values.contains { $0.ask != nil && !$0.done } ? []
+            : calendar.map { AskNext.events($0, from: today, through: Days.add(today, 6)) } ?? []
         // this sideloaded install stops in a few days: 9:00 two days before and on the last morning (Sources/Common/ThisInstall.swift)
         let expiry = ThisInstall.expiry, device = Device.name
         planRound += 1
         let mine = planRound
         working = Task {
             let (list, held): ([Reminder], [String]) = await Task.detached(priority: .utility) { () -> ([Reminder], [String]) in
+                let asks: [AskNext.Waits] = met.isEmpty ? [] : AskNext.waiting(snapshot, dated.book())
                 var made: [Reminder] = Reminders.plan(snapshot, today: today, nowMinute: nowMinute, events: evs, settings: rules,
-                                                      told: told, timing: timing, dayStartHour: dayStart)
+                                                      told: told, timing: timing, dayStartHour: dayStart, asks: asks, met: met)
                 // what a trial or a plan charges next, at the daily notice's time (the shared backend's own words; an older core has none)
                 if let pay = try? SharedBackend.shared.call("paying", [], folder: folder) {
                     let charges = Paying.notices(pay, today: today, nowMinute: nowMinute, minute: DayLayout.minutes(rules.deadlineAt) ?? 510, told: told)
@@ -376,7 +380,8 @@ final class ReminderCenter {
         return calendar.events(from: today, through: Days.add(today, 6)).filter { !$0.allDay && !$0.isPeriod }.map { e in
             ReminderEvent(id: e.id, title: e.title, day: Days.iso(e.start),
                           minute: c.component(.hour, from: e.start) * 60 + c.component(.minute, from: e.start),
-                          hasAlarm: e.event?.hasAlarms ?? false, block: e.block, uid: e.event.map { EventLinks.id($0) } ?? "")
+                          hasAlarm: e.event?.hasAlarms ?? false, block: e.block, uid: e.event.map { EventLinks.id($0) } ?? "",
+                          people: (e.event?.attendees ?? []).compactMap(\.name))
         }
     }
 

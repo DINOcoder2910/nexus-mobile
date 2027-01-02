@@ -16,7 +16,7 @@ struct SchoolTasks: View {
     /// its open tasks
     static func open(_ s: School, _ store: NexusStore) -> [NexusTask] {
         let snap = store.snapshot
-        return snap.order.compactMap { snap.tasks[$0] }.filter { $0.shows(in: s.id) && !$0.done && !$0.someday }
+        return snap.order.compactMap { snap.tasks[$0] }.filter { $0.shows(in: s.id) && !$0.done && !$0.someday && !$0.isQuietAsk }
     }
 
     var body: some View {

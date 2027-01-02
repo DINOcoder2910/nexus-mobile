@@ -37,6 +37,7 @@ OralPracticeView.swift:oral-practice-notes | exam cue notes in fixed-width colum
 EnglishQuoteFinder.swift:english-finder-ask | a search
 PdfSide.swift:Find in comments | a search
 LiveMoments.swift:rec-setting-livename | a name
+TaskFactLines.swift:panel-ask | a name: whom to ask
 # ---- words kept exactly as someone else wrote them, or read as they are typed
 Stretches.swift:stretch-title | the title of a bar on the calendar
 ClientBoardView.swift:client-news-text | news a client reads as it was typed

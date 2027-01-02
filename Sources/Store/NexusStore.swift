@@ -449,6 +449,8 @@ final class NexusStore {
     func setTitle(_ t: NexusTask, _ title: String) { perform { try $0.setTitle(t, title, in: $1) } }
     func setEstimate(_ t: NexusTask, _ est: String?) { perform { try $0.setEstimate(t, est, in: $1) } }
     func setWaiting(_ t: NexusTask, on who: String?, since: String?) { perform { try $0.setWaiting(t, on: who, since: since, in: $1) } }
+    /// whom to ask it when you next meet them (NexusCore AskNext)
+    func setAsk(_ t: NexusTask, _ who: String?) { perform { try $0.setAsk(t, who, in: $1) } }
     func setRepeat(_ t: NexusTask, _ r: NexusCore.Repeat?) { perform { try $0.setRepeat(t, r, in: $1, today: today) } }
     func setTags(_ t: NexusTask, _ tags: [String]) { perform { try $0.setTags(t, tags, in: $1) } }
     func setNote(_ t: NexusTask, _ note: String?) { perform { try $0.setNote(t, note, in: $1) } }
@@ -480,7 +482,7 @@ final class NexusStore {
         let file = parent?.file ?? self.workstream(workstream)?.tasksFile ?? "inbox.yaml"
         do {
             var (c, id) = try editor.add(title: title, to: file, parent: parent, due: due, plan: plan, key: key, est: est, in: snapshot, today: today)
-            if let x = extras, x.every != nil || x.waiting != nil || !x.tags.isEmpty || x.sometime != nil {
+            if let x = extras, x.every != nil || x.waiting != nil || !x.tags.isEmpty || x.sometime != nil || x.ask != nil {
                 let s = DataFolder.load(folder)
                 if let t = s.tasks[id] {
                     do {
@@ -490,6 +492,7 @@ final class NexusStore {
                         if let w = x.waiting { c.after = try editor.setWaiting(t, on: w.on, since: w.since, in: s).after }
                         if !x.tags.isEmpty { c.after = try editor.setTags(t, x.tags, in: s).after }
                         if let v = x.sometime { c.after = try editor.setSometime(t, v, in: s).after }
+                        if let who = x.ask { c.after = try editor.setAsk(t, who, in: s).after }
                     } catch {
                         problem = "Added, but couldn't write all of it: \(error)"
                     }
@@ -499,7 +502,8 @@ final class NexusStore {
             didWrite(touched: c.paths)
             // every add's bar (Added.swift): where it went, Open, and the change's own Undo
             let place = parent.map { "“\($0.text)”" } ?? self.workstream(workstream)?.name ?? "the Inbox"
-            var bar = Toast(message: Added.words(title, place), change: c)
+            let waits: String? = task(id)?.isQuietAsk == true ? task(id)?.ask : nil
+            var bar = Toast(message: waits.map { Added.waits(title, $0) } ?? Added.words(title, place), change: c)
             bar.action = ToastAction(label: "Open", testId: "toast-added-open") { [weak self] in self?.openTaskId = id }
             toast = bar
             recordAction(c)

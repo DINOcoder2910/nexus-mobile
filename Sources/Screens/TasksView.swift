@@ -98,6 +98,7 @@ struct TasksView: View {
         case .all: return "Open tasks"
         case .deadlines: return "Deadlines, key ones first"
         case .waiting: return "Waiting on someone, the longest wait first"
+        case .asks: return "What to ask someone when you next see them"
         case .noDate: return "No deadline, not waiting, not repeating"
         case .slipped: return "Past their deadline or planned day, with no day ahead"
         case .quiet: return "Added 3 weeks ago or more, nothing planned and no deadline close: do it, plan it, or let it go"
@@ -112,6 +113,7 @@ struct TasksView: View {
         case .all: return "No open tasks. Add one with New task."
         case .deadlines: return "No open task has a deadline. Add one with \"by fri\", or in a task's panel."
         case .waiting: return "Not waiting on anyone. Set Waiting on in a task's panel when the next move is someone else's."
+        case .asks: return "Nothing to ask anyone. Type \"ask Papa about the visa\" when you add a task and it waits here, and with them, until you next meet."
         case .noDate: return "Every open task has a date or a reason."
         case .slipped: return "Nothing slipped."
         case .quiet: return "Nothing has gone quiet."
@@ -147,7 +149,7 @@ struct TasksView: View {
         let placed: Bool = subjects.isEmpty || subjects.contains(wsKey(t)) || t.also.contains { subjects.contains($0) }
         guard placed, tags.isEmpty || t.tags.contains(where: { tags.contains($0) }) else { return false }
         if words.isEmpty { return true }
-        let said: String = [t.text, store.workstreamName(t), t.tags.joined(separator: " "), store.task(t.parent)?.text ?? "", t.waitingOn ?? ""]
+        let said: String = [t.text, store.workstreamName(t), t.tags.joined(separator: " "), store.task(t.parent)?.text ?? "", t.waitingOn ?? "", t.ask ?? ""]
             .joined(separator: " ").lowercased()
         return words.allSatisfy { said.contains($0) }
     }
@@ -1041,6 +1043,17 @@ struct TasksView: View {
             let key: String = on == .late ? "when-late" : on == .today ? "when-today" : on == TaskSpot.none ? "when-none" : "when-day"
             let mark: Color = on == .late ? Theme.late : on == .today ? Theme.accent : Kit.faint
             return [TaskGroup(key: key, name: on.name(today: p.today), workstream: nil, rows: rows, tone: mark)]
+        }
+        if lens == .asks {
+            // by person, as they come (TaskLenses sorts them so)
+            var out: [TaskGroup] = []
+            for t in rows {
+                let who: String = t.ask ?? ""
+                if let last = out.last, last.name.lowercased() == who.lowercased() { out[out.count - 1].rows.append(t) } else {
+                    out.append(TaskGroup(key: "ask-" + who.lowercased(), name: who, workstream: nil, rows: [t], tone: Kit.faint))
+                }
+            }
+            return out
         }
         // the sections are NexusCore's (TaskViewRows.swift), the same as the Second screen's for a saved view; By day only for the tabs it sorts
         let by = group == "when" && !Self.byDay.contains(lens) ? "" : group

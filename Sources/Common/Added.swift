@@ -14,6 +14,13 @@ enum Added {
         return cut.isEmpty ? "Added to \(place)" : "Added “\(cut)” to \(place)"
     }
 
+    /// one that waits for a person (`ask:`): `Added “Ask Papa about the visa”: it waits for the next time you see Papa`
+    nonisolated static func waits(_ what: String, _ who: String) -> String {
+        let t = what.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let cut = t.count > 48 ? String(t.prefix(47)) + "…" : t
+        return "Added “\(cut)”: it waits for the next time you see \(who)"
+    }
+
     /// A task just made (the backend's `capture`, or the like): Open shows it, Undo deletes it again; `undoAlso` puts back what came
     /// with it (Drop: the file back into Drop; Mail: the mail's flag), `after` shows the screen again.
     static func task(_ store: NexusStore, id: String?, title: String, place: String, words said: String? = nil,

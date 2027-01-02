@@ -78,6 +78,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoIntro") { introCourse(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestGmailFrom") { gmailTask(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestAskNext") { askNext(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSecond") { secondScreen(store) }

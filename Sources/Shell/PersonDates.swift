@@ -106,7 +106,16 @@ struct PersonDates: View {
                 .map { ($0.id, $0.name, $0.aliases, $0.parked, $0.folder) }
         }
 
-        func people() -> [PeopleDates.Person] {
+        func people() -> [PeopleDates.Person] { let r = read(); return PeopleDates.gather(people: r.people, brain: r.brain) }
+        /// everyone by all the names they go by (AskNext)
+        func book() -> AskNext.Book { let r = read(); return AskNext.Book(people: r.people, brain: r.brain) }
+        /// both, the files read once
+        func both() -> ([PeopleDates.Person], AskNext.Book) {
+            let r = read()
+            return (PeopleDates.gather(people: r.people, brain: r.brain), AskNext.Book(people: r.people, brain: r.brain))
+        }
+
+        private func read() -> (people: [PeopleDates.Page], brain: [(name: String, text: String)]) {
             func text(_ rel: String) -> String? { try? FolderAccess.read(root.appendingPathComponent(rel)) }
             let people = pages.map { PeopleDates.Page(id: $0.id, name: $0.name, aliases: $0.aliases, parked: $0.parked, yaml: text($0.folder + "/workstream.yaml") ?? "") }
             let files = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.topicsDir).path)) ?? []
@@ -114,7 +123,7 @@ struct PersonDates: View {
             for f in files where f.hasSuffix(".md") && !f.hasPrefix(".") && !f.contains("(conflict") {
                 if let t = text(Brain.topicsDir + "/" + f) { brain.append((String(f.dropLast(3)), t)) }
             }
-            return PeopleDates.gather(people: people, brain: brain)
+            return (people, brain)
         }
     }
 }

@@ -64,6 +64,8 @@ struct CaptureSheet: View {
     @State private var projPick: String?
     @State private var allProj = false
     @State private var saving = false
+    /// the person whose "Waits for next time" chip was pressed away: it is an ordinary task then
+    @State private var askOff: String?
     /// "wallet" was said and it isn't sure he means his Wallet: asked before anything is saved; the line he said No to
     @State private var walletAsk = false
     @State private var walletNo: String?
@@ -108,7 +110,7 @@ struct CaptureSheet: View {
 
     /// a subtask is always a task
     private var canIdea: Bool { parent == nil }
-    private var hasFacts: Bool { parsed.kind == .task && (parsed.facts.due != nil || !parsed.facts.planEntries.isEmpty || parsed.facts.est != nil) }
+    private var hasFacts: Bool { parsed.kind == .task && (parsed.facts.due != nil || !parsed.facts.planEntries.isEmpty || parsed.facts.est != nil || parsed.facts.ask != nil || askOff != nil) }
     private var guess: Ideas.CaptureKind { Ideas.captureKind(title, hasFacts: hasFacts) }
     /// Since Dec 10 2026 Claude sorts every line (his ask: "use Claude every time to look at what I'm saying"), unless "task:" /
     /// "idea:" was typed or a kind picked; a photo too, unless Idea is picked
@@ -362,6 +364,8 @@ struct CaptureSheet: View {
     }
     var effKey: Bool { keyPicked ? key : parsed.facts.key }
     var effEst: String? { estPicked ? est : parsed.facts.est }
+    /// whom it waits for, unless the chip was pressed away
+    var effAsk: String? { askOff == nil ? parsed.facts.ask : nil }
     var estOptions: [String] {
         let base = ["15m", "30m", "45m", "1h", "1h30", "2h", "3h"]
         if let e = effEst, !base.contains(e) { return base + [e] }
@@ -780,6 +784,7 @@ struct CaptureSheet: View {
         shown.facts.plan = effPlan.map(\.raw)
         shown.facts.key = effKey
         shown.facts.est = effEst
+        shown.facts.ask = effAsk
         var out = CaptureParse.chips(shown, landing: parent == nil ? landed : nil, today: store.today)
         if workstreamPicked, let i = out.firstIndex(where: { $0.kind == .ws }) {
             out[i].workstream = workstream
@@ -798,6 +803,19 @@ struct CaptureSheet: View {
     /// A chip as the laptop's preview draws it: the subject outlined in its colour ("from “chem”" when guessed), a deadline amber.
     @ViewBuilder
     private func chipView(_ c: CaptureChip) -> some View {
+        if c.kind == .ask {
+            Button { withAnimation(Kit.snap) { askOff = parsed.facts.ask?.lowercased() } } label: { chipFace(c).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(c.text)
+                .accessibilityHint("Press to keep it as an ordinary task")
+                .accessibilityIdentifier("capture-ask-chip")
+        } else {
+            chipFace(c)
+        }
+    }
+
+    @ViewBuilder
+    private func chipFace(_ c: CaptureChip) -> some View {
         let tone: Color = {
             switch c.kind {
             case .ws: return store.color(workstream: c.workstream)
@@ -810,12 +828,13 @@ struct CaptureSheet: View {
             if c.kind == .ws { SubjectDot(color: tone, size: 7) }
             Text(c.kind == .dropped ? c.text + " left out" : c.text).fontWeight(c.kind == .ws ? .semibold : .regular)
             if !c.tail.isEmpty { Text(c.tail).foregroundStyle(Kit.faint) }
+            if c.kind == .ask { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Kit.faint) }
         }
         .font(.nx(.subheadline))
         .foregroundStyle(tone)
         .strikethrough(c.kind == .dropped)
         .padding(.horizontal, 10).frame(height: 30)
-        .background(c.kind == .ws ? Color.clear : tone.opacity(c.kind == .est || c.kind == .tag || c.kind == .subs || c.kind == .every || c.kind == .waiting || c.kind == .dropped ? 0.10 : 0.13),
+        .background(c.kind == .ws ? Color.clear : tone.opacity(c.kind == .est || c.kind == .tag || c.kind == .subs || c.kind == .every || c.kind == .waiting || c.kind == .ask || c.kind == .dropped ? 0.10 : 0.13),
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(c.kind == .ws ? tone : .clear, lineWidth: 1.5))
     }
@@ -842,6 +861,7 @@ struct CaptureSheet: View {
         if typedPlan && p.facts.plan != old.facts.plan { planPicked = false }
         if let e = p.facts.est, e != old.facts.est { estPicked = false }
         if p.facts.key && !old.facts.key { keyPicked = false }
+        if askOff != nil, p.facts.ask?.lowercased() != askOff { askOff = nil }
         if l.how == .tag, l.workstream?.id != oldTag { workstreamPicked = false }
         parsed = p
         landed = l
@@ -1230,7 +1250,8 @@ struct CaptureSheet: View {
     }
 
     private func addTask() {
-        let p = parsed
+        var p = parsed
+        p.facts.ask = effAsk
         guard p.kind == .task, p.ok else { return }
         let ws = effWorkstream
         let made: (id: String, subs: Int)?
@@ -1252,6 +1273,7 @@ struct CaptureSheet: View {
         key = false; keyPicked = false
         est = nil; estPicked = false
         pickingDue = false
+        askOff = nil
         focused = true
     }
 }
