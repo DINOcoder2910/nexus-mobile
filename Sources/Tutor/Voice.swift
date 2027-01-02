@@ -252,10 +252,25 @@ final class Listener {
         private let lock = NSLock()
         private var request: SFSpeechAudioBufferRecognitionRequest?
         func set(_ r: SFSpeechAudioBufferRecognitionRequest?) { lock.lock(); request = r; lock.unlock() }
-        func append(_ b: AVAudioPCMBuffer) { lock.lock(); let r = request; lock.unlock(); r?.append(b) }
+        func append(_ b: AVAudioPCMBuffer) { lock.lock(); let r = request; lock.unlock(); r?.append(b); measure(b) }
+
+        /// told ten times a second how loud it is, 0...1 (on the audio thread)
+        var onLevel: (@Sendable (Double) -> Void)?
+        private var levelAt = 0.0
+        private func measure(_ b: AVAudioPCMBuffer) {
+            guard let onLevel, let c = b.floatChannelData?[0], b.frameLength > 0 else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - levelAt < 0.1 { return }
+            levelAt = now
+            var sum: Float = 0
+            let n = Int(b.frameLength)
+            for i in 0..<n { sum += c[i] * c[i] }
+            let db = 10 * log10(max(sum / Float(n), 1e-10))
+            onLevel(Double(max(0, min(1, (db + 50) / 40))))
+        }
     }
 
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private let feed = Feed()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
@@ -277,6 +292,8 @@ final class Listener {
     var onGaveUp: (() -> Void)?
     /// The language to listen in; nil: the tutor's (Settings › Tutor). Speak live listens in Spanish.
     var locale: Locale?
+    /// How loud the microphone is, 0...1, ten times a second (set before `start`).
+    var onLevel: ((Double) -> Void)?
 
     static func ask() async -> String? {
         if TutorDemo.active { return nil }
@@ -298,6 +315,14 @@ final class Listener {
         }
         recognizer = r
         Audio.configure()
+        if onLevel != nil { feed.onLevel = { [weak self] v in Task { @MainActor in self?.onLevel?(v) } } }
+        if let why = open() { return why }
+        listening = true
+        return nil
+    }
+
+    /// The engine with the microphone's tap, and a recogniser fed by it.
+    private func open() -> String? {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else { return "No microphone found." }
@@ -312,8 +337,25 @@ final class Listener {
             finish()
             return "The microphone couldn't start: \(error.localizedDescription)"
         }
-        listening = true
         return nil
+    }
+
+    /// The microphone is really running: iOS stops the engine for a call, and when earphones come or go.
+    var running: Bool { demo != nil || engine.isRunning }
+
+    /// Starts a stopped engine again with the microphone there is now (Study walk). What was heard so far is gone: a new text begins.
+    /// A new engine, since the old one keeps the sound format of the microphone that went away.
+    func reopen() -> String? {
+        guard listening, demo == nil else { return nil }
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        let old = task
+        finish()
+        old?.cancel()
+        join = SpeechJoin()
+        restarts = 0
+        engine = AVAudioEngine()
+        return open()
     }
 
     /// A recognition request and task: at the start, and again when the recogniser stops on its own while you are still talking.

@@ -227,6 +227,7 @@ extension Screen {
         case .mail: return "Mail"
         case .youtube: return "YouTube"
         case .habits: return "Habits"
+        case .studyWalk: return "Study walk"
         case .stickyNotes: return "Sticky notes"
         case .printer: return "3D printer"
         case .smartHome: return "Smart home"

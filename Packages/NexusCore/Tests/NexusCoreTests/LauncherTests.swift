@@ -25,6 +25,7 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual(Launcher.link("search"), .search)
         XCTAssertEqual(Launcher.link("Study"), .place("study"))
         XCTAssertEqual(Launcher.link("exams"), .place("exams"))
+        XCTAssertEqual(Launcher.link("studywalk"), .place("studywalk"))
         // learn needs a subject, and unknown hosts are left to the app's other links
         XCTAssertNil(Launcher.link("learn"))
         XCTAssertNil(Launcher.link("board"))
