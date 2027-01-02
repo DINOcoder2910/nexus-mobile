@@ -55,8 +55,10 @@ public struct ReminderEvent: Equatable {
     public var block: Bool
     /// The calendar's own id for it (its iCalendar UID), as a task's `event:` link keeps it.
     public var uid: String
-    public init(id: String, title: String, day: String, minute: Int, hasAlarm: Bool, block: Bool = false, uid: String = "") {
-        self.id = id; self.title = title; self.day = day; self.minute = minute; self.hasAlarm = hasAlarm; self.block = block; self.uid = uid
+    /// Who else is in it, by name.
+    public var people: [String]
+    public init(id: String, title: String, day: String, minute: Int, hasAlarm: Bool, block: Bool = false, uid: String = "", people: [String] = []) {
+        self.id = id; self.title = title; self.day = day; self.minute = minute; self.hasAlarm = hasAlarm; self.block = block; self.uid = uid; self.people = people
     }
 
     /// Whether a task's link is to this very event: on its day, by its id (Google's `abc` on the laptop is `abc@google.com` here)
@@ -93,10 +95,12 @@ public enum Reminders {
     public static let most = 60
 
     /// Everything to schedule from now (`today` at `nowMinute`) for `days` days, soonest first. `timing`: the tasks timed now, which
-    /// need no Start timer.
+    /// need no Start timer. `asks`: who has something waiting for when you next meet, which their next meeting's notice says (`met`: every event
+    /// from today, to know which is the next).
     public static func plan(_ s: Snapshot, today: String, nowMinute: Int, days: Int = 7, events: [ReminderEvent] = [],
                             settings: ReminderSettings, told: Set<String> = [], timing: Set<String> = [],
-                            dayStartHour: Int = Days.dayStartHour) -> [Reminder] {
+                            dayStartHour: Int = Days.dayStartHour, asks: [AskNext.Waits] = [],
+                            met: [AskNext.Event] = []) -> [Reminder] {
         guard settings.on, Days.isIso(today) else { return [] }
         let tasks = Planning(s, today: today).open.filter { $0.every == nil && $0.everyRaw == nil && $0.hasId }
         let lastDay = Days.add(today, days - 1)
@@ -141,8 +145,10 @@ public enum Reminders {
             for e in events where !e.hasAlarm && !e.block && e.day >= today && e.day <= lastDay {
                 let fire = e.minute - settings.lead
                 guard fire >= 0, isFuture(e.day, fire) else { continue }
-                out.append(Reminder(id: "ev:\(e.id):\(e.day)", kind: .event, day: e.day, minute: fire, title: short(e.title),
-                                    body: "Starts at \(DayLayout.hhmm(e.minute)) (in \(settings.lead) min)", taskIds: []))
+                var body: String = "Starts at \(DayLayout.hhmm(e.minute)) (in \(settings.lead) min)"
+                let here = AskNext.Event(title: e.title, people: e.people, day: e.day, minute: e.minute)
+                if let line = AskNext.notice(AskNext.at(here, among: met, asks, today: today, nowMinute: nowMinute)) { body += "\n" + line }
+                out.append(Reminder(id: "ev:\(e.id):\(e.day)", kind: .event, day: e.day, minute: fire, title: short(e.title), body: body, taskIds: []))
             }
         }
 

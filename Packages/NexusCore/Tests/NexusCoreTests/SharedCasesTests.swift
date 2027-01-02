@@ -570,6 +570,7 @@ final class SharedCasesTests: XCTestCase {
         if !f.plan.isEmpty { o.append(("plan", .array(f.plan.map { JSONValue.string($0) }))) }
         if let e = f.est { o.append(("est", .string(e))) }
         if let w = f.waiting { o.append(("waiting", .object([("on", .string(w.on)), ("since", .string(w.since))]))) }
+        if let who = f.ask { o.append(("ask", .string(who))) }
         if let e = f.every {
             var r: [(String, JSONValue)] = [("freq", .string(e.freq))]
             if let on = e.on { r.append(("on", .string(on))) }

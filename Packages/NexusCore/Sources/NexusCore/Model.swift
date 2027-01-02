@@ -58,6 +58,13 @@ public struct NexusTask: Identifiable, Hashable {
     /// a question a project's Claude asked him (tag `question`): not a thing to do, so no task list shows it (Dec 20 2026; the
     /// laptop's core index.rs `is_question`)
     public var isQuestion: Bool { tags.contains("question") }
+    /// Someone to ask or tell this when you next meet them (`ask: Papa`, an extra key the core keeps; AskNext.swift).
+    public var ask: String?
+    /// Only waiting for that meeting: open, with no day, week, repeat, wait or Someday of its own. It is on their page, the next
+    /// event with them and Tasks' Next time, and in no other list, count or notice (the laptop's core asknext.rs `is_quiet`).
+    public var isQuietAsk: Bool {
+        ask != nil && !done && !someday && (due ?? "").isEmpty && plan.isEmpty && every == nil && everyRaw == nil && waitingOn == nil && sometime == nil
+    }
     public var note: String?
     public var email: String?
     /// Where it came from (`source: {url, label}`): a web page, a mail, or a place in Nexus (`nexus://board/…`, NexusLinkTarget).

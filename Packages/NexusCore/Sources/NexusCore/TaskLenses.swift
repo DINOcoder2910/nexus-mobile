@@ -17,7 +17,7 @@ public enum TaskLenses {
         let all = s.order.compactMap { s.tasks[$0] }
         let every = place == nil ? all : all.filter { $0.shows(in: place) }
         func parkedWs(_ t: NexusTask) -> Bool { place == nil && s.workstream(of: t).map { $0.status != "active" } ?? false }
-        func open(_ t: NexusTask) -> Bool { !t.done && !parkedWs(t) && !t.someday && !t.isQuestion }
+        func open(_ t: NexusTask) -> Bool { !t.done && !parkedWs(t) && !t.someday && !t.isQuestion && !t.isQuietAsk }
         func top(_ t: NexusTask) -> Bool { t.parent == nil }
         func hard(_ t: NexusTask) -> String? { t.due.flatMap { Days.isIso($0) ? $0 : nil } }
         func future(_ t: NexusTask) -> Bool { t.plannedDays.contains { Days.isIso($0) && $0 >= today } }
@@ -29,6 +29,8 @@ public enum TaskLenses {
             case .all: return open(t) && top(t)
             case .deadlines: return open(t) && hard(t) != nil
             case .waiting: return open(t) && t.waitingOn != nil
+            // to ask someone when you next meet them, one with a day of its own too (AskNext.swift)
+            case .asks: return t.ask != nil && !t.done && !parkedWs(t) && !t.someday && !t.isQuestion
             case .noDate: return open(t) && top(t) && hard(t) == nil && t.waitingOn == nil && t.every == nil && t.everyRaw == nil && t.sometime == nil
             // planned for a week or a month, not a day (Sometime.swift)
             case .sometime: return open(t) && t.sometime != nil
@@ -65,6 +67,12 @@ public enum TaskLenses {
             case .waiting:
                 if (a.waitingSince ?? "") != (b.waitingSince ?? "") { return (a.waitingSince ?? "") < (b.waitingSince ?? "") }
                 return sameTitle(a, b) ? nil : title(a, b)
+            case .asks:
+                // by person, the longest waiting first
+                let x: String = (a.ask ?? "").lowercased(), y: String = (b.ask ?? "").lowercased()
+                if x != y { return x < y }
+                if (a.added ?? "") != (b.added ?? "") { return (a.added ?? "") < (b.added ?? "") }
+                return nil
             case .slipped: return nil
             case .done:
                 if a.doneOn != b.doneOn { return (a.doneOn ?? "") > (b.doneOn ?? "") }

@@ -10,13 +10,13 @@ public struct Planning {
 
     public init(_ s: Snapshot, today: String = Days.today(), dayStart: Int = Days.dayStartHour) { self.s = s; self.today = today; self.dayStart = dayStart }
 
-    /// Every task that counts (not done, not Someday, not in a parked workstream, not a project Claude's question), in file order. Worked out once for this Planning
+    /// Every task that counts (not done, not Someday, not in a parked workstream, not a project Claude's question, nor only waiting to ask someone: `isQuietAsk`), in file order. Worked out once for this Planning
     /// (the snapshot never changes under it): Today, the Planner and the lenses each ask for it several times a redraw, a walk of every
     /// task each time (his iPhone's freeze report, Dec 18 2026: `open` in TodayPlan.day for 3.9 s).
     public var open: [NexusTask] {
         memo.lock.lock(); defer { memo.lock.unlock() }
         if let o = memo.open { return o }
-        let o = s.order.compactMap { s.tasks[$0] }.filter { !$0.done && s.counts($0) && !$0.isQuestion }
+        let o = s.order.compactMap { s.tasks[$0] }.filter { !$0.done && s.counts($0) && !$0.isQuestion && !$0.isQuietAsk }
         memo.open = o
         return o
     }
@@ -164,7 +164,7 @@ public struct Planning {
     // MARK: Tasks lenses
 
     public enum Lens: String, CaseIterable, Identifiable {
-        case all = "All", deadlines = "Deadlines", waiting = "Waiting on", noDate = "No date", slipped = "Slipped", quiet = "Untouched", done = "Done", sometime = "Sometime", someday = "Someday"
+        case all = "All", deadlines = "Deadlines", waiting = "Waiting on", asks = "Next time", noDate = "No date", slipped = "Slipped", quiet = "Untouched", done = "Done", sometime = "Sometime", someday = "Someday"
         public var id: String { rawValue }
     }
 
@@ -173,6 +173,7 @@ public struct Planning {
         case .all: return open.filter { $0.parent == nil || (s.tasks[$0.parent!]?.done ?? true) }
         case .deadlines: return open.filter { $0.due != nil }.sorted { ($0.key ? 0 : 1, $0.due!, $0.order) < ($1.key ? 0 : 1, $1.due!, $1.order) }
         case .waiting: return open.filter { $0.waitingOn != nil }.sorted { ($0.waitingSince ?? "9", $0.order) < ($1.waitingSince ?? "9", $1.order) }
+        case .asks: return TaskLenses.rows(self, .asks)
         case .noDate: return open.filter { $0.due == nil && $0.plan.isEmpty && $0.every == nil && $0.waitingOn == nil && $0.children.isEmpty && $0.sometime == nil }
         case .sometime: return TaskLenses.rows(self, .sometime)
         case .slipped: return slipped
@@ -185,10 +186,10 @@ public struct Planning {
         }
     }
 
-    /// Open tasks of a workstream (or the Inbox for nil), top level, in file order.
+    /// Tasks of a workstream (or the Inbox for nil), top level, in file order, without those only waiting to ask someone.
     public func top(of workstream: String?) -> [NexusTask] {
         let file = workstream.flatMap { s.workstreams[$0]?.tasksFile } ?? "inbox.yaml"
-        return (s.top[file] ?? []).compactMap { s.tasks[$0] }
+        return (s.top[file] ?? []).compactMap { s.tasks[$0] }.filter { !$0.isQuietAsk }
     }
 
     /// Open tasks in a workstream (not Someday), counting every level.

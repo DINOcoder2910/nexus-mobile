@@ -86,14 +86,7 @@ public enum PeopleDates {
             return Known(person: person, goesBy: ([p.name] + p.aliases + more.filter { !$0.hasPrefix("@") }).map { $0.trimmingCharacters(in: .whitespaces) })
         }
         let known: [[String]] = all.map(\.goesBy)
-        // (by exactly that name first, then the same person in other words: "Lopez" is "Mr Lopez")
-        func whose(_ name: String) -> Int? {
-            let n = name.trimmingCharacters(in: .whitespaces)
-            if n.isEmpty { return nil }
-            let low = n.lowercased()
-            return known.firstIndex { $0.contains { $0.lowercased() == low } }
-                ?? known.firstIndex { $0.contains { !$0.contains("@") && sameName($0, n) } }
-        }
+        func whose(_ name: String) -> Int? { Self.whose(name, known) }
         for (name, text) in brain.sorted(by: { $0.name < $1.name }) {
             guard let front = frontText(text) else { continue }
             let dates = read(front)
@@ -109,6 +102,16 @@ public enum PeopleDates {
             }
         }
         return all.map(\.person).filter { !$0.dates.isEmpty }
+    }
+
+    /// Which of these people `name` is, each by all they go by: exactly that name first, then the same person in other words
+    /// ("Lopez" is "Mr Lopez").
+    static func whose(_ name: String, _ known: [[String]]) -> Int? {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        if n.isEmpty { return nil }
+        let low = n.lowercased()
+        return known.firstIndex { $0.contains { $0.lowercased() == low } }
+            ?? known.firstIndex { $0.contains { !$0.contains("@") && sameName($0, n) } }
     }
 
     /// Whose page this is: their People page's id, else one of the names.

@@ -3,7 +3,7 @@ import Foundation
 /// The opened task's facts as quiet lines, one editor open at a time (the laptop's TaskPanel.tsx): which stand there, which wait
 /// under "More about it", and the words each says.
 public enum TaskFactLine: String, CaseIterable, Hashable, Sendable {
-    case plan, due, est, every, wait, sometime, remind, event, tags, from, email, someday
+    case plan, due, est, every, wait, ask, sometime, remind, event, tags, from, email, someday
 
     public var name: String {
         switch self {
@@ -12,6 +12,7 @@ public enum TaskFactLine: String, CaseIterable, Hashable, Sendable {
         case .est: return "Takes"
         case .every: return "Repeats"
         case .wait: return "Waiting on"
+        case .ask: return "Ask next time"
         case .sometime: return "Sometime"
         case .remind: return "Reminder"
         case .event: return "Event"
@@ -25,7 +26,7 @@ public enum TaskFactLine: String, CaseIterable, Hashable, Sendable {
     /// on every task, said or not
     public static let usual: [TaskFactLine] = [.plan, .due, .est, .every]
     /// can be given here, so it waits under More about it while it is empty; the others show only once the file has them
-    static let givable: Set<TaskFactLine> = [.wait, .sometime, .event, .tags, .someday]
+    static let givable: Set<TaskFactLine> = [.wait, .ask, .sometime, .event, .tags, .someday]
 
     /// The rare ones: a line of its own for one that says something, or that he is emptying right now (`open`); the rest under More.
     public static func rare(has: Set<TaskFactLine>, open: TaskFactLine?, more: Bool) -> (said: [TaskFactLine], rest: [TaskFactLine]) {

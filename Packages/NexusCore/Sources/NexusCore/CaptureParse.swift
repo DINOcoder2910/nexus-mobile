@@ -44,6 +44,8 @@ public struct CaptureFacts: Equatable {
     public var tags: [String] = []
     /// a week or a month instead of a day: "this week" is `week 2026-12-14` (Sometime.swift; the core reads it)
     public var sometime: String?
+    /// whom to ask it when you next meet them (AskNext.swift); nil from a core older than that
+    public var ask: String?
     public init() {}
 
     public var planEntries: [PlanEntry] { plan.compactMap { PlanEntry($0) } }
@@ -72,6 +74,8 @@ public struct CaptureFlag: Equatable {
 public struct CaptureSpan: Equatable {
     public enum Kind: String {
         case due, plan, time, dropped, est, key, every, waiting, tag
+        /// whom to ask it next time
+        case ask
         /// the #tag naming the workstream
         case ws
         /// a `;` that starts a subtask
@@ -220,6 +224,7 @@ public enum CaptureParse {
         if let e = v?["every"], let freq = e["freq"]?.string { f.every = CaptureRepeat(freq: freq, on: e["on"]?.string, from: e["from"]?.string) }
         f.tags = (v?["tags"]?.array ?? []).compactMap(\.string)
         f.sometime = v?["sometime"]?.string
+        f.ask = v?["ask"]?.string.flatMap { $0.isEmpty ? nil : $0 }
         return f
     }
 
@@ -449,7 +454,7 @@ extension CaptureParse {
 // MARK: - The preview's wording (capturechips.js)
 
 public struct CaptureChip: Equatable {
-    public enum Kind: String { case ws, due, dropped, plan, est, key, every, waiting, tag, subs }
+    public enum Kind: String { case ws, due, dropped, plan, est, key, every, waiting, ask, tag, subs }
     public var kind: Kind
     public var text: String
     /// the workstream chip: " from “phys”" for a guess, " this page" for the context's workstream, else ""
@@ -496,6 +501,7 @@ extension CaptureParse {
             out.append(CaptureChip(kind: .every, text: e.rule.rule(anchor: nil)?.words ?? "Repeats"))
         }
         if let w = f.waiting { out.append(CaptureChip(kind: .waiting, text: "waiting on " + w.on)) }
+        if let who = f.ask { out.append(CaptureChip(kind: .ask, text: AskNext.chip(who))) }
         for t in f.tags { out.append(CaptureChip(kind: .tag, text: "#" + t)) }
         let subs = p.subtasksToAdd.count
         if subs > 0 { out.append(CaptureChip(kind: .subs, text: subs == 1 ? "1 subtask" : "\(subs) subtasks")) }

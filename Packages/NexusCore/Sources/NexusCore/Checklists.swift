@@ -377,11 +377,12 @@ extension TaskEditor {
 
     /// A typed repeat, waiting on, #tags and week or month, written onto a task just made.
     private func extras(_ x: CaptureFacts, _ id: String, _ made: (String) throws -> (NexusTask, Snapshot), _ wrote: (Change) -> Void) throws {
-        guard x.every != nil || x.waiting != nil || !x.tags.isEmpty || x.sometime != nil else { return }
+        guard x.every != nil || x.waiting != nil || !x.tags.isEmpty || x.sometime != nil || x.ask != nil else { return }
         let (t, s) = try made(id)
         if let r = x.every { wrote(try setRepeat(t, Repeat(freq: r.freq, on: r.on.map { [$0] } ?? []), in: s)) }
         if let w = x.waiting { wrote(try setWaiting(t, on: w.on, since: w.since, in: s)) }
         if !x.tags.isEmpty { wrote(try setTags(t, x.tags, in: s)) }
         if let v = x.sometime { wrote(try setSometime(t, v, in: s)) }
+        if let who = x.ask { wrote(try setAsk(t, who, in: s)) }
     }
 }

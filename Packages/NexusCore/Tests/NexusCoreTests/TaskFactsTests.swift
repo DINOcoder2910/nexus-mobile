@@ -5,13 +5,13 @@ final class TaskFactsTests: XCTestCase {
     func testAnEmptyTaskKeepsTheRareOnesUnderMore() {
         let r = TaskFactLine.rare(has: [], open: nil, more: false)
         XCTAssertEqual(r.said, [])
-        XCTAssertEqual(r.rest, [.wait, .sometime, .event, .tags, .someday])
+        XCTAssertEqual(r.rest, [.wait, .ask, .sometime, .event, .tags, .someday])
     }
 
     func testWhatTheFileHasIsALine() {
         let r = TaskFactLine.rare(has: [.tags, .from, .wait, .remind], open: nil, more: true)
         XCTAssertEqual(r.said, [.wait, .remind, .tags, .from])
-        XCTAssertEqual(r.rest, [.sometime, .event, .someday])
+        XCTAssertEqual(r.rest, [.ask, .sometime, .event, .someday])
     }
 
     /// Its last tag taken off: the line stays while its editor is open. Opened under More it stays under More.

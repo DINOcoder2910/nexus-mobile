@@ -149,6 +149,13 @@ public struct TaskEditor {
         return try field(t, "sometime", value, in: s, message: words)
     }
 
+    /// whom to ask it when you next meet them (`ask: Papa`, AskNext.swift); nil or empty takes the key off
+    public func setAsk(_ t: NexusTask, _ who: String?, in s: Snapshot) throws -> Change {
+        let w: String = who?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if w.isEmpty { return try field(t, "ask", nil, in: s, message: "Not waiting to be asked: \(t.text)") }
+        return try field(t, "ask", YamlEdit.scalar(w), in: s, message: "\(AskNext.chip(w)): \(t.text)")
+    }
+
     /// its other places (`also: [robotics, theo-fenwick]`, one task several places): workstream ids, never its own home, each
     /// once; empty takes the key off
     public func setAlso(_ t: NexusTask, _ ids: [String], in s: Snapshot) throws -> Change {
