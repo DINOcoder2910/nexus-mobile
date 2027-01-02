@@ -25,6 +25,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestCallEvent") { callEvent() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
+        if MailFakeInvites.on { mailInvite(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMoney") { money(store) }
@@ -611,6 +612,16 @@ enum TestHooks {
             guard let id = made?["id"]?.string else { continue }
             _ = try? b.call("ideaSet", [("id", .string(id)), ("status", .string(status))], folder: root)
         }
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestMailInvite`: the task Mail's first pretend invitation clashes with (MailFakeInvites)
+    static func mailInvite(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let day = MailFakeInvites.day
+        let there = store.snapshot.tasks.values.contains { $0.title == MailFakeInvites.clash && !$0.done && $0.plannedDays.contains(day) }
+        if !there { _ = store.add(title: MailFakeInvites.clash, workstream: "physics-hl", plan: [PlanEntry(day: day, time: "16:30")], est: "1h") }
         store.reload()
         store.toast = nil
     }

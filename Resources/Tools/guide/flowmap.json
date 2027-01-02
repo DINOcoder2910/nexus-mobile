@@ -81,7 +81,7 @@
       "code": ["desktop/src/lens/Lens.tsx::'brainCapture'", "desktop/src/lens/Lens.tsx::claudeDo("] },
 
     { "id": "mail-task", "group": "From mail, chats and files", "devices": ["laptop", "iphone", "ipad"], "name": "Mail: Make a task, Wait for answer, Add to my plan", "reach": "an email's buttons, Needs reply on Home", "makes": "a task with the email as its source (or a Keep, an idea, a file saved to a class)", "lands": "by its words, else the Inbox", "ai": "", "undo": true, "inbox": "fallback",
-      "code": ["desktop/src/mail/Mail.tsx::'capture'", "Sources/Mail/MailView.swift::Add the task"] },
+      "code": ["desktop/src/mail/Mail.tsx::'capture'", "Sources/Mail/MailView.swift::Add the task", "Sources/Mail/MailInviteCard.swift::addToPlan"] },
     { "id": "drive-task", "group": "From mail, chats and files", "devices": ["laptop"], "name": "In Drive: Make a task from it, Attach to a task", "reach": "a Drive file's + on a class page (In Drive)", "makes": "a task in that class with the Drive file as its source, or the file added to one of its tasks", "lands": "the class", "ai": "", "undo": true, "inbox": "never",
       "code": ["desktop/src/screens/Drive.tsx::addTask("] },
     { "id": "school-mail", "group": "From mail, chats and files", "devices": ["laptop"], "name": "Mail › School: Make a task", "reach": "a school email", "makes": "a task", "lands": "by its words, else the Inbox", "ai": "", "undo": true, "inbox": "fallback",
