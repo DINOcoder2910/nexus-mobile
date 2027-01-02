@@ -835,14 +835,29 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_days(RustBuffer freq, RustBuffer
 int8_t uniffi_nexus_core_ffi_fn_func_repeat_falls(RustBuffer freq, RustBuffer on, RustBuffer until, RustBuffer anchor, RustBuffer day, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_FIRST
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_FIRST
+RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_first(RustBuffer freq, RustBuffer on, RustBuffer base, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_NEXT
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_NEXT
 RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_next(RustBuffer freq, RustBuffer on, RustBuffer until, RustBuffer anchor, RustBuffer from, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_STATE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_STATE
+RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_state(RustBuffer every, RustBuffer anchor, RustBuffer ticked, RustBuffer day, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_TICKED
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_TICKED
 RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_ticked(RustBuffer list, RustBuffer day, int8_t done, RustBuffer today, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_TICKED_LONG
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_TICKED_LONG
+RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_ticked_long(RustBuffer list, RustBuffer day, int8_t done, RustBuffer today, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SET_CLAUDE
@@ -1734,15 +1749,33 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_falls(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_FIRST
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_FIRST
+uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_first(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_NEXT
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_NEXT
 uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_next(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_STATE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_STATE
+uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_state(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_TICKED
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_TICKED
 uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_ticked(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_TICKED_LONG
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_TICKED_LONG
+uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_ticked_long(void
     
 );
 #endif
