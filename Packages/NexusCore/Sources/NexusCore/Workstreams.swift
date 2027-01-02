@@ -326,7 +326,7 @@ public struct WorkstreamEditor {
         let folder = group + "/" + id
         if exists(folder) { throw Failure.cannot("\(folder) already exists.") }
         let rel = folder + "/workstream.yaml"
-        let text = WorkstreamText.manifest(id: id, name: name, kind: kind, client: client)
+        let text = WorkstreamText.manifest(id: id, name: name, kind: kind, color: WorkstreamColor.forNew(in: group, of: s), client: client)
         try fm.createDirectory(at: url(folder), withIntermediateDirectories: true)
         try write(url(rel), text)
         var c = Change(file: rel, before: "", after: text, message: "Made \(name)")
