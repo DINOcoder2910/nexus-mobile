@@ -4396,6 +4396,7 @@
      "page/ClassToolsSheet",
      "page/EconHome",
      "page/EveningShutdownSheet",
+     "page/SpanishHome",
      "page/StudyToolHost",
      "screen/browser",
      "screen/examPage",
@@ -4530,6 +4531,7 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "page/ReviewView",
+     "page/SpanishHome",
      "page/StudyToolHost",
      "screen/claude",
      "screen/learn",
@@ -4753,12 +4755,20 @@
       "label": "Spanish Text Types List"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
      },
      {
       "to": "page/SpanishPaperView",
       "label": "Spanish Paper"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
      }
     ],
     "from": [
@@ -13649,6 +13659,7 @@
      "page/ClassToolsSheet",
      "page/EconHome",
      "page/EveningShutdownSheet",
+     "page/SpanishHome",
      "page/StudyToolHost",
      "screen/browser",
      "screen/examPage",
@@ -13783,6 +13794,7 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "page/ReviewView",
+     "page/SpanishHome",
      "page/StudyToolHost",
      "screen/claude",
      "screen/learn",
@@ -14009,12 +14021,20 @@
       "label": "Spanish Text Types List"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
      },
      {
       "to": "page/SpanishPaperView",
       "label": "Spanish Paper"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
      }
     ],
     "from": [
