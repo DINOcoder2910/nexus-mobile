@@ -66,6 +66,7 @@ final class LiveSession: LiveHands {
     func start(_ store: NexusStore) async {
         guard !on else { return }
         if TalkSession.shared.phase != .off { TalkSession.shared.stop() }
+        StudyWalkSession.shared.end()
         self.store = store
         on = true
         reply = ""; note = ""; problem = ""; held = ""

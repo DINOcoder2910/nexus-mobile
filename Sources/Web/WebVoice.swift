@@ -51,6 +51,7 @@ final class WebVoice: VoiceHands {
     func start(_ model: BrowserModel) async {
         guard !on else { return }
         if TalkSession.shared.phase != .off { TalkSession.shared.stop() }
+        StudyWalkSession.shared.end()
         on = true
         page = model
         steps = []; answer = ""; question = ""; problem = ""; sayings = []

@@ -87,6 +87,7 @@ public final class StudyWalk {
     public struct Subject: Equatable, Identifiable, Sendable {
         public var id, name: String
         public var count, minutes: Int
+        public init(id: String, name: String, count: Int, minutes: Int) { self.id = id; self.name = name; self.count = count; self.minutes = minutes }
     }
 
     public struct Pick: Equatable, Sendable {
@@ -167,6 +168,7 @@ public final class StudyWalk {
     public struct Summary: Equatable, Sendable {
         public var asked, right, minutes: Int
         public var again: [Missed]
+        public init(asked: Int = 0, right: Int = 0, minutes: Int = 0, again: [Missed] = []) { self.asked = asked; self.right = right; self.minutes = minutes; self.again = again }
     }
 
     public static let answerPause = 2.5
