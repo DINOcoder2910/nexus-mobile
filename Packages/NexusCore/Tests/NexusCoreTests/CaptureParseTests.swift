@@ -397,7 +397,7 @@ final class CaptureParseTests: XCTestCase {
     func testChips() {
         let (p, l) = L("beta hw sheet by fri on mon 30m! every week waiting on sam #x; a; b")
         XCTAssertEqual(CaptureParse.chips(p, landing: l, today: today).map { "\($0.kind.rawValue):\($0.text)" }, [
-            "ws:Beta class", "due:due Fri 30 Oct · in 2 days", "plan:on Mon 2 Nov", "est:30m", "key:★ key date", "every:weekly",
+            "ws:Beta class", "due:due Fri 30 Oct · in 2 days", "plan:on Mon 2 Nov", "est:30m", "key:★ key date", "every:Weekly",
             "waiting:waiting on sam", "tag:#x", "subs:2 subtasks",
         ])
         XCTAssertEqual(CaptureParse.chips(p, landing: l, today: today).first?.tail, " from “beta”")

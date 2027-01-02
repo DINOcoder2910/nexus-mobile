@@ -85,11 +85,11 @@ class TaskRepeatTests: XCTestCase {
         title.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 10), "the task didn't open")
         factLine("every", in: app)
-        says("  for ", "the opened task doesn't say the missed day")
+        says(" for ", "the opened task doesn't say the missed day")
         shot("repeat-missed-open-dark")
         let done = app.buttons["panel-tick"].firstMatch
         done.tap()
-        let waits = app.buttons.matching(identifier: "fact-every").matching(NSPredicate(format: "value CONTAINS '  for '")).firstMatch
+        let waits = app.buttons.matching(identifier: "fact-every").matching(NSPredicate(format: "value CONTAINS ' for '")).firstMatch
         XCTAssertTrue(waits.waitForNonExistence(timeout: 8), "ticked, the missed day still waits")
         done.tap()
         XCTAssertTrue(waits.waitForExistence(timeout: 8), "unticked, the missed day didn't come back")
