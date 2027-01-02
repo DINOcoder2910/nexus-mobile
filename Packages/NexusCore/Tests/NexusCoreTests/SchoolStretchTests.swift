@@ -73,7 +73,8 @@ final class SchoolStretchTests: XCTestCase {
         let due = #"{"applying":true,"round":"rd","research":{"rounds":{"rd":{"dl":"2027-01-06"}}}}"#
         XCTAssertEqual(try on(due), "2027-01-06")
         XCTAssertEqual(SchoolStretch.closesOn(try school(due), today: "2027-01-06"), "2027-01-06")
-        XCTAssertNil(SchoolStretch.closesOn(try school(due), today: "2027-01-07"))
+        XCTAssertEqual(SchoolStretch.closesOn(try school(due), today: "2027-01-07"), "2027-01-06")
+        XCTAssertNil(SchoolStretch.closesOn(try school(due), today: "2027-01-08"))
         XCTAssertNil(try on(#"{"applying":true,"applied":"2026-11-01"}"#))
         XCTAssertNil(try on(#"{"applying":true,"decision":{"result":"denied","at":"2026-12-15"}}"#))
         XCTAssertEqual(try on(#"{"applying":true,"decision":{"result":"admitted","at":"2026-12-15"}}"#), "2027-05-01")

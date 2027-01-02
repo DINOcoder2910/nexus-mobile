@@ -67,15 +67,16 @@ public enum SchoolStretch {
         return max(today, Days.add(AppsResults.decision(s.raw)?.at ?? AppsResults.resultsDay(s.raw)?.on ?? today, 7))
     }
 
-    /// The day still ahead that closes at the school: its deadline until it is sent, then, once he is in and has not said yes, the day
+    /// The day that closes at the school, still ahead or yesterday (it may not be over there: Zones.stillThere): its deadline until it is sent, then, once he is in and has not said yes, the day
     /// to reply by. Nil once that is over, and for a school he only considers.
     public static func closesOn(_ s: School, today: String) -> String? {
+        let since = Days.add(today, -1)
         switch phase(s) {
-        case .before: return s.deadline.flatMap { $0 >= today ? $0 : nil }
+        case .before: return s.deadline.flatMap { $0 >= since ? $0 : nil }
         case .answered:
             guard AppsResults.decision(s.raw)?.result == "admitted", committed(s) == nil else { return nil }
             let reply = replyDay(s, today: today)
-            return reply >= today ? reply : nil
+            return reply >= since ? reply : nil
         case .considering, .sent: return nil
         }
     }

@@ -146,6 +146,7 @@ struct SchoolCloses: View {
 
     private var words: String? {
         guard let day = SchoolStretch.closesOn(school, today: today), let zone = Zones.stateZone(state) ?? cal?.otherZone,
+              day >= today || Zones.stillThere(day: day, zone: zone),
               let w = Zones.closesWords(day: day, zone: zone, here: SecondHours.here) else { return nil }
         // the deadline stands right over it; the day to reply by may not
         return SchoolStretch.phase(school) == .answered ? "Reply by \(Days.label(day)): \(w)" : w

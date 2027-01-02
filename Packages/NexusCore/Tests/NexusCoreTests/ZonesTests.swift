@@ -85,6 +85,14 @@ final class ZonesTests: XCTestCase {
         XCTAssertFalse(Zones.sameClock("Mars/Olympus", "Mars/Olympus", day: "2027-01-06"))
     }
 
+    func testStillThere() {
+        // 1:30pm and 2:30pm on 6 January in Japan: 11:30pm on the 5th in New York, then half past midnight
+        func at(_ s: Double) -> Date { Date(timeIntervalSince1970: 1_799_209_800 + s) }
+        XCTAssertTrue(Zones.stillThere(day: "2027-01-05", zone: "America/New_York", now: at(0)))
+        XCTAssertFalse(Zones.stillThere(day: "2027-01-05", zone: "America/New_York", now: at(3600)))
+        XCTAssertFalse(Zones.stillThere(day: "2027-01-05", zone: "Mars/Olympus", now: at(0)))
+    }
+
     func testFind() {
         XCTAssertEqual(Zones.find("").count, Zones.places.count)
         XCTAssertEqual(Zones.find("india").map(\.zone), ["Asia/Kolkata"])

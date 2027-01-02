@@ -134,6 +134,12 @@ public enum Zones {
         return "11:59pm in \(placeName(zone)) is \(Days.label(c.day)), \(AppsResults.clockAp(c.time)) here"
     }
 
+    /// Is that day, over here, still going on there: a New York deadline is open until the next afternoon in Japan.
+    public static func stillThere(day: String, zone: String, now: Date = Date()) -> Bool {
+        guard let c = clock(now, zone: zone, from: day) else { return false }
+        return c.day <= day
+    }
+
     // MARK: its parts
 
     private static let epoch = "1970-01-01"
