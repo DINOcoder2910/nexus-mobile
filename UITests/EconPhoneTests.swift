@@ -31,8 +31,16 @@ final class EconPhoneTests: XCTestCase {
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
-            if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+        // Economics keeps its tabs and chapters over the list: a row scrolled under them counts as hittable, and the tap lands on a tab
+        let pinned = ["Diagrams", "econ-chapters"].map { app.buttons[$0].firstMatch }
+        var head: CGFloat { pinned.contains { !$0.exists } ? 0 : pinned.map { $0.frame.maxY }.max() ?? 0 }
+        while !(e.exists && e.isHittable && e.frame.minY >= head && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
+            if e.exists && head > 0 {
+                // by as much as it takes: a swipe jumps past it
+                let by = max(-260, min(260, (head + app.frame.height * 0.7) / 2 - e.frame.midY))
+                let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            } else if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
             sleep(1)
             tries += 1
         }

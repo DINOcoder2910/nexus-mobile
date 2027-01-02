@@ -162,6 +162,7 @@ class WorkshopTests: XCTestCase {
         let box = el("build-log-box")
         box.tap()
         box.typeText("Wheel fitted")
+        shot("log-typing")
         press("build-log-save", "Log it")
         XCTAssertTrue(el("toast-undo-log").waitForExistence(timeout: 30), "logged, with Undo")
         XCTAssertFalse(el("log-photo-waiting").exists, "it no longer waits")
