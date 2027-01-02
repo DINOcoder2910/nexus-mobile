@@ -220,6 +220,14 @@ final class SpanishPadTests: XCTestCase {
         el("spanish-all-skills").tap()
         sleep(2)
         shot("pad-spanish-skills")
+        // a skill with a lesson opens it in Learn (needs a core and a learn.html from a nexus that has learn/spanish)
+        let lesson = el("spanish-lesson-verb.imperfecto")
+        for _ in 0..<8 where !(lesson.exists && lesson.isHittable) { app.swipeUp(); sleep(1) }
+        XCTAssertTrue(lesson.isHittable, "the imperfect has no Lesson button")
+        lesson.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the lesson's page didn't open")
+        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'What it is for'")).firstMatch.waitForExistence(timeout: 20), "the imperfect lesson isn't there")
+        shot("pad-spanish-lesson")
     }
 
     /// A practice paper: Claude writes practice prompts (marked Claude's), one picked for each task, the clock, both written in exam
