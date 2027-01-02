@@ -1,15 +1,27 @@
+import CoreText
 import UIKit
 import NexusCore
 
 /// `-NexusTestRedPen` (UITests/RedPenPadTests, RedPenPhoneTests), with `-NexusTestBank`: Claude's marks are made up (BackendClaude asks
 /// here instead), and a photo of a made-up answer is ready in the photo sheet, as the simulator has no camera. Everything else is real:
-/// the shared backend reads the board, checks the reply and keeps the marked answer.
+/// the shared backend reads the board, checks the reply and keeps the marked answer. With `-NexusTestRedPenWords` the board's writing is two
+/// lines in letters, the first one not read and one word of the second wrong: a question mark, and a ring round that word alone.
 extension TestHooks {
     nonisolated static var redPen: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestRedPen") }
+
+    nonisolated static var redPenWords: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestRedPenWords") }
 
     /// Two marks, one of them lost: what the bank check's question 2 is worth.
     nonisolated static func redPenReply(_ system: String) -> String? {
         guard redPen, system.contains("markscheme"), system.contains("\"follows\"") || system.contains("carried forward") else { return nil }
+        if redPenWords {
+            return #"""
+            {"working": "checked", "answer": "strong acids ionise fully\nthe weak acid has more H+", "points": [
+              {"need": "M1: strong acids ionise fully", "of": 1, "got": 0, "unsure": true, "why": "The word after ionise is hard to read.", "line": 1},
+              {"need": "fewer H⁺ ions in the weak acid", "of": 1, "got": 0, "said": "more H+", "why": "It has less H⁺, as it ionises partly.", "wrong": "more", "line": 2}],
+             "reason": "careless", "note": "One line could not be read."}
+            """#
+        }
         return #"""
         {"working": "checked", "answer": "pH = 3.0\nstrong acids ionise fully", "points": [
           {"need": "M1: strong acids ionise fully", "of": 1, "got": 1, "said": "strong acids ionise fully", "line": 1},
@@ -54,7 +66,53 @@ extension TestHooks {
             try? FolderAccess.write(dir.appendingPathComponent("\(day)-09140000\(ago)-aaaa.yaml"), text + "\n")
         }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestRedPenBoard") else { return }
-        store.openBoard = .init(path: "notebooks/Bank check/Papers/08 Reactivity 3 — Acids and bases/Acids paper 2.board", focus: nil)
+        let rel = "notebooks/Bank check/Papers/08 Reactivity 3 — Acids and bases/Acids paper 2.board"
+        if redPenWords {
+            let board = store.folder.appendingPathComponent(rel, isDirectory: true)
+            if var c = try? BoardFiles.load(board) {
+                c.strokes = redPenLetters("strong acids ionise fully", at: CGPoint(x: 90, y: 215), "a") + redPenLetters("the weak acid has more H+", at: CGPoint(x: 90, y: 262), "b")
+                _ = try? BoardFiles.save(c, to: board, write: { u, t in try FolderAccess.write(u, t) })
+            }
+        }
+        store.openBoard = .init(path: rel, focus: nil)
+    }
+
+    /// Words as pen strokes, one for each outline of a letter, `at` the left end of the line they stand on.
+    @MainActor private static func redPenLetters(_ words: String, at: CGPoint, _ id: String) -> [BoardStroke] {
+        let font = UIFont(name: "Noteworthy-Light", size: 26) ?? .systemFont(ofSize: 26)
+        var out: [BoardStroke] = []
+        var x: CGFloat = at.x
+        for ch in words {
+            let wide: CGFloat = (String(ch) as NSString).size(withAttributes: [.font: font]).width
+            defer { x += wide + 1.5 }
+            var unit: [UniChar] = Array(String(ch).utf16)
+            var glyph: [CGGlyph] = [0]
+            guard ch != " ", CTFontGetGlyphsForCharacters(font as CTFont, &unit, &glyph, 1), let path = CTFontCreatePathForGlyph(font as CTFont, glyph[0], nil) else { continue }
+            var runs: [[CGPoint]] = []
+            path.applyWithBlock { e in
+                let p = e.pointee.points
+                let last: CGPoint = runs.last?.last ?? .zero
+                switch e.pointee.type {
+                case .moveToPoint: runs.append([p[0]])
+                case .addLineToPoint: runs[runs.count - 1].append(p[0])
+                case .addQuadCurveToPoint:
+                    let mid = CGPoint(x: (last.x + 2 * p[0].x + p[1].x) / 4, y: (last.y + 2 * p[0].y + p[1].y) / 4)
+                    runs[runs.count - 1] += [mid, p[1]]
+                case .addCurveToPoint:
+                    let mid = CGPoint(x: (last.x + 3 * p[0].x + 3 * p[1].x + p[2].x) / 8, y: (last.y + 3 * p[0].y + 3 * p[1].y + p[2].y) / 8)
+                    runs[runs.count - 1] += [mid, p[2]]
+                default: break
+                }
+            }
+            for r in runs where r.count > 2 {
+                var pts: [[Double]] = []
+                for (i, q) in (r + [r[0]]).enumerated() {
+                    pts.append([Double(x + q.x), Double(at.y - q.y), 1, 0, Double.pi / 2, Double(i) * 0.01, 1.4, 1.4, 1])
+                }
+                out.append(BoardStroke(id: "\(id)\(out.count)", ink: "com.apple.ink.pen", color: "#1F3A93FF", points: pts))
+            }
+        }
+        return out
     }
 
     /// A made-up answer on lined paper.
