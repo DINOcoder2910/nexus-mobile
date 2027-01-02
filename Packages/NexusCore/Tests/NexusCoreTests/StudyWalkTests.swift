@@ -396,4 +396,12 @@ final class StudyWalkTests: XCTestCase {
         XCTAssertNil(StudyWalk.Result(.null))
         XCTAssertTrue(result(true, true).right)
     }
+
+    func testAmount() {
+        XCTAssertEqual(StudyWalkWords.amount(342, minutes: 361), "342 questions, about 6 hours")
+        XCTAssertEqual(StudyWalkWords.amount(54, minutes: 61), "54 questions, about an hour")
+        XCTAssertEqual(StudyWalkWords.amount(12, minutes: 14), "12 questions, about 14 minutes")
+        XCTAssertEqual(StudyWalkWords.amount(1, minutes: 1), "1 question, about 1 minute")
+        XCTAssertEqual(StudyWalkWords.amount(1, minutes: 0), "1 question")
+    }
 }

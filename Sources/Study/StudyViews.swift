@@ -34,6 +34,7 @@ struct StudyHome: View {
                               icon: "rectangle.on.rectangle.angled")
                 } else {
                     StartStudyingRow(workstreamId: nil)
+                    StudyWalkRow()
                     if lib.hasDecks {
                         Text(lib.dueTotal == 0 ? "No cards due right now." : "\(lib.dueTotal) \(lib.dueTotal == 1 ? "card" : "cards") due.")
                             .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
@@ -67,6 +68,7 @@ struct StudyHome: View {
                 // one start for every subject (the laptop's Time / Finals way in): Nexus picks the subject
                 Section {
                     StartStudyingRow(workstreamId: nil)
+                    StudyWalkRow()
                 } header: {
                     HStack { SectionTitle(title: "Study now"); Spacer(); StudyBlockLengthMenu() }
                 } footer: {

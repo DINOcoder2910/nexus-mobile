@@ -116,6 +116,15 @@ public enum StudyWalkWords {
         return row[b.count]
     }
 
+    /// How much there is to ask: "342 questions, about 6 hours".
+    public static func amount(_ count: Int, minutes: Int) -> String {
+        let n = count == 1 ? "1 question" : "\(count) questions"
+        if minutes < 1 { return n }
+        if minutes < 55 { return n + ", about \(minutes == 1 ? "1 minute" : "\(minutes) minutes")" }
+        let hours = max(1, Int((Double(minutes) / 60).rounded()))
+        return n + ", about \(hours == 1 ? "an hour" : "\(hours) hours")"
+    }
+
     // MARK: his words with what earned a point
 
     /// A run of his words, and whether it earned a point.

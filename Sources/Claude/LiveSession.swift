@@ -317,16 +317,29 @@ struct LivePill: View {
 
     var body: some View {
         Group {
-            if l.on && !l.onPage { pill } else if !l.on && !l.problem.isEmpty { trouble }
+            if l.on && !l.onPage { pill } else if !l.on && !l.problem.isEmpty { trouble } else if StudyWalkPill.shows { glass { StudyWalkPill() } }
         }
         .frame(maxWidth: 480)
         .padding(.horizontal, 16)
         // over the iPhone's + and timer, and over the Undo bar when it shows
         .modifier(AboveUndoBar(rest: Device.isPhone ? 84 : 20, lifted: Device.isPhone ? 150 : 84))
         .animation(.snappy, value: l.on)
+        .animation(.snappy, value: StudyWalkPill.shows)
+    }
+
+    private func glass<C: View>(@ViewBuilder _ inside: () -> C) -> some View {
+        inside()
+            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
+            .glassLayer(RoundedRectangle(cornerRadius: 24, style: .continuous), solid: Kit.page)
+            .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private var pill: some View {
+        glass { lines }
+    }
+
+    private var lines: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let first = l.waiting.first { asks(first) } else if !l.reply.isEmpty { answered }
             HStack(spacing: 10) {
@@ -346,10 +359,6 @@ struct LivePill: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
-        .glassLayer(RoundedRectangle(cornerRadius: 24, style: .continuous), solid: Kit.page)
-        .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     @ViewBuilder private var words: some View {

@@ -35,6 +35,7 @@ extension Screen {
         case "messages": return .messages
         case "courses": return .courses
         case "exams": return .exams
+        case "studyWalk": return .studyWalk(classId ?? "")
         case "habits": return .habits
         case "sticky", "stickies": return .stickyNotes
         case "ias": return .ias

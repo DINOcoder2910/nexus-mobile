@@ -151,6 +151,7 @@ private struct StudyToolPage: View {
         case "maths-papers": MathsPrepHome(workstreamId: workstreamId)
         case "physics": PhysicsPaper1View(workstreamId: workstreamId)
         case "paper1": ChemPaper1View(workstreamId: workstreamId)
+        case "walk": StudyWalkView(workstreamId: workstreamId)
         case "mistakes": MistakesView(workstreamId: workstreamId)
         default: CramView(workstreamId: workstreamId)
         }
