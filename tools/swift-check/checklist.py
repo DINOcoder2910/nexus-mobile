@@ -2,7 +2,7 @@
 """The "Before you push" checklist in docs/ci-lessons.md stays short: every thread reads it before a push, and by Dec 28 2026 each
 failure's story had grown it from 13 KB to 61. `python3 tools/swift-check/checklist.py [<file>]`
 
-Fails over 14 KB (aim for 12). A story goes in its section below the checklist; only its rule, in one line, belongs here."""
+Fails over 14 KB. A story goes at the top of "Runs since Dec 28, newest first" below the checklist; only its rule, in one line, belongs here."""
 import os
 import re
 import sys
@@ -22,7 +22,7 @@ def main(path=FILE):
     if n is not None and n <= LIMIT:
         return 0
     print(f'{path}: ' + ('no "## Before you push" section' if n is None else
-          f'the "Before you push" checklist is {n / 1024:.1f} KB, over {LIMIT // 1024}: move stories to their section below it, merge rules'))
+          f'the "Before you push" checklist is {n / 1024:.1f} KB, over {LIMIT // 1024}: move run stories to "Runs since Dec 28, newest first" below it, merge rules'))
     # on GitHub it only says so: another branch's long checklist must not hold up a train (as prose.py does)
     return 0 if os.environ.get('GITHUB_ACTIONS') else 1
 

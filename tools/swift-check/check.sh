@@ -52,5 +52,5 @@ grep "$at" "$out/core.txt" | grep "in reasonable time" | sort -u | sed 's/ error
 # A thread that has written its iPad half would now wait hours for a Mac with its whole history. Its hooks don't run in the cloud and it
 # can't see its own size, so this says it here (nexus tools/queue-tip.mjs says the same once a laptop branch is queued).
 id=${CLAUDE_CODE_REMOTE_SESSION_ID#*_}
-[ $bad = 0 ] && [ -n "$id" ] && echo "Written and pushed? Hand over (message_coordinator: branch, what to check, left) and stop: one finishing thread takes the Mac runs. Your size now: list_events session_id=session_$id kinds=[\"assistant\"] limit=3, the last usage's cache_read + cache_creation; past about 150k hand over whatever is left too."
+[ $bad = 0 ] && [ -n "$id" ] && echo "Written and pushed? Hand over (message_coordinator: branch, what to check, left) and stop: one finishing thread takes the Mac runs. Waiting for a run yourself: subscribe_pr_activity plus a send_later every 50 minutes (the history is kept for 60). Your size now: list_events session_id=session_$id kinds=[\"assistant\"] limit=3, the last usage's cache_read + cache_creation; past about 150k hand over whatever is left too."
 exit $bad

@@ -4,11 +4,11 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 **Don't read this file whole** (it is long and every line stays in your context). Before pushing, read "Every push" below and the groups your change touches (`grep -n '^##' docs/ci-lessons.md` gives the lines). When a build or test fails, or a rule needs its reason, grep the lessons for the error's words, the class or the API name (`grep -n -i "<words>" docs/ci-lessons.md`) and read only the entries that match.
 
-**Adding a lesson:** the story (run, cause, fix) goes at the top of its section below, Compiling to Workflows. The checklist gets a line only when no rule there covers this kind of mistake: what to do, at most a few words of why, no dates or runs. Better, sharpen the rule that should have caught it. It stays under 12 KB: `tools/swift-check/checklist.py` (run by `check.sh`) fails over 14 KB.
+**Adding a lesson:** the story (run, cause, fix) goes at the top of "Runs since Dec 28, newest first", right below the checklist. The checklist gets a line only when no rule there covers this kind of mistake: what to do, at most a few words of why, no dates or runs. Better, sharpen the rule that should have caught it. It stays under 14 KB (nearly full: merge or sharpen rules to make room): `tools/swift-check/checklist.py` (run by `check.sh`) fails over that.
 
 ## Before you push
 
-"Every push", then only the groups your change touches.
+"Every push", then only the groups your change touches. A new run's story never goes here: it goes at the top of "Runs since Dec 28, newest first" below.
 
 ### Every push
 
@@ -18,6 +18,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A branch push only compiles. For UI tests put in the last commit's message `[ui]` (what the change needs), `[ui-only: ATests+BTests]` (iPhone twins come along) or `[ui-dark]` (Dark twins too). A green run whose "ui" job was skipped tested nothing.
 - `git diff --name-only origin/main` against "full" in tools/ui-pick/areas.json (`App.swift`, `Sidebar.swift`, Kit, Store ...): one line there runs every UI test (about 9 Mac hours). A default argument saves editing callers.
 - Never `[skip ci]` on a PR branch (the squash takes it to main: no build). `[preview]` only when he will install that branch.
+- Green isn't done: look at one picture of each changed page on each device, and find your new class in `ui-passed-N`. Start UI runs so they don't cross 0:00 to 4:00 UTC (the app's day starts at 4).
 
 ### Swift code
 
@@ -29,6 +30,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - No function reference with labels (`Type.init(a:b:)`) in tests: wrap it in a closure.
 - One stored property per `var` line in a struct with a memberwise init.
 - A scripted edit's anchor line occurs once (`grep -c`).
+- Never call a function on a view that isn't on screen (`Card(...).items(d)`): it has no `@Environment`, the app quits. Make it a view.
+- What a List's selection setter changes in that same List goes in `DispatchQueue.main.async` (else the app quits).
 
 ### A screen
 
@@ -55,6 +58,10 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - Speech voices and `AVSpeechSynthesizer` load off the main thread, never in `body`.
 - A new row at the top of a list (Planner, Ideas, Roadmap) pushes down what he and the tests look for: use a button in the head, the side column, or go below. A new sidebar row: check UITests' `reach(` and `Expand `.
 - Changed words on screen: grep UITests for the old ones, `CONTAINS` and bar titles too.
+- An id is used once on a page (grep it first), or `scrollTo` and tests find the other one. `.accessibilityIdentifier` goes before `.background`.
+- The iPad's number pad is a bubble, and the first press beside it only closes it: a form with a button uses `.numbersAndPunctuation`.
+- Measure a page's width from what it is given (`GeometryReader`), never from a ScrollView or what is in it: empty pages, freezes.
+- iOS hides bar buttons that don't fit behind a second ⋯: count the back arrow, put the rest in our ⋯. No `.contentMargins(.horizontal)` on a List: `NexusList`.
 
 ### Boards, PDFs and web pages
 
@@ -62,6 +69,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A scroll view of `UIControl`s overrides `touchesShouldCancel(in:)` to true. A canvas on a pushed page: the pop gestures `require(toFail:)` its own.
 - A web view: only one host at a time (`WebBox`); a working one out of sight is tiny and underneath, never `isHidden`; `:hover` rules in `@media (hover: hover)`; the first text box is loaded early (`RichEditor.prewarm`). WebKit lays out unlike Chromium: look at the pictures.
 - PDFKit drops keys it doesn't know on save: use `PdfAnnots` / `PdfFormPatch`. A missing member: `value(forAnnotationKey:)`. `characterBounds(at:)` skips the line breaks `string` has.
+- A theme or data sent to a web page before it has loaded is lost: send it again when it loads.
 
 ### UI tests
 
@@ -83,6 +91,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - Menus: a Menu that stays open closes by a tap at a point on the bar, not Escape. Edit menu: `app.tapEditMenuArrow()`; Select All only with nothing picked. An iPhone board's narrow bar: `board-more` first.
 - Expect the file's or backend's own words (case, whole titles), checked against the whole fixture. An iOS permission ask can cover taps: turn it off or answer springboard.
 - Wait for an element, never `sleep`.
+- Another class's leftovers (folds, files, modes) fail yours: start with `-NexusTestFresh`. An event a hook puts on the Calendar takes `Days.iso(Date())`.
+- A container with one thing in it shows only the outer id. Labels grow ("Tasks 5", "★ Physics"): BEGINSWITH or ENDSWITH. An iPhone keeps the page under a board in the tree: ask for the board's bar.
 
 ### NexusCore, shared rules and the Rust core
 
@@ -98,6 +108,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - Joined branches: run `core-tests.py` too; look for old tests brought back, lines of main's dropped, a second `case` of one command in `MailFake`.
 - A branch built on a train: merge the train's own tip first; when `git diff <train tip> origin/main` is empty, `git merge -s ours origin/main`.
 - After a first UI run, name the failed and never-run classes in `[ui-only: ...]` instead of `[ui]`.
+- After a join: `git diff origin/main --stat -- Resources` and keep the newest built file; a Rust core from a commit with every branch's commands; each branch's test classes in `[ui-only: ...]`.
 
 ### Workflows, and reading a failed run
 

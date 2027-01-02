@@ -34,6 +34,7 @@ class Checklist(unittest.TestCase):
         code, said = run(lessons('- a rule\n' * 2000))
         self.assertEqual(code, 1)
         self.assertIn('over 14', said)
+        self.assertIn('Runs since Dec 28', said)  # where the stories go
 
     def test_long_is_only_said_on_github(self):
         code, said = run(lessons('- a rule\n' * 2000), github=True)
