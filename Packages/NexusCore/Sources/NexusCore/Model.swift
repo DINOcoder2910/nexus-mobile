@@ -244,6 +244,21 @@ public enum WorkstreamColor {
         return best
     }
 
+    /// The order new courses and projects take the colours in; slate is last, as the Inbox is drawn in it.
+    static let forNew = ["blue", "green", "violet", "amber", "teal", "rose", "coral", "pink", "olive", "slate"]
+
+    /// The colour a new one in `group` gets when none was chosen (the laptop's core/src/disk.rs new_colour): the one fewest of those
+    /// not parked use, the first in `forNew` on a tie, slate counting as used once by the Inbox. None when its group has a colour.
+    public static func forNew(in group: String, of s: Snapshot) -> String? {
+        if s.groups.first(where: { $0.id == group })?.color != nil { return nil }
+        var used = ["slate": 1]
+        for w in s.workstreams.values where !w.parked {
+            let own = w.color ?? s.groups.first { $0.id == w.group }?.color
+            used[name(own) ?? "slate", default: 0] += 1
+        }
+        return forNew.min { used[$0, default: 0] < used[$1, default: 0] }
+    }
+
     public static func rgb(_ h: String) -> [Double]? {
         var s = h.hasPrefix("#") ? String(h.dropFirst()) : h
         if s.count == 3 { s = s.map { "\($0)\($0)" }.joined() }

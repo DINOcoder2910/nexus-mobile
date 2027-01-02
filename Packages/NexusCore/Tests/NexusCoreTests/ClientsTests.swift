@@ -122,7 +122,7 @@ final class ClientsTests: XCTestCase {
         let editor = WorkstreamEditor(root: data)
         XCTAssertNil(ClientProject.of(c, in: DataFolder.load(data)))
         let (_, id) = try editor.createProject(client: c.id, named: c.name, in: DataFolder.load(data))
-        XCTAssertEqual(DataFolder.text(data, "projects/northgate/workstream.yaml"), "id: northgate\nname: Northgate\nkind: project\nclient: northgate\nstatus: active\n")
+        XCTAssertEqual(DataFolder.text(data, "projects/northgate/workstream.yaml"), "id: northgate\nname: Northgate\nkind: project\ncolor: blue\nclient: northgate\nstatus: active\n")
         let s = DataFolder.load(data)
         XCTAssertEqual(ClientProject.of(c, in: s)?.id, id)
         XCTAssertThrowsError(try editor.createProject(client: c.id, named: c.name, in: s))
