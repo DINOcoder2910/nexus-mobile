@@ -23,7 +23,8 @@ class SecondZoneTests: XCTestCase {
     }
 
     private func calendar(_ mode: String, _ more: [String] = []) {
-        launch(["-calMode", mode] + more)
+        // none picked unless a test says so: a place an earlier test chose stays in the app's settings
+        launch(["-calMode", mode] + (more.contains("-calZone") ? more : ["-calZone", ""] + more))
         app.openPlace("calendar", "go-p-calendar")
         XCTAssertTrue(app.el("calendar-view").waitForExistence(timeout: 15), "the Calendar didn't open")
         sleep(1)
@@ -89,7 +90,7 @@ class SecondZoneTests: XCTestCase {
         XCTAssertTrue(line.label.hasSuffix("in New York") && line.label.contains(" to "), "not its start to end: \(line.label)")
         sleep(1)
         shot("event")
-        app.buttons["Done"].firstMatch.tap()
+        app.navigationBars["Event Details"].buttons["Done"].tap()
         XCTAssertTrue(line.waitForNonExistence(timeout: 8), "Done left the event")
 
         app.openPlace("settings", "go-p-settings")
