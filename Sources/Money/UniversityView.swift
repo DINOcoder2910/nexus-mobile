@@ -11,6 +11,8 @@ struct UniversityView: View {
     @Environment(\.space) private var space
     @Environment(\.horizontalSizeClass) private var across
     @Binding var side: MoneyView.Side
+    /// the month shown, which Spending has too; nil is this one
+    @Binding var month: String?
     /// opened to add spending: the iPhone's box has the cursor at once
     let adding: Bool
     @State private var page: UniMoney.Page?
@@ -28,7 +30,7 @@ struct UniversityView: View {
                 MoneySideSwitch(side: $side)
                 if let problem { ProblemNote(what: "Couldn’t read University money", details: problem, action: { Task { await load() } }) }
                 if let page {
-                    UniBudget(page: page, wide: wide, phone: phone, adding: adding, run: run)
+                    UniBudget(page: page, wide: wide, phone: phone, adding: adding, run: run, at: $month) { side = .spending }
                     if wide {
                         HStack(alignment: .top, spacing: 24) {
                             UniSchools(page: page, phone: phone, run: run).frame(maxWidth: .infinity, alignment: .topLeading)
@@ -150,7 +152,9 @@ private struct UniBudget: View {
     let adding: Bool
     let run: UniRun
     /// the month shown; nil is this one
-    @State private var at: String?
+    @Binding var at: String?
+    /// everything he spent, by month and trip (SpendingView)
+    let every: () -> Void
     @State private var line = ""
     @State private var yesterday = false
     @State private var saving = false
@@ -188,7 +192,7 @@ private struct UniBudget: View {
                     spending(m)
                 }
             }
-            .sheet(item: $changing) { e in UniEntrySheet(entry: e, page: page, run: run).environment(store) }
+            .sheet(item: $changing) { e in SpendSheet(start: SpendDraft(e), categories: page.all, trips: [], currencies: Spending.currencies(e.currency, nil)).environment(store) }
             .alert("A category of your own", isPresented: $naming) {
                 TextField("Its name", text: $name)
                 Button("Add") { add(category: name.trimmingCharacters(in: .whitespaces)) }
@@ -270,7 +274,7 @@ private struct UniBudget: View {
         typing = false
         Task {
             // words it can't read stay in the box, and the bar says how to write them
-            if await run("uniSpend", args) { line = ""; yesterday = false; at = nil }
+            if await run("uniSpend", args + [("rates", Spending.rates(TravelRates.shared.now))]) { line = ""; yesterday = false; at = nil }
             saving = false
         }
     }
@@ -387,6 +391,15 @@ private struct UniBudget: View {
                     .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted).padding(.horizontal, edge).frame(minHeight: 44)
                     .accessibilityIdentifier("uni-list-all")
             }
+            Button(action: every) {
+                HStack(spacing: 6) {
+                    Text("All spending, by month and trip")
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                }
+                .font(.nx(.subheadline)).foregroundStyle(Kit.muted).padding(.horizontal, edge).frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("uni-to-spending")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardOffPhone(phone)
@@ -420,74 +433,6 @@ private struct UniBudget: View {
         .padding(.horizontal, edge).padding(.vertical, 8)
         .frame(minHeight: 52)
         .contentShape(Rectangle())
-    }
-}
-
-/// Something he spent, changed or taken away.
-private struct UniEntrySheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let entry: UniMoney.Entry
-    let page: UniMoney.Page
-    let run: UniRun
-    @State private var what: String
-    @State private var amount: String
-    @State private var category: String
-    @State private var day: Date
-    @State private var saving = false
-
-    init(entry: UniMoney.Entry, page: UniMoney.Page, run: @escaping UniRun) {
-        self.entry = entry; self.page = page; self.run = run
-        _what = State(initialValue: entry.what)
-        _amount = State(initialValue: UniMoney.money(entry.amount, entry.currency))
-        _category = State(initialValue: entry.category.isEmpty ? "other" : entry.category)
-        _day = State(initialValue: Days.date(entry.date) ?? Date())
-    }
-
-    private var typed: (Double, String)? {
-        if case .amount(let n, let c) = UniMoney.typed(amount, entry.currency), n > 0 { return (n, c) }
-        return nil
-    }
-    /// the categories, with this entry's own even when it is on no list any more
-    private var choices: [UniMoney.Category] {
-        page.all.contains { $0.id == category } ? page.all : page.all + [UniMoney.Category(id: category, name: page.name(of: category))]
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    LabeledContent("What") { TextField("Lunch", text: $what).multilineTextAlignment(.trailing).accessibilityIdentifier("uni-e-what") }
-                    LabeledContent("Amount") { TextField("12.50", text: $amount).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing).accessibilityIdentifier("uni-e-amount") }
-                    Picker("Category", selection: $category) { ForEach(choices) { Text($0.name).tag($0.id) } }.accessibilityIdentifier("uni-e-category")
-                    DatePicker("Day", selection: $day, displayedComponents: .date)
-                } footer: { if typed == nil { Text("The amount is a number above 0, with $ or ₹ in front if you like.") } }
-                Section { Button("Take it away", role: .destructive) { send([("gone", .bool(true))]) }.accessibilityIdentifier("uni-e-gone") }
-            }
-            .navigationTitle("Change what you spent")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(typed == nil || saving).accessibilityIdentifier("uni-e-save") }
-            }
-        }
-        .presentationDetents([.height(500), .large])   // (tall enough for Take it away, which .medium hid on the iPad)
-    }
-
-    private func save() {
-        guard let (n, cur) = typed else { return }
-        send([("what", .string(what)), ("amount", .number(n)), ("currency", .string(cur)), ("category", .string(category)), ("date", .string(Self.iso(day)))])
-    }
-    /// the day as the calendar shows it (Days.iso would put the small hours on the day before)
-    private static func iso(_ d: Date) -> String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
-        return String(format: "%04d-%02d-%02d", c.year ?? 2000, c.month ?? 1, c.day ?? 1)
-    }
-    private func send(_ args: [(String, JSONValue)]) {
-        saving = true
-        Task {
-            if await run("uniSpend", [("id", .string(entry.id))] + args) { dismiss() }
-            saving = false
-        }
     }
 }
 

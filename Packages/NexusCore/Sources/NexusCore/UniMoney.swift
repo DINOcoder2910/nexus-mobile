@@ -216,7 +216,7 @@ public enum UniMoney {
         let low = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if low.isEmpty { return .none }
         var cur = currency, rest = low
-        for (sign, code) in [("₹", "INR"), ("inr", "INR"), ("rs.", "INR"), ("rs", "INR"), ("$", "USD"), ("usd", "USD"), ("€", "EUR"), ("eur", "EUR"), ("£", "GBP"), ("gbp", "GBP")] where rest.contains(sign) {
+        for (sign, code) in [("₹", "INR"), ("inr", "INR"), ("rs.", "INR"), ("rs", "INR"), ("$", "USD"), ("usd", "USD"), ("€", "EUR"), ("eur", "EUR"), ("£", "GBP"), ("gbp", "GBP"), ("¥", "JPY"), ("円", "JPY"), ("jpy", "JPY"), ("yen", "JPY")] where rest.contains(sign) {
             cur = code
             rest = rest.replacingOccurrences(of: sign, with: "")
         }

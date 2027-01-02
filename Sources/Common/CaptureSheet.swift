@@ -76,6 +76,11 @@ struct CaptureSheet: View {
     /// was read from
     @State private var stretch: StretchLine?
     @State private var stretchFor = ""
+    /// The line as money spent ("lunch 1200 yen"), read with it: logged in Money › Spending, not made a task (Sources/Money/SpendIn.swift)
+    @State private var spend: Spending.Reading?
+    /// the photo as a receipt, in Spending's form
+    @State private var receipt: SpendDraft?
+    @State private var spendPage: Spending.Page?
     /// the box opens with the caret in it, which also brings it up from under the keyboard and the box at the sheet's foot
     @State private var fixFocused = false
     struct ProjChip: Identifiable, Equatable { let id: String; let name: String; let last: String }
@@ -147,6 +152,8 @@ struct CaptureSheet: View {
     private var lineWords: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
     /// what it will plan, once the line is read
     private var planning: StretchLine? { canStretch && stretchFor == lineWords ? stretch : nil }
+    /// what it will log, once the line is read
+    private var spending: Spending.Reading? { canStretch && stretchFor == lineWords ? spend : nil }
     private var canAdd: Bool { toWallet || isNote || (parsed.kind == .task && parsed.ok) }
 
     /// Task | Idea, over the card
@@ -176,9 +183,47 @@ struct CaptureSheet: View {
         .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
     }
 
+    private func spendCard(_ r: Spending.Reading) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Spending.words(r)).font(.nx(size: 18, .semibold)).foregroundStyle(Kit.ink).monospacedDigit()
+                .accessibilityIdentifier("capture-spend")
+            Text("Logged in Money › Spending. Pick Task to make it a task.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Kit.page, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Kit.line))
+        .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
+    }
+
+    private func addSpend(_ words: String) {
+        saving = true
+        let said: String = spending.map { Spending.words($0) } ?? words
+        Task { @MainActor in
+            let done: Bool = await SpendIn.log(words, store, leave: { dismiss() })
+            saving = false
+            guard done else { return }
+            added.append(said)
+            title = ""
+            focused = true
+        }
+    }
+
+    /// The photo is a receipt: read on this device and put in Spending's form, with the lists its pickers need.
+    private func openReceipt(_ img: UIImage) {
+        let folder = store.folder
+        Task { @MainActor in
+            let v = await Task.detached(priority: .userInitiated) { try? SharedBackend.shared.call("spending", [], folder: folder) }.value
+            spendPage = v.flatMap { Spending.page($0) }
+            receipt = SpendDraft(picture: img, today: store.today)
+        }
+    }
+
     private func readStretch(_ words: String) async {
         let found: StretchLine? = await StretchBoard.line(words, store)
+        let paid: Spending.Reading? = await SpendIn.read(.capture, words, store)
         guard words == lineWords else { return }
+        spend = paid
         stretch = found
         stretchFor = words
     }
@@ -226,6 +271,11 @@ struct CaptureSheet: View {
                     }
                 }
                 .accessibilityIdentifier("capture-photo")
+                if more.isEmpty && store.snapshot.isDataFolder && start.recording == nil && !toWallet {
+                    Button { openReceipt(photo) } label: { Label("It’s a receipt", systemImage: "yensign.circle").frame(minHeight: 30) }
+                        .softButton()
+                        .accessibilityIdentifier("capture-receipt")
+                }
             }
             if toWallet {
                 Text("Locked at once, and kept nowhere else. Claude doesn’t see it.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
@@ -328,6 +378,13 @@ struct CaptureSheet: View {
                 if !Task.isCancelled && canStretch && wallet == .no { await readStretch(lineWords) }
             }
             .photosPicker(isPresented: $library, selection: $photoItems, maxSelectionCount: 30, matching: .images)
+            .sheet(item: $receipt) { d in
+                SpendSheet(start: d, categories: spendPage?.categories ?? [], trips: spendPage?.trips ?? [], currencies: Spending.currencies("", spendPage)) {
+                    photo = nil
+                    added.append("The receipt, in Spending")
+                }
+                .environment(store)
+            }
             .walletCovered(toWallet)
             .walletAsk($walletAsk) { yes in
                 if yes { keepInWallet(lineWords) } else { walletNo = title; addIt() }
@@ -358,7 +415,7 @@ struct CaptureSheet: View {
                 ScrollViewReader { slide in
                 VStack(alignment: .leading, spacing: 14) {
                     if canIdea && !toWallet && start.recording == nil && (!title.isEmpty || photo != nil) { kindSwitch }
-                    if toWallet { ideaCard } else if let planning { stretchCard(planning) } else if isNote { ideaCard } else {
+                    if toWallet { ideaCard } else if let spending { spendCard(spending) } else if let planning { stretchCard(planning) } else if isNote { ideaCard } else {
                         card
                         fields
                     }
@@ -1098,6 +1155,7 @@ struct CaptureSheet: View {
             saving = true
             Task { @MainActor in
                 let found: StretchLine? = await StretchBoard.line(words, store)
+                spend = await SpendIn.read(.capture, words, store)
                 saving = false
                 stretch = found
                 stretchFor = words
@@ -1110,6 +1168,7 @@ struct CaptureSheet: View {
         if let f = filedOut { added.append(contentsOf: f.filed) }
         filedOut = nil
         fixing = false
+        if spending != nil, (claudeAsk ?? "").isEmpty { addSpend(words); return }
         if let s = planning, (claudeAsk ?? "").isEmpty { addStretch(s); return }
         if let p = proj { addToProject(p); return }
         if isSort { addSort(); return }

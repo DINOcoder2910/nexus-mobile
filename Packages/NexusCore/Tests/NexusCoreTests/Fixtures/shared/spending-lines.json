@@ -1,0 +1,42 @@
+{
+  "about": "Spending typed as a line (Jan 2 2027; core/src/unimoney.rs read_line and guess, core/src/spending.rs). `lines`: what a line reads as (no `date`: today; `currency` null: none was written, so the trip's or the usual one is taken; `bad`: no amount in it). The amount is the one with a currency beside it, else a number at the front, else the last number. `spent`: a captured line that is clearly money spent, so it is logged; `tasks`: one that stays a task. `worth`: an amount in the home currency at `rates` (units per 1 USD), null when a rate is missing.",
+  "today": "2027-01-02",
+  "rates": { "day": "2027-01-02", "rates": { "USD": 1, "INR": 93.5, "JPY": 162.5, "EUR": 0.9366, "AED": 3.6725, "KRW": 1450 } },
+  "lines": [
+    { "in": "lunch 1200 yen", "amount": 1200, "currency": "JPY", "what": "lunch", "category": "food" },
+    { "in": "1200 yen lunch", "amount": 1200, "currency": "JPY", "what": "lunch", "category": "food" },
+    { "in": "¥1,200 ramen yesterday", "amount": 1200, "currency": "JPY", "what": "ramen", "date": "2027-01-01", "category": "food" },
+    { "in": "ラーメン 1200円", "amount": 1200, "currency": "JPY", "what": "ラーメン", "category": "food" },
+    { "in": "￥１，２００ ramen", "amount": 1200, "currency": "JPY", "what": "ramen", "category": "food" },
+    { "in": "1.2k yen dinner in Kyoto", "amount": 1200, "currency": "JPY", "what": "dinner in Kyoto", "category": "food" },
+    { "in": "2k yen taxi", "amount": 2000, "currency": "JPY", "what": "taxi", "category": "transport" },
+    { "in": "taxi to the airport aed 85", "amount": 85, "currency": "AED", "what": "taxi to the airport", "category": "travel" },
+    { "in": "85 dirhams cab", "amount": 85, "currency": "AED", "what": "cab", "category": "transport" },
+    { "in": "15000 won bbq dinner", "amount": 15000, "currency": "KRW", "what": "bbq dinner", "category": "food" },
+    { "in": "40 hong kong dollars tram", "amount": 40, "currency": "HKD", "what": "tram", "category": "transport" },
+    { "in": "hk$40 tram", "amount": 40, "currency": "HKD", "what": "tram", "category": "transport" },
+    { "in": "500rs auto", "amount": 500, "currency": "INR", "what": "auto", "category": "transport" },
+    { "in": "rs.500 auto", "amount": 500, "currency": "INR", "what": "auto", "category": "transport" },
+    { "in": "2 coffees 900 yen", "amount": 900, "currency": "JPY", "what": "2 coffees", "category": "food" },
+    { "in": "museum tickets €18.50 2026-12-30", "amount": 18.5, "currency": "EUR", "what": "museum tickets", "date": "2026-12-30", "category": "fun" },
+    { "in": "20 PEN ceviche", "amount": 20, "currency": "PEN", "what": "ceviche", "category": "other" },
+    { "in": "2 pen", "amount": 2, "currency": null, "what": "pen", "category": "books" },
+    { "in": "rent 12k", "amount": 12000, "currency": null, "what": "rent", "category": "rent" },
+    { "in": "10k run shoes 80", "amount": 80, "currency": null, "what": "10k run shoes", "category": "clothes" },
+    { "in": "12.50 lunch", "amount": 12.5, "currency": null, "what": "lunch", "category": "food" },
+    { "in": "500 for laundry", "amount": 500, "currency": null, "what": "laundry", "category": "home" },
+    { "in": "lunch", "bad": true },
+    { "in": "yen", "bad": true },
+    { "in": "0 yen lunch", "bad": true }
+  ],
+  "spent": ["lunch 1200 yen", "¥1,200 ramen yesterday", "1200円 ラーメン", "₹300 auto", "coffee $4.50", "taxi to the airport 3000 yen", "dinner with Sam 2500 yen", "groceries 800 rs 2027-01-01", "museum ticket €18", "book 400 yen"],
+  "tasks": ["book flight ₹40,000", "buy milk ¥200", "pay Sam 500 rs", "send Sam 500 rs for lunch", "return shoes $40", "owe Sam ₹300 for dinner", "lunch 1200", "1000 yen", "lunch", "lunch 1200 yen tomorrow", "dinner friday 2000 yen", "taxi 3000 yen 5pm",
+    "is lunch under 1200 yen", "lunch 1200 yen?", "idea: lunch 1200 yen", "lunch 1200 yen or 1500 yen", "zorb 500 yen", "find a hotel under ¥9000", "get groceries 500 rs", "lunch 1200 yen 2027-01-09", "essay on food prices in Japan 500 yen a day"],
+  "worth": [
+    { "amount": 1200, "from": "JPY", "home": "INR", "value": 690.46 },
+    { "amount": 1000, "from": "INR", "home": "JPY", "value": 1738 },
+    { "amount": 20, "from": "USD", "home": "INR", "value": 1870 },
+    { "amount": 20, "from": "THB", "home": "INR", "value": null },
+    { "amount": 20, "from": "INR", "home": "INR", "value": null }
+  ]
+}
