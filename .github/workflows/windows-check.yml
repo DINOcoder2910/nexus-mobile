@@ -41,3 +41,4 @@ jobs:
         if: always()
         with: { name: out, path: "${{ runner.temp }}/w/out.bin", retention-days: 1 }
 # second run: the windows only
+# third run: final files
