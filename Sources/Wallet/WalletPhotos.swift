@@ -162,7 +162,8 @@ struct WalletCloseButton: View {
     }
 }
 
-private struct WalletZoom: UIViewRepresentable {
+/// A photo to pinch or double tap (a receipt's page has it too, Sources/Money/SpendIn.swift).
+struct WalletZoom: UIViewRepresentable {
     let picture: UIImage
 
     func makeCoordinator() -> Side { Side() }

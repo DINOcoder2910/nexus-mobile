@@ -39,6 +39,50 @@ extension TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestSpending` (SpendingTests, with -NexusTestTravel's fixed rates): a trip to Japan he is on, five things bought and one
+    /// of the month before. Every name and amount is made up.
+    static func spending(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        func d(_ n: Int) -> String { Days.add(store.today, n) }
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("income/receipts"))
+        try? FolderAccess.write(store.folder.appendingPathComponent(Spending.trips), """
+            trips:
+              - {id: japan, name: Japan, start: \(d(-3)), end: \(d(7)), currency: JPY}
+
+            """)
+        try? FolderAccess.write(store.folder.appendingPathComponent(UniMoney.file), """
+            spending:
+              - {id: p1, date: \(d(-45)), amount: 640, currency: INR, what: cinema, category: fun}
+              - {id: p2, date: \(d(-2)), amount: 3200, currency: JPY, what: train pass, category: transport, trip: japan, worth: {amount: 1841.23, currency: INR, day: \(d(-2))}}
+              - {id: p3, date: \(d(-1)), amount: 980, currency: JPY, what: ramen, category: food, trip: japan, worth: {amount: 563.88, currency: INR, day: \(d(-1))}}
+              - {id: p4, date: \(d(-1)), amount: 1500, currency: JPY, what: museum, category: fun, trip: japan, worth: {amount: 863.08, currency: INR, day: \(d(-1))}}
+              - {id: p5, date: \(store.today), amount: 450, currency: JPY, what: tea, category: food, trip: japan, worth: {amount: 258.92, currency: INR, day: \(store.today)}}
+
+            """)
+        SharedBackend.shared.changed(nil)
+        store.reload()
+    }
+
+    /// A made-up receipt's words, in place of what Vision would read (`-NexusTestReceipt`); nil outside the test.
+    static var receiptText: String? {
+        guard ProcessInfo.processInfo.arguments.contains("-NexusTestReceipt") else { return nil }
+        let day = Days.today().split(separator: "-").map(String.init)
+        return "喫茶 かぜまち\n\(day[0])年\(Int(day[1]) ?? 1)月\(Int(day[2]) ?? 1)日 12:41\nブレンドコーヒー ¥550\nチーズケーキ ¥650\n小計 ¥1,200\n合計 ¥1,200\nお預り ¥2,000\nお釣り ¥800"
+    }
+
+    /// the same receipt as a picture
+    static func receiptPicture() -> UIImage {
+        let size = CGSize(width: 600, height: 800)
+        return UIGraphicsImageRenderer(size: size).image { c in
+            UIColor(white: 0.96, alpha: 1).setFill()
+            c.fill(CGRect(origin: .zero, size: size))
+            let style: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 34), .foregroundColor: UIColor.black]
+            for (i, l) in (receiptText ?? "").split(separator: "\n").enumerated() {
+                (String(l) as NSString).draw(at: CGPoint(x: 50, y: 60 + CGFloat(i) * 78), withAttributes: style)
+            }
+        }
+    }
+
     /// `-NexusTestMoney`: sample data with fourteen money streams on every verdict: some Claude's, one waiting on others, three without
     /// a next step, one paused, two gone quiet, one cut (MoneyTests.testWithStreams).
     /// `-NexusTestMoney`: sample data with fifteen money streams on every verdict: some Claude's, one waiting on others, four without

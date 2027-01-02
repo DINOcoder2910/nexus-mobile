@@ -30,6 +30,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMoney") { money(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaying") { paying(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestUniversity") { university(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSpending") { spending(store) }
         if SyllabusDemo.active { ownCourses(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTaught") { taughtCourses(store) }
         if billsSample { bills(store) }

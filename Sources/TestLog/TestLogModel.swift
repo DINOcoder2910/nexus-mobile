@@ -79,11 +79,11 @@ final class TestLogModel {
 
 /// Photos for a try: whatever the camera or the library gives (HEIC too) as an upright JPEG, at most 2400 px on its long side.
 enum TestLogPhotos {
-    nonisolated static func jpeg(_ img: UIImage) -> Data? {
+    nonisolated static func jpeg(_ img: UIImage, most: CGFloat = 2400) -> Data? {
         let w: CGFloat = img.size.width * img.scale, h: CGFloat = img.size.height * img.scale
         let side: CGFloat = Swift.max(w, h)
         guard side > 0 else { return nil }
-        let k: CGFloat = side > 2400 ? 2400 / side : 1
+        let k: CGFloat = side > most ? most / side : 1
         let size = CGSize(width: (w * k).rounded(), height: (h * k).rounded())
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

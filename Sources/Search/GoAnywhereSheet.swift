@@ -55,6 +55,9 @@ struct GoAnywhereSheet: View {
     /// Capture's place prefix ("columbia P1 idea …"): the laptop's `captureAim`, read by the shared backend for the line in the box
     @State private var aim: AimRead?
     @State private var aimFor = ""
+    /// the line as money spent ("lunch 1200 yen"), and the line it was read from
+    @State private var spend: Spending.Reading?
+    @State private var spendFor = ""
     @FocusState private var focused: Bool
     /// the Claude chip in Capture and Tasks (nil: none): what Claude should do with what the line makes
     @State private var claudeAsk: String?
@@ -101,6 +104,8 @@ struct GoAnywhereSheet: View {
         case claudeDo(String)
         /// keep the line in the Brain at the place its first words name (the laptop's `captureAimFile`)
         case fileAim(String)
+        /// "lunch 1200 yen": logged in Money › Spending (SpendIn)
+        case logSpend(String)
         case tick(String)
         case startTimer(String, Int?, String?)
         case startTaskTimer(String, Int?)
@@ -216,6 +221,7 @@ struct GoAnywhereSheet: View {
         .task(id: query) { await searchMail() }
         .task(id: "in:" + query) { await searchInside() }
         .task(id: "aim:" + query) { await readAim() }
+        .task(id: "spend:" + query) { await readSpend() }
         .task(id: "lk:" + query) { await searchLinked() }
         .onChange(of: query) { _, now in hi = 0; tools.typed(feature == nil ? now : "") }
         .onDisappear { tools.left() }
@@ -540,6 +546,7 @@ struct GoAnywhereSheet: View {
         case .addIdea: return "go-fx-idea"
         case .claudeDo: return "go-fx-claude"
         case .fileAim: return "go-fx-aim"
+        case .logSpend: return "go-log-spend"
         case .tick: return "go-fx-tick"
         case .startTimer, .startTaskTimer: return "go-fx-start"
         case .stopTimer: return "go-fx-stop"
@@ -644,6 +651,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
+        if s.isDataFolder { place("spending", "Spending", "yensign.circle", .spending, sub: "what you spent, by month and by trip, and receipts", also: "money spend spent expense expenses receipt receipts trip trips cost") }
         if s.isDataFolder { place("paying", "What I pay for", "creditcard", .paying, sub: "subscriptions, free trials, what charges next", also: "money subscription subscriptions trial trials renew renewal cancel bills paying") }
         if s.isDataFolder { place("invoices", "Invoices", "doc.text", .invoices, sub: "quotes and invoices, what is unpaid, what is late", also: "money invoice quote quotes bill bills client paid unpaid") }
         if s.isDataFolder { place("budget", "University budget", "chart.pie", .budget, sub: "add what you spent, the month, what each school costs", also: "money spend spending spent expense university cost offers pays") }
@@ -747,6 +755,7 @@ struct GoAnywhereSheet: View {
         out.append(contentsOf: tooled)
         // an amount of money ("1000 yen"): what it is in the other currency
         out.append(contentsOf: tools.money(q))
+        if let row = spendRow(q) { out.append(row) }
         // a feature's name: first, for Tab (or a tap) to go into it
         if let f = GoAnywhere.feature(q) {
             out.append(Item(id: "tab:" + f.rawValue, title: f.verb, sub: (Device.isPhone ? "tap, then type: " : "Tab, then type: ") + f.hint.lowercased(),
@@ -1312,6 +1321,7 @@ struct GoAnywhereSheet: View {
             let made: String? = addTask(line)
             if let a = asked { handToClaude(a, made: made) }
         case .fileAim(let line): fileAim(line)
+        case .logSpend(let line): Task { [store] in _ = await SpendIn.log(line, store) }
         case .addIdea(let text):
             let said = Ideas.captureKind(text, hasFacts: false)
             let words: String = said.kind == "idea" ? said.text : text
@@ -1452,6 +1462,23 @@ struct GoAnywhereSheet: View {
         }
     }
 
+    /// "lunch 1200 yen" as it would be logged, for Go anywhere and its Capture; nothing for a task or a bare amount.
+    private func readSpend() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard feature == nil || feature == .capture, q.count >= 4, q.contains(where: \.isNumber) else { spend = nil; spendFor = ""; return }
+        try? await Task.sleep(for: .milliseconds(120))
+        if Task.isCancelled { return }
+        let found = await SpendIn.read(.capture, q, store)
+        if Task.isCancelled { return }
+        spend = found
+        spendFor = q
+    }
+
+    private func spendRow(_ q: String) -> Item? {
+        guard store.snapshot.readOnlyReason == nil, let r = spend, spendFor == q.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        return Item(id: "spend:log", title: "Log it in Spending", sub: Spending.words(r), icon: "yensign.circle", head: "Spending", act: .logSpend(q))
+    }
+
     /// The place a Capture line starts with, read by the laptop's own backend (aim.rs) a moment after typing stops; nothing on a
     /// core without it (the call fails and the rows stay task and idea).
     private func readAim() async {
@@ -1544,6 +1571,7 @@ struct GoAnywhereSheet: View {
         case .capture:
             // a line that starts with a place ("columbia P1 idea", "essay idea", "columbia sources") goes there and nowhere else
             // (a line that says "task:" or "idea:" stays that, whatever days it names)
+            if let row = spendRow(q), !Ideas.captureKind(q, hasFacts: false).said { out.append(row) }
             if writable, let a = aim, aimFor == q, let line = a.stretch, !Ideas.captureKind(q, hasFacts: false).said {
                 out.append(Item(id: "fx:aim", title: line.words, sub: a.placed, icon: "calendar.day.timeline.left", act: .fileAim(q)))
                 break
