@@ -431,6 +431,10 @@
       "label": "Learn"
      },
      {
+      "to": "page/MarkedPage",
+      "label": "Marked"
+     },
+     {
       "to": "page/MathsPrepHome",
       "label": "Maths Prep Home"
      },
@@ -813,6 +817,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/MarkedPage",
+      "label": "Marked"
      },
      {
       "to": "page/MathsPrepHome",
@@ -1444,6 +1452,10 @@
       "label": "Recording How"
      },
      {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
      },
@@ -1967,6 +1979,10 @@
       "label": "Physics Paper1"
      },
      {
+      "to": "page/MarkedPage",
+      "label": "Marked"
+     },
+     {
       "to": "page/MathsPrepHome",
       "label": "Maths Prep Home"
      },
@@ -2061,6 +2077,10 @@
      {
       "to": "page/MistakesWalk",
       "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/MistakePage",
+      "label": "Mistake"
      },
      {
       "to": "page/PhysicsRunView",
@@ -2256,6 +2276,10 @@
       "label": "Learn"
      },
      {
+      "to": "page/MarkedPage",
+      "label": "Marked"
+     },
+     {
       "to": "page/MathsPrepHome",
       "label": "Maths Prep Home"
      },
@@ -2322,6 +2346,10 @@
      {
       "to": "page/MistakesWalk",
       "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/MistakePage",
+      "label": "Mistake"
      },
      {
       "to": "page/PhysicsRunView",
@@ -2402,6 +2430,10 @@
      {
       "to": "page/ReviewView",
       "label": "Review"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
      }
     ],
     "from": [
@@ -2572,13 +2604,20 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     }
+    ],
     "from": [
      "page/ClassToolsSheet",
+     "page/MistakePage",
      "page/MistakesGo",
-     "page/MistakesView",
      "page/MistakesWalk",
      "page/Physics1BView",
      "page/RecordingPage",
+     "page/RedPenSetCover",
      "page/StudyToolHost",
      "screen/bank",
      "screen/bankPaper",
@@ -2652,12 +2691,20 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/MistakePage",
+      "label": "Mistake"
+     },
+     {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
      },
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
      }
     ],
     "from": [
@@ -2701,6 +2748,10 @@
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
      }
     ],
     "from": [
@@ -2943,6 +2994,10 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/MistakePage",
+      "label": "Mistake"
+     },
+     {
       "to": "page/MistakesGo",
       "label": "Mistakes Go"
      },
@@ -3101,6 +3156,10 @@
      {
       "to": "page/MasteryView",
       "label": "Mastery"
+     },
+     {
+      "to": "page/MarkedPage",
+      "label": "Marked"
      },
      {
       "to": "page/SheetsBrowser",
@@ -5252,8 +5311,8 @@
       "label": "Mistakes Walk"
      },
      {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
+      "to": "page/MistakePage",
+      "label": "Mistake"
      },
      {
       "to": "page/PhysicsRunView",
@@ -5381,6 +5440,38 @@
     ]
    },
    {
+    "id": "page/MarkedPage",
+    "label": "A workstream › Marked",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Marked"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
+     }
+    ],
+    "from": [
+     "screen/examPage",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/RedPen/MarkedPage.swift"
+    ]
+   },
+   {
     "id": "page/SheetsBrowser",
     "label": "A workstream › Sheets Browser",
     "group": "Opened from a page",
@@ -5492,6 +5583,10 @@
     "presses": 2,
     "viaLink": true,
     "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
@@ -6365,6 +6460,42 @@
     ]
    },
    {
+    "id": "page/RedPenPhotoSheet",
+    "label": "Red Pen Photo (over Recordings)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Recordings",
+     "Red Pen Photo"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
+     }
+    ],
+    "from": [
+     "page/CaptureSheet",
+     "page/MarkedPage",
+     "page/MistakePage",
+     "page/MistakesGo",
+     "page/MistakesWalk",
+     "page/RecordingPage",
+     "page/RedPenSetCover",
+     "page/StudyToolHost",
+     "screen/bank",
+     "screen/bankQuestion",
+     "screen/bankSet",
+     "screen/recordings",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/RedPen/RedPenPhotoSheet.swift"
+    ]
+   },
+   {
     "id": "page/MailPersonSheet",
     "label": "Mail Person (over Mail)",
     "group": "Opened over a page",
@@ -6950,6 +7081,10 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/MistakePage",
+      "label": "Mistake"
+     },
+     {
       "to": "page/MistakesGo",
       "label": "Mistakes Go"
      },
@@ -7044,6 +7179,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
      }
     ],
     "from": [
@@ -7302,6 +7441,10 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/MistakePage",
+      "label": "Mistake"
+     },
+     {
       "to": "page/MistakesGo",
       "label": "Mistakes Go"
      },
@@ -7426,8 +7569,16 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
      }
     ],
     "from": [
@@ -7442,6 +7593,45 @@
     ],
     "files": [
      "Sources/Study/MistakesView.swift"
+    ]
+   },
+   {
+    "id": "page/MistakePage",
+    "label": "A class › Mistake",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Mistake"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
+     }
+    ],
+    "from": [
+     "page/ClassToolsSheet",
+     "page/MistakesGo",
+     "page/MistakesView",
+     "page/StudyToolHost",
+     "screen/bank",
+     "screen/examPage",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/RedPen/MarkedPage.swift"
     ]
    },
    {
@@ -7854,12 +8044,24 @@
       "label": "Mistakes Walk"
      },
      {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
+      "to": "page/MistakePage",
+      "label": "Mistake"
      },
      {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
      }
     ],
     "from": [
@@ -8629,6 +8831,39 @@
     ]
    },
    {
+    "id": "page/RedPenSetCover",
+    "label": "Red Pen Set Cover (over A workstream › Marked)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Marked",
+     "Red Pen Set Cover"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     }
+    ],
+    "from": [
+     "page/MarkedPage",
+     "page/MistakePage",
+     "page/MistakesGo",
+     "page/MistakesWalk",
+     "page/RedPenPhotoSheet"
+    ],
+    "files": [
+     "Sources/Study/RedPen/RedPenResult.swift"
+    ]
+   },
+   {
     "id": "page/KeyEditor",
     "label": "Key Editor (over Settings › Shortcuts)",
     "group": "Opened over a page",
@@ -8891,6 +9126,12 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     }
+    ],
     "from": [
      "page/StickyEditor"
     ],
@@ -9389,6 +9630,10 @@
       "label": "Learn"
      },
      {
+      "to": "page/MarkedPage",
+      "label": "Marked"
+     },
+     {
       "to": "page/MathsPrepHome",
       "label": "Maths Prep Home"
      },
@@ -9776,6 +10021,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/MarkedPage",
+      "label": "Marked"
      },
      {
       "to": "page/MathsPrepHome",
@@ -10415,6 +10664,10 @@
       "label": "Recording How"
      },
      {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
      },
@@ -10946,6 +11199,10 @@
       "label": "Physics Paper1"
      },
      {
+      "to": "page/MarkedPage",
+      "label": "Marked"
+     },
+     {
       "to": "page/MathsPrepHome",
       "label": "Maths Prep Home"
      },
@@ -11040,6 +11297,10 @@
      {
       "to": "page/MistakesWalk",
       "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/MistakePage",
+      "label": "Mistake"
      },
      {
       "to": "page/PhysicsRunView",
@@ -11235,6 +11496,10 @@
       "label": "Learn"
      },
      {
+      "to": "page/MarkedPage",
+      "label": "Marked"
+     },
+     {
       "to": "page/MathsPrepHome",
       "label": "Maths Prep Home"
      },
@@ -11301,6 +11566,10 @@
      {
       "to": "page/MistakesWalk",
       "label": "Mistakes Walk"
+     },
+     {
+      "to": "page/MistakePage",
+      "label": "Mistake"
      },
      {
       "to": "page/PhysicsRunView",
@@ -11381,6 +11650,10 @@
      {
       "to": "page/ReviewView",
       "label": "Review"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
      }
     ],
     "from": [
@@ -11551,13 +11824,20 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     }
+    ],
     "from": [
      "page/ClassToolsSheet",
+     "page/MistakePage",
      "page/MistakesGo",
-     "page/MistakesView",
      "page/MistakesWalk",
      "page/Physics1BView",
      "page/RecordingPage",
+     "page/RedPenSetCover",
      "page/StudyToolHost",
      "screen/bank",
      "screen/bankPaper",
@@ -11631,12 +11911,20 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/MistakePage",
+      "label": "Mistake"
+     },
+     {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
      },
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
      }
     ],
     "from": [
@@ -11680,6 +11968,10 @@
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
      }
     ],
     "from": [
@@ -11924,6 +12216,10 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/MistakePage",
+      "label": "Mistake"
+     },
+     {
       "to": "page/MistakesGo",
       "label": "Mistakes Go"
      },
@@ -12082,6 +12378,10 @@
      {
       "to": "page/MasteryView",
       "label": "Mastery"
+     },
+     {
+      "to": "page/MarkedPage",
+      "label": "Marked"
      },
      {
       "to": "page/SheetsBrowser",
@@ -14254,8 +14554,8 @@
       "label": "Mistakes Walk"
      },
      {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
+      "to": "page/MistakePage",
+      "label": "Mistake"
      },
      {
       "to": "page/PhysicsRunView",
@@ -14383,6 +14683,38 @@
     ]
    },
    {
+    "id": "page/MarkedPage",
+    "label": "A workstream › Marked",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Marked"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
+     }
+    ],
+    "from": [
+     "screen/examPage",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/RedPen/MarkedPage.swift"
+    ]
+   },
+   {
     "id": "page/SheetsBrowser",
     "label": "A workstream › Sheets Browser",
     "group": "Opened from a page",
@@ -14494,6 +14826,10 @@
     "presses": 2,
     "viaLink": true,
     "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
@@ -15394,6 +15730,43 @@
     ]
    },
    {
+    "id": "page/RedPenPhotoSheet",
+    "label": "Red Pen Photo (over Recordings)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Recordings",
+     "Red Pen Photo"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
+     }
+    ],
+    "from": [
+     "page/CaptureSheet",
+     "page/MarkedPage",
+     "page/MistakePage",
+     "page/MistakesGo",
+     "page/MistakesWalk",
+     "page/RecordingPage",
+     "page/RedPenSetCover",
+     "page/StudyToolHost",
+     "screen/bank",
+     "screen/bankQuestion",
+     "screen/bankSet",
+     "screen/recordings",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/RedPen/RedPenPhotoSheet.swift"
+    ]
+   },
+   {
     "id": "page/MailPersonSheet",
     "label": "Mail Person (over Mail)",
     "group": "Opened over a page",
@@ -15999,6 +16372,10 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/MistakePage",
+      "label": "Mistake"
+     },
+     {
       "to": "page/MistakesGo",
       "label": "Mistakes Go"
      },
@@ -16093,6 +16470,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
      }
     ],
     "from": [
@@ -16352,6 +16733,10 @@
       "label": "Mistakes Walk"
      },
      {
+      "to": "page/MistakePage",
+      "label": "Mistake"
+     },
+     {
       "to": "page/MistakesGo",
       "label": "Mistakes Go"
      },
@@ -16480,8 +16865,16 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
      }
     ],
     "from": [
@@ -16496,6 +16889,46 @@
     ],
     "files": [
      "Sources/Study/MistakesView.swift"
+    ]
+   },
+   {
+    "id": "page/MistakePage",
+    "label": "A class › Mistake",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Mistake"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
+     }
+    ],
+    "from": [
+     "page/ClassToolsSheet",
+     "page/MistakesGo",
+     "page/MistakesView",
+     "page/StudyToolHost",
+     "screen/bank",
+     "screen/examPage",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/RedPen/MarkedPage.swift"
     ]
    },
    {
@@ -16909,12 +17342,24 @@
       "label": "Mistakes Walk"
      },
      {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
+      "to": "page/MistakePage",
+      "label": "Mistake"
      },
      {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     },
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenSetCover",
+      "label": "Red Pen Set Cover"
      }
     ],
     "from": [
@@ -17696,6 +18141,39 @@
     ]
    },
    {
+    "id": "page/RedPenSetCover",
+    "label": "Red Pen Set Cover (over A workstream › Marked)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Marked",
+     "Red Pen Set Cover"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     },
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     }
+    ],
+    "from": [
+     "page/MarkedPage",
+     "page/MistakePage",
+     "page/MistakesGo",
+     "page/MistakesWalk",
+     "page/RedPenPhotoSheet"
+    ],
+    "files": [
+     "Sources/Study/RedPen/RedPenResult.swift"
+    ]
+   },
+   {
     "id": "page/KeyEditor",
     "label": "Key Editor (over Settings › Shortcuts)",
     "group": "Opened over a page",
@@ -17966,6 +18444,12 @@
     ],
     "presses": 4,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/RedPenPhotoSheet",
+      "label": "Red Pen Photo"
+     }
+    ],
     "from": [
      "page/StickyEditor"
     ],
