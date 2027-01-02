@@ -148,6 +148,7 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             guard let it = hitItem(p, pdf: false), MindMap.isMap(it) else { return }
         }
         if recordingTap(p) { return }
+        if redPenTapped(p) { return }
         if links.mode { linkTapped(p); return }
         if sectionTapped(p) { return }
         if arrowTapped(p) { return }

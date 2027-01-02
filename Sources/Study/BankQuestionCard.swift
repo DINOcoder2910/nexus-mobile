@@ -37,6 +37,8 @@ struct BankQuestionCard: View {
             if !folded {
                 if let stem = r.stem, r.paper.lowercased().hasSuffix(".pdf") { BankStem(root: store.folder, paper: r.paper, place: stem) }
                 question
+                RedPenPhotoButton(ask: RedPenAsk(workstreamId: workstreamId, paper: r.paper, q: r.q)).font(.nx(.callout)).foregroundStyle(Theme.accent)
+                    .buttonStyle(.borderless).disabled(!lib.canWrite(store))
                 if showMs { markscheme }
             }
         }

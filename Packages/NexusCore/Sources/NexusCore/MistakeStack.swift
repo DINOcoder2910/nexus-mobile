@@ -22,11 +22,15 @@ public enum MistakeStack {
         public var units: [String]
         /// a redo's day to come back
         public var back: String?
+        /// a marked answer to a question outside the bank (RedPen): its key; `paper` and `q` are empty and `title` is its name
+        public var marked: String?
         public init(id: String, ws: String, paper: String, title: String, q: String, kind: String = "hard", why: String? = nil, at: String? = nil,
-                    due: Bool = false, units: [String] = [], back: String? = nil) {
+                    due: Bool = false, units: [String] = [], back: String? = nil, marked: String? = nil) {
             self.id = id; self.ws = ws; self.paper = paper; self.title = title; self.q = q; self.kind = kind; self.why = why; self.at = at
-            self.due = due; self.units = units; self.back = back
+            self.due = due; self.units = units; self.back = back; self.marked = marked
         }
+        /// the row's first line: the question's number, or a marked answer's name
+        public var name: String { marked == nil ? QuestionName.of(q) : title.isEmpty ? "Marked answer" : title }
     }
 
     /// The mistakes a subject keeps on its own page: a count and the laptop's words for them.
@@ -84,7 +88,7 @@ public enum MistakeStack {
             for u in x["units"]?.array ?? [] { if let s = u.string { units.append(s) } }
             let why: String? = x["why"]?.string.flatMap { $0.isEmpty ? nil : $0 }
             items.append(Item(id: id, ws: w, paper: paper, title: x["title"]?.string ?? paper, q: q, kind: x["kind"]?.string ?? "hard",
-                              why: why, at: x["at"]?.string, due: x["due"]?.bool == true, units: units, back: x["back"]?.string))
+                              why: why, at: x["at"]?.string, due: x["due"]?.bool == true, units: units, back: x["back"]?.string, marked: x["marked"]?.string))
         }
         return items
     }
@@ -117,7 +121,7 @@ public enum MistakeStack {
             if let at = i.at, !at.isEmpty { bits.append("answered \(Days.label(String(at.prefix(10))))") }
             return bits.joined(separator: " · ")
         }
-        var bits: [String] = [i.title, i.kind == "review" ? "Review later" : "Hard"]
+        var bits: [String] = i.marked != nil ? ["Lost marks"] : [i.title, i.kind == "review" ? "Review later" : "Hard"]
         if !i.units.isEmpty { bits.append(i.units.joined(separator: ", ")) }
         if let w = i.why { bits.append(w) }
         if let at = i.at { bits.append("marked \(Days.label(at))") }

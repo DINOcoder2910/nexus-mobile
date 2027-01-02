@@ -458,6 +458,10 @@ final class BoardBar: UIView {
                 rowStack.addArrangedSubview(round)
             }
             if n > 0, !b.readOnly {
+                let red = textButton("Mark with Red pen", "pencil.and.outline") { [weak b] in b?.redPenLassoed() } // BoardController+RedPen.swift
+                red.accessibilityIdentifier = "lasso-redpen"
+                red.accessibilityHint = "Claude marks this answer against the markscheme"
+                rowStack.addArrangedSubview(red)
                 // with the Select tool a touch and hold on ink is PencilKit's (its colour menu), so attaching lives here
                 let attached = b.lassoedMark() != nil
                 let attach = textButton(attached ? "Detach from text" : "Attach to text", attached ? "link.badge.plus" : "link") { [weak b] in

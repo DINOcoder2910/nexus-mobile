@@ -744,16 +744,8 @@ struct BankRow: Identifiable, Equatable {
     }
 
     /// "c3" -> "Question 3", "3a(ii)" -> "3(a)(ii)" (the laptop's Bank.tsx `qName`).
-    static func qName(_ q: String) -> String {
-        // in the second part of a PDF whose numbering starts over ("P2 3a"): "Part 2 · 3(a)" (the laptop's Bank.tsx)
-        if let r = q.range(of: #"^P\d+ "#, options: .regularExpression) {
-            return "Part \(q[r].dropFirst().dropLast()) · " + qName(String(q[r.upperBound...]))
-        }
-        if q.range(of: #"^c\d+$"#, options: .regularExpression) != nil { return "Question " + q.dropFirst() }
-        guard let r = q.range(of: #"^(\d+)([a-h])"#, options: .regularExpression) else { return q }
-        let head = q[r]
-        return "\(head.dropLast())(\(head.last!))" + q[r.upperBound...]
-    }
+    static func qName(_ q: String) -> String { QuestionName.of(q) }
+
 
     /// "May 2023 · Paper 2 · HL"
     static func paperFacts(_ f: JSONValue?) -> String {

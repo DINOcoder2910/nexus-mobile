@@ -145,6 +145,8 @@ private struct TestLogNumber: View {
 
 /// Take a photo, or choose some: each comes back as a JPEG ready to send.
 struct TestLogPhotoButtons: View {
+    /// how many the library may give at once
+    var most = TestLog.photosMax
     let got: ([Data]) -> Void
     @State private var picks: [PhotosPickerItem] = []
     @State private var camera = false
@@ -156,7 +158,7 @@ struct TestLogPhotoButtons: View {
                     .buttonStyle(.kit)
                     .accessibilityIdentifier("trial-camera")
             }
-            PhotosPicker(selection: $picks, maxSelectionCount: TestLog.photosMax, matching: .images) {
+            PhotosPicker(selection: $picks, maxSelectionCount: most, matching: .images) {
                 Label("Library", systemImage: "photo.on.rectangle").frame(minHeight: 44)
             }
             .buttonStyle(.kit)

@@ -312,6 +312,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         }
         invert.accessibilityIdentifier = "board-invert-pdf"
         var items: [UIMenuElement] = [UIMenu(title: "Dark board", options: .displayInline, children: dark + [invert])]
+        if !replay, !readOnly { items.append(redPenMenu()) } // BoardController+RedPen.swift
         items += blankMenuItems()
         if !Device.isPhone { // on an iPhone the finger always draws
             items.append(UIAction(title: "Fingers draw too", image: UIImage(systemName: "hand.draw"), state: tools.fingersDraw ? .on : .off) { [weak self] _ in

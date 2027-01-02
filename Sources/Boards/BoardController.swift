@@ -123,6 +123,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let sections = SectionsOnBoard()
     /// the links drawn as arrows (BoardController+Arrows.swift)
     let arrows = ArrowsOnBoard()
+    /// Claude's marks on his writing (BoardController+RedPen.swift)
+    let redPen = RedPenOnBoard()
     /// the mind maps (BoardController+MindMap.swift)
     let maps = MindMapsOnBoard()
     /// the boards on this board (BoardController+BoardOnBoard.swift)
@@ -793,6 +795,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
         noteInk()
         arrowInkChanged()
+        redPenInkChanged()
         // (each look at `drawing.strokes` makes a list of every stroke on the board: once here, not five times a stroke)
         var strokes = canvas.drawing.strokes
         let landed = strokes.count == strokeCount + 1

@@ -169,6 +169,7 @@ extension BoardController {
         view.layoutIfNeeded() // viewDidLayoutSubviews: back where it was left, or the start
         hideOpeningCover()
         if hasAppeared, !inkComing { arrived() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.redPenLoad() }
     }
 
     /// The rest of a very big board's ink, after its first look: the whole ink goes on the canvas (in the files' order, so the
