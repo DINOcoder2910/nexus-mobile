@@ -59,7 +59,7 @@ public struct Planning {
     /// Open tasks planned on `day`, in the one order: with a time by time, then your order of that day (`nexus-day-order.yaml`),
     /// then deadline, then file order. Never by name.
     public func planned(on day: String) -> [NexusTask] {
-        DayOrder.sorted(open.filter { $0.plannedDays.contains(day) && !$0.ticked(on: day) }, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
+        DayOrder.sorted(open.filter { $0.plannedDays.contains(day) && !$0.rowDone(on: day) }, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
     }
 
     // MARK: the Calendar's dates
@@ -83,13 +83,17 @@ public struct Planning {
     }
 
     /// A day's tasks as the Planner's days have them (the laptop's `planned_days`): planned that day, and from today on the repeats
-    /// that fall that day; a repeat ticked that day is left out. In the one order.
+    /// that fall that day; a repeat ticked that day is left out, and a longer one's missed day is on today. In the one order.
     public func dayRows(on day: String) -> [NexusTask] {
         once(\.rows[at: day]) { workRows(on: day) }
     }
 
     private func workRows(on day: String) -> [NexusTask] {
-        let rows = open.filter { t in !t.ticked(on: day) && (t.plannedDays.contains(day) || (day >= today && t.repeats(on: day))) }
+        let rows = open.filter { t in
+            if t.every == nil { return t.plannedDays.contains(day) }
+            if day == today && t.missedDay(day) != nil { return true }
+            return (t.plannedDays.contains(day) || (day >= today && t.repeats(on: day))) && !t.rowDone(on: day)
+        }
         return DayOrder.sorted(rows, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
     }
 
@@ -112,9 +116,7 @@ public struct Planning {
     /// Repeating tasks that fall today.
     public var repeatsToday: [NexusTask] {
         open.filter { t in
-            guard let r = t.every, !t.plannedDays.contains(today), !t.ticked(on: today),
-                  let n = r.next(today: today, anchor: t.repeatAnchor) else { return false }
-            return n.live && n.day == today
+            t.every != nil && !t.plannedDays.contains(today) && !t.rowDone(on: today) && t.repeats(on: today)
         }
     }
 

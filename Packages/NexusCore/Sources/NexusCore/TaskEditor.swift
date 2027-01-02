@@ -71,7 +71,7 @@ public struct TaskEditor {
     public func tick(_ t: NexusTask, in s: Snapshot, today: String, on day: String? = nil) throws -> Change {
         // a live repeat: its day goes into `ticked:` instead, so it comes back on its next day (the laptop's core repeat.rs)
         if let d = t.tickDay(day ?? today) {
-            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: true, today: today), in: s,
+            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: true, today: today, long: t.repeatRule?.long != nil), in: s,
                               message: d == today ? "Done for today: \(t.text)" : "Done for \(Days.label(d)): \(t.text)")
         }
         let open = ([t] + s.descendants(of: t)).filter { !$0.done }
@@ -94,7 +94,7 @@ public struct TaskEditor {
     /// day) is unticked for that day only; `day` (a Planner card's) in place of today.
     public func untick(_ t: NexusTask, in s: Snapshot, today: String? = nil, on day: String? = nil) throws -> Change {
         if let today, let d = t.untickDay(day ?? today) {
-            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: false, today: today), in: s,
+            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: false, today: today, long: t.repeatRule?.long != nil), in: s,
                                    message: d == today ? "Not done today: \(t.text)" : "Not done for \(Days.label(d)): \(t.text)")
         }
         let above = s.ancestors(of: t).filter(\.done)

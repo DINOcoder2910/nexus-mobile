@@ -305,14 +305,15 @@ public enum WeekPlan {
 extension Planning {
     /// A day's list as Today has it (the laptop's core `day_plan`): planned that day, due that day without being planned for it (not
     /// a repeat, not a promise someone else owes him: a task waiting on someone stays theirs), and the repeats that fall that day;
-    /// open, a repeat ticked that day left out; in the one order.
+    /// open, a repeat ticked that day left out, and (on today only) a longer one whose last day was missed; in the one order.
     public func dayPlan(on day: String) -> [NexusTask] { once(\.plans[at: day]) { workPlan(on: day) } }
 
     private func workPlan(on day: String) -> [NexusTask] {
-        let all = open.filter { !$0.ticked(on: day) }
+        let missed = Set(day == today ? open.filter { $0.every != nil && $0.missedDay(day) != nil }.map(\.id) : [])
+        let all = open.filter { missed.contains($0.id) || !$0.rowDone(on: day) }
         let planned = all.filter { $0.plannedDays.contains(day) }
         let due = all.filter { $0.due == day && !$0.plannedDays.contains(day) && $0.every == nil && $0.everyRaw == nil && $0.waitingOn == nil }
-        let repeats = all.filter { $0.repeats(on: day) && !$0.plannedDays.contains(day) }
+        let repeats = all.filter { (missed.contains($0.id) || $0.repeats(on: day)) && !$0.plannedDays.contains(day) }
         return DayOrder.sorted(planned + due + repeats, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { DayOrder.Facts(id: $0.id, time: $0.time(on: day), due: $0.due, file: $0.file, pos: $0.order) }
     }
 

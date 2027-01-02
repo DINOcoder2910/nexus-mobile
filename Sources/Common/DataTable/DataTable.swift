@@ -403,12 +403,13 @@ enum FramedLine {
 
 extension View {
     /// A row right across a framed list: on the page's own tone, the hairline under it from `from` on, lit while it is the picked one.
+    /// On the iPhone, where a list is the whole screen, the line stops as far from the right edge as the words do.
     func framedRow(from: CGFloat = 0, line: Bool = true, picked: Bool = false) -> some View {
         listRowInsets(EdgeInsets())
             .listRowSeparator(line ? .automatic : .hidden)
             .listRowSeparatorTint(Kit.line)
             .alignmentGuide(.listRowSeparatorLeading) { _ in from }
-            .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
+            .alignmentGuide(.listRowSeparatorTrailing) { $0.width - (Device.isPhone ? min(from, 16) : 0) }
             .listRowBackground(ZStack(alignment: .leading) {
                 picked ? Kit.accentWash : Color.clear
                 if picked { Theme.accent.frame(width: 3) }

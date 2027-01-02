@@ -163,6 +163,7 @@ final class MailFake {
     struct Out { var id: String; var at: Double; var later: Bool; var args: JSONValue }
     private var outbox: [Out] = []
     private var queuedSoFar = 0
+    private let invites = MailFakeInvites()
     /// what the last rule run moved (mailRulesUndo puts it back)
     private var ruled: [String] = []
 
@@ -197,6 +198,7 @@ final class MailFake {
                     text: "Apple Music Individual (1 month) renews on 27 December 2026.", at: now - 3 * 24 * 60 * min, draft: false, att: false)]),
         ]
         if Self.busy { threads += Self.waiting(now) }
+        if MailFakeInvites.on { threads += MailFakeInvites.threads(now) }
         // what Claude read (the laptop's suggest/pending/mail-<id>.json): the class mail and the meeting; the newsletter on Suggest
         let task: Fields = [("id", .string("s1")), ("what", .string("task")), ("title", .string("Do the redox practice set")),
                             ("due", .string(Days.iso(Date().addingTimeInterval(2 * 86_400)))), ("time", .null), ("why", .string("Due Thursday"))]
@@ -340,6 +342,7 @@ final class MailFake {
             atts.append(.object(a))
         }
         o.append(("attachments", .array(atts)))
+        if let i = MailFakeInvites.invite(in: t.id) { o.append(("invite", i)) }
         return .object(o)
     }
 
@@ -443,6 +446,7 @@ final class MailFake {
         tick()
         switch cmd {
         case "mailStatus", "mailSync": return status()
+        case "mailInvite", "calInviteFind", "calRsvp": return try invites.answer(cmd, a)
         case "mailList", "mailCached":
             let view = arg("view").isEmpty ? "inbox" : arg("view")
             let q = arg("q").lowercased()

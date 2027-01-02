@@ -852,7 +852,7 @@ struct MailReader: View {
     }
 
     private func card(_ m: MailBox.Message, open: Bool) -> some View {
-        MailMessageCard(message: m, open: open,
+        MailMessageCard(message: m, open: open, thread: convo?.id ?? id, link: convo?.link ?? "",
                         finish: m.draft ? { Task { await finish(m) } } : nil,
                         attachment: { a in Task { await openAttachment(m, a) } },
                         fileSheet: { a in Task { await fileAsSheet(m, a) } },
@@ -1141,6 +1141,9 @@ private struct MailMessageCard: View {
 
     let message: MailBox.Message
     let open: Bool
+    /// the conversation it is in, for its invitation
+    let thread: String
+    let link: String
     let finish: (() -> Void)?
     let attachment: (MailBox.Attachment) -> Void
     /// File as a sheet… (the attachment's long-press menu)
@@ -1208,6 +1211,7 @@ private struct MailMessageCard: View {
                 }
             }
         }
+        if let i = m.invite, !m.mine { MailInviteCard(inv: i, link: link, from: m.from, thread: thread) }
         SelectableText(m.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("mail-text")

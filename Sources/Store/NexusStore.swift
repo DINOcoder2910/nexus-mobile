@@ -449,7 +449,7 @@ final class NexusStore {
     func setTitle(_ t: NexusTask, _ title: String) { perform { try $0.setTitle(t, title, in: $1) } }
     func setEstimate(_ t: NexusTask, _ est: String?) { perform { try $0.setEstimate(t, est, in: $1) } }
     func setWaiting(_ t: NexusTask, on who: String?, since: String?) { perform { try $0.setWaiting(t, on: who, since: since, in: $1) } }
-    func setRepeat(_ t: NexusTask, _ r: NexusCore.Repeat?) { perform { try $0.setRepeat(t, r, in: $1) } }
+    func setRepeat(_ t: NexusTask, _ r: NexusCore.Repeat?) { perform { try $0.setRepeat(t, r, in: $1, today: today) } }
     func setTags(_ t: NexusTask, _ tags: [String]) { perform { try $0.setTags(t, tags, in: $1) } }
     func setNote(_ t: NexusTask, _ note: String?) { perform { try $0.setNote(t, note, in: $1) } }
     /// The task's notes board (Boards/TaskNotesBoard.swift); here because `perform` is private to this file.
@@ -485,7 +485,7 @@ final class NexusStore {
                 if let t = s.tasks[id] {
                     do {
                         if let r = x.every {
-                            c.after = try editor.setRepeat(t, NexusCore.Repeat(freq: r.freq, on: r.on.map { [$0] } ?? []), in: s).after
+                            c.after = try editor.setRepeat(t, r.rule, in: s, today: today).after
                         }
                         if let w = x.waiting { c.after = try editor.setWaiting(t, on: w.on, since: w.since, in: s).after }
                         if !x.tags.isEmpty { c.after = try editor.setTags(t, x.tags, in: s).after }

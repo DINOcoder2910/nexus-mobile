@@ -129,17 +129,18 @@ public enum TaskFile {
             let freq = word(v["freq"]) ?? ""
             let on = list(v["on"])
             let until = word(v["until"])
+            let from = word(v["from"])
             var parts: [String] = []
             if !freq.isEmpty { parts.append(freq) }
             if !on.isEmpty { parts.append("on " + on.joined(separator: ", ")) }
             if let until { parts.append("until " + until) }
-            return (Repeat(freq: freq.lowercased(), on: on, until: until), parts.joined(separator: " "))
+            return (Repeat(freq: freq.lowercased(), on: on, until: until, from: from), parts.joined(separator: " "))
         }
         guard let s = word(v) else { return (nil, nil) }
-        // "week on fri until 2026-11-30", "day", "weekdays"
+        // "week on fri until 2026-11-30", "day", "weekdays", "month until 2027-06-01" (a longer one has no day in words, as the core reads it)
         var freq = s, on: [String] = [], until: String?
         if let r = freq.range(of: " until ") { until = String(freq[r.upperBound...]).trimmingCharacters(in: .whitespaces); freq = String(freq[..<r.lowerBound]) }
-        if let r = freq.range(of: " on ") {
+        if let r = freq.range(of: " on "), !Repeat.isLong(String(freq[..<r.lowerBound])) {
             on = freq[r.upperBound...].split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init)
             freq = String(freq[..<r.lowerBound])
         }

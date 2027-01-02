@@ -25,6 +25,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestCallEvent") { callEvent() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
+        if MailFakeInvites.on { mailInvite(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMoney") { money(store) }
@@ -37,6 +38,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvening") { evening(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestMissedRepeat") { missedRepeat(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvenWeek") { evenWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
@@ -615,6 +617,16 @@ enum TestHooks {
         store.toast = nil
     }
 
+    /// `-NexusTestMailInvite`: the task Mail's first pretend invitation clashes with (MailFakeInvites)
+    static func mailInvite(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let day = MailFakeInvites.day
+        let there = store.snapshot.tasks.values.contains { $0.title == MailFakeInvites.clash && !$0.done && $0.plannedDays.contains(day) }
+        if !there { _ = store.add(title: MailFakeInvites.clash, workstream: "physics-hl", plan: [PlanEntry(day: day, time: "16:30")], est: "1h") }
+        store.reload()
+        store.toast = nil
+    }
+
     /// `-NexusTestFullDays` (with `-NexusTestSchoolWeek`): today and the six days after it with planned work. Every day has a long
     /// evening task at 16:00 and another that starts at 17:30 over it (an hour later today, where the sample has Q1–5 at 16:00); today and the day after tomorrow have more than fits; two
     /// tasks come back every day. For the heads that say how full a day is, and the blocks that lie over each other (UITests/DayLoadTests).
@@ -638,6 +650,17 @@ enum TestHooks {
             guard let id = store.add(title: title, workstream: "chemistry-hl", est: est), let t = store.task(id) else { continue }
             store.setRepeat(t, NexusCore.Repeat(freq: "day"))
         }
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestMissedRepeat`: a monthly repeat whose day was three days ago, not ticked (UITests/TaskRepeatTests): it stays on Today.
+    private static func missedRepeat(_ store: NexusStore) {
+        let title = "Pay the hall rent"
+        guard !store.snapshot.tasks.values.contains(where: { $0.title == title }) else { return }
+        let day: String = Days.add(store.today, -3)
+        guard let id = store.add(title: title, workstream: nil), let t = store.task(id) else { return }
+        store.setRepeat(t, NexusCore.Repeat(freq: "month", on: [String(Int(day.suffix(2)) ?? 1)], from: day))
         store.reload()
         store.toast = nil
     }
