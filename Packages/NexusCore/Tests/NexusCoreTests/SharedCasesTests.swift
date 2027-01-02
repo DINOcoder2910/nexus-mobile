@@ -272,8 +272,7 @@ final class SharedCasesTests: XCTestCase {
         for x in falls {
             let about = x["about"] as? String ?? ""
             let e = x["every"] as? [String: Any] ?? [:]
-            let on = (e["on"] as? [String]) ?? (e["on"] as? String).map { [$0] } ?? []
-            let r = Repeat(freq: e["freq"] as? String ?? "", on: on, until: e["until"] as? String)
+            let r = repeatOf(e)
             let from = x["from"] as? String ?? ""
             let anchor = x["anchor"] as? String
             let n = r.next(today: from, anchor: anchor)
@@ -282,8 +281,31 @@ final class SharedCasesTests: XCTestCase {
             XCTAssertEqual(r.falls(on: from, anchor: anchor), x["falls"] as? Bool, "falls: \(about)")
         }
         for x in c["ticks"] as? [[String: Any]] ?? [] {
-            let got = Repeat.ticked(x["ticked"] as? [String] ?? [], day: x["day"] as? String ?? "", done: x["done"] as? Bool ?? false, today: x["today"] as? String ?? "")
+            let got = Repeat.ticked(x["ticked"] as? [String] ?? [], day: x["day"] as? String ?? "", done: x["done"] as? Bool ?? false, today: x["today"] as? String ?? "", long: x["long"] as? Bool ?? false)
             XCTAssertEqual(got, x["expect"] as? [String], "ticks: \(x["about"] ?? "")")
+        }
+        let waits = c["waits"] as? [[String: Any]] ?? []
+        XCTAssertFalse(waits.isEmpty)
+        for x in waits {
+            let about = x["about"] as? String ?? ""
+            let r = try XCTUnwrap(repeatOf(x["every"] as? [String: Any] ?? [:]).rule(anchor: x["anchor"] as? String), about)
+            let ticked = x["ticked"] as? [String] ?? [], today = x["today"] as? String ?? ""
+            XCTAssertEqual(r.missed(ticked, today: today), x["missed"] as? String, "waits: \(about): missed")
+            XCTAssertEqual(r.tickDay(ticked, day: today), x["tick"] as? String, "waits: \(about): tick")
+            XCTAssertEqual(r.untickDay(ticked, day: today), x["untick"] as? String, "waits: \(about): untick")
+            XCTAssertEqual(r.untickDay(ticked, day: today) != nil, x["done"] as? Bool, "waits: \(about): done")
+            XCTAssertEqual(r.rowDone(ticked, day: today), x["rowDone"] as? Bool, "waits: \(about): rowDone")
+        }
+        let words = c["words"] as? [[String: Any]] ?? []
+        XCTAssertFalse(words.isEmpty)
+        for x in words {
+            XCTAssertEqual(repeatOf(x["every"] as? [String: Any] ?? [:]).rule(anchor: x["anchor"] as? String)?.words, x["expect"] as? String, "words")
+        }
+        let first = c["first"] as? [[String: Any]] ?? []
+        XCTAssertFalse(first.isEmpty)
+        for x in first {
+            let on = (x["on"] as? String).map { [$0] } ?? []
+            XCTAssertEqual(Repeat.first(freq: x["freq"] as? String ?? "", on: on, base: x["base"] as? String ?? ""), x["expect"] as? String, "first: \(x)")
         }
         let dir = shared.appendingPathComponent("repeat").appendingPathComponent("plan")
         let p = try json(dir.appendingPathComponent("case.json"))
@@ -293,9 +315,17 @@ final class SharedCasesTests: XCTestCase {
         let plan = Planning(s, today: today, dayStart: p["dayStart"] as? Int ?? 0)
         let expect = p["expect"] as? [String: Any] ?? [:]
         XCTAssertEqual(plan.todayPlan.map(\.id), expect["today"] as? [String] ?? [], "repeat/plan: Today")
+        let missed = plan.todayPlan.compactMap { t in t.missedDay(today).map { (t.id, $0) } }
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: missed), expect["missed"] as? [String: String] ?? [:], "repeat/plan: missed")
         for (day, ids) in days(expect["days"]) {
             XCTAssertEqual(plan.dayRows(on: day).map(\.id), ids, "repeat/plan: \(day)")
         }
+    }
+
+    private func repeatOf(_ e: [String: Any]) -> Repeat {
+        let one: String? = (e["on"] as? String) ?? (e["on"] as? Int).map { String($0) }
+        let on: [String] = (e["on"] as? [String]) ?? one.map { [$0] } ?? []
+        return Repeat(freq: e["freq"] as? String ?? "", on: on, until: e["until"] as? String, from: e["from"] as? String)
     }
 
     /// day-order-file/cases.json: reading and writing nexus-day-order.yaml, and a time read for the order.
@@ -543,6 +573,7 @@ final class SharedCasesTests: XCTestCase {
         if let e = f.every {
             var r: [(String, JSONValue)] = [("freq", .string(e.freq))]
             if let on = e.on { r.append(("on", .string(on))) }
+            if let from = e.from { r.append(("from", .string(from))) }
             o.append(("every", .object(r)))
         }
         if !f.tags.isEmpty { o.append(("tags", .array(f.tags.map { JSONValue.string($0) }))) }

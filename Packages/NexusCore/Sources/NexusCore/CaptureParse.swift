@@ -15,11 +15,15 @@ import NexusRust
 // MARK: - What a parse returns
 
 public struct CaptureRepeat: Equatable {
-    /// "day", "weekdays" or "week"
+    /// "day", "weekdays" or "week", or a longer one ("2 weeks", "month", "year": Repeat.swift)
     public var freq: String
     /// "mon" ... "sun" for "every mon", else nil
     public var on: String?
-    public init(freq: String, on: String? = nil) { self.freq = freq; self.on = on }
+    /// the first day of a longer one, where it counts from
+    public var from: String?
+    public init(freq: String, on: String? = nil, from: String? = nil) { self.freq = freq; self.on = on; self.from = from }
+    /// as the task's own repeat (`on` is one day, or several: "mon, thu")
+    public var rule: Repeat { Repeat(freq: freq, on: on.map { [$0] } ?? [], from: from) }
 }
 
 public struct CaptureWaiting: Equatable {
@@ -213,7 +217,7 @@ public enum CaptureParse {
         f.plan = (v?["plan"]?.array ?? []).compactMap(\.string)
         f.est = v?["est"]?.string
         if let w = v?["waiting"], let on = w["on"]?.string { f.waiting = CaptureWaiting(on: on, since: w["since"]?.string ?? "") }
-        if let e = v?["every"], let freq = e["freq"]?.string { f.every = CaptureRepeat(freq: freq, on: e["on"]?.string) }
+        if let e = v?["every"], let freq = e["freq"]?.string { f.every = CaptureRepeat(freq: freq, on: e["on"]?.string, from: e["from"]?.string) }
         f.tags = (v?["tags"]?.array ?? []).compactMap(\.string)
         f.sometime = v?["sometime"]?.string
         return f
@@ -489,8 +493,7 @@ extension CaptureParse {
         if let est = f.est { out.append(CaptureChip(kind: .est, text: est)) }
         if f.key { out.append(CaptureChip(kind: .key, text: "★ key date")) }
         if let e = f.every {
-            let text = e.on.map { "every " + $0 } ?? (e.freq == "day" ? "daily" : e.freq == "weekdays" ? "every weekday" : e.freq == "week" ? "weekly" : "repeats")
-            out.append(CaptureChip(kind: .every, text: text))
+            out.append(CaptureChip(kind: .every, text: e.rule.rule(anchor: nil)?.words ?? "Repeats"))
         }
         if let w = f.waiting { out.append(CaptureChip(kind: .waiting, text: "waiting on " + w.on)) }
         for t in f.tags { out.append(CaptureChip(kind: .tag, text: "#" + t)) }

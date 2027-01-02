@@ -25,3 +25,14 @@ tasks:
   - id: rc07
     title: Not a rule
     every: {freq: weekly}
+  - id: rc08
+    title: Pay the lab fee
+    every: {freq: month, on: last, from: 2026-10-31}
+  - id: rc09
+    title: Lab clean-up
+    every: {freq: 2 weeks, on: thu, from: 2026-11-19}
+    ticked: [2026-11-19]
+  - id: rc10
+    title: Renew the lab pass
+    every: {freq: year, on: 11-20, from: 2025-11-20}
+    ticked: [2026-11-20]

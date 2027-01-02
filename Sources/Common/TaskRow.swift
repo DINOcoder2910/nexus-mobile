@@ -417,6 +417,7 @@ struct TaskRow: View {
             case .est: return tracked >= 60 ? "\(f.text) tracked" : nil
             case .plan: return said?.kind == .plan ? nil : "planned \(f.text)"
             case .due, .wait: return said?.kind == f.kind ? nil : f.text
+            case .missed: return said?.kind == .missed ? nil : f.text
             case .every, .tag, .by: return f.text
             default: return nil
             }
@@ -518,7 +519,7 @@ struct TaskRow: View {
     // MARK: the chips
 
     struct Fact: Identifiable {
-        enum Kind: String { case time, ws, done, plan, est, due, wait, replied, steps, every, tag, timer, by }
+        enum Kind: String { case time, ws, done, missed, plan, est, due, wait, replied, steps, every, tag, timer, by }
         var kind: Kind
         var text: String
         var icon: String? = nil
@@ -583,7 +584,11 @@ struct TaskRow: View {
             }
         }
         if let pr = p.progress(task) { out.append(Fact(kind: .steps, text: "\(pr.done)/\(pr.total)", icon: "checklist")) }
-        if let r = task.every { out.append(Fact(kind: .every, text: r.text.lowercased(), icon: "arrow.clockwise")) }
+        // (today's row only: a day ahead is not the missed one's)
+        if day == nil || day == today, let missed = task.missedWords(today) {
+            out.append(Fact(kind: .missed, text: missed, icon: "arrow.clockwise", fg: Theme.soon, bg: Kit.warnWash))
+        }
+        if let r = task.repeatWords { out.append(Fact(kind: .every, text: r, icon: "arrow.clockwise")) }
         for t in task.tags { out.append(Fact(kind: .tag, text: "#" + t, fg: Kit.faint)) }
         // a task a Claude added says so, and from which project (Dec 22 2026)
         if let by = task.by {

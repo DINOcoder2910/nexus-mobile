@@ -27,9 +27,5 @@ final class TaskFactsTests: XCTestCase {
         XCTAssertEqual(TaskFactWords.away("2026-11-27", today: "2026-11-21"), "in 6 days")
         XCTAssertEqual(TaskFactWords.away("2026-11-22", today: "2026-11-21"), "tomorrow")
         XCTAssertEqual(TaskFactWords.away("2026-11-20", today: "2026-11-21"), "1 day late")
-        XCTAssertEqual(TaskFactWords.repeats(Repeat(freq: "day")), "Daily")
-        XCTAssertEqual(TaskFactWords.repeats(Repeat(freq: "weekdays")), "On weekdays")
-        XCTAssertEqual(TaskFactWords.repeats(Repeat(freq: "week", on: ["mon", "Thursday"], until: "2026-12-18")), "Weekly on Mon, Thu until Fri 18 Dec")
-        XCTAssertEqual(TaskFactWords.repeats(Repeat(freq: "week")), "Weekly")
     }
 }
