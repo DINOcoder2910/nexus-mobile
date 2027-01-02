@@ -121,7 +121,7 @@ final class EconPhoneTests: XCTestCase {
         shot("phone-econ-paper2")
         set.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the set didn't open in Learn")
-        sleep(3)
+        XCTAssertTrue(app.webViews.buttons["Start the test"].firstMatch.waitForExistence(timeout: 40), "the set's page stayed empty")
         shot("phone-econ-paper2-set")
     }
 

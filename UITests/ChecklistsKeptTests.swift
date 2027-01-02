@@ -68,6 +68,9 @@ class ChecklistsKeptTests: XCTestCase {
     }
 
     func openMenu() {
+        // the bar of the step before lies over the panel's foot: a tap meant for Checklist pressed its Undo
+        let shut = app.buttons["Dismiss"].firstMatch
+        if el("undo-bar-words").exists && shut.exists { shut.tap() }
         let menu = el("panel-checklists")
         XCTAssertTrue(slideTask(to: menu, in: app), "no Checklist beside the add line")
         menu.tap()
@@ -79,6 +82,7 @@ class ChecklistsKeptTests: XCTestCase {
         app.tapNewTask()
         let field = el("capture-field")
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open")
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 8) // (coming up, it closed the menu just opened)
         sleep(1)
         let pick = el("capture-checklist")
         XCTAssertTrue(pick.waitForExistence(timeout: 5), "no Checklist among capture's options")
