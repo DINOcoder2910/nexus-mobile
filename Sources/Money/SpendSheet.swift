@@ -144,8 +144,7 @@ struct SpendSheet: View {
             .accessibilityLabel("The receipt, larger")
             .accessibilityIdentifier("spend-receipt")
             if reading {
-                ProgressView().controlSize(.small)
-                Text("Reading the receipt").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                LoadingNote(what: "Reading the receipt", now: true)
             } else if !new {
                 Spacer(minLength: 0)
                 Button("Take the photo off") { photo = nil; photoOff = true }.buttonStyle(.borderless).font(.nx(.subheadline)).frame(minHeight: 44)
