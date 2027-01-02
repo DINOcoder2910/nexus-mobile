@@ -109,8 +109,11 @@ final class StudyWalkPhoneTests: XCTestCase {
         wait(for: [next], timeout: 10)
         // (stopped there, or the demo is over before the pill is looked at)
         pause.tap()
-        // (by its tab: a link starts the app anew, and the walk is over)
-        app.tabBars.buttons["Today"].firstMatch.tap()
+        // (back first: the walk hides the tab bar. Then by its tab: a link starts the app anew, and the walk is over)
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        let today = app.tabBars.buttons["Today"].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 10), "no tab bar after going back")
+        today.tap()
         XCTAssertTrue(app.buttons["walk-pill"].firstMatch.waitForExistence(timeout: 10), "no pill on Today")
         sleep(1)
         tableShot("study-walk-pill-dark")

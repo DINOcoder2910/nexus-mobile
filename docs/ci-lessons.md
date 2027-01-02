@@ -120,6 +120,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 A new run's story goes here, at the top: run, cause, fix.
 
+- Run 53260652896 (Jan 2), PR 335 again: 8 of 9 passed, `testFromStudyAndBack` failed twice on `tabBars.buttons["Today"]`, the test's own. A page pushed from Study that hides the tab bar (`.toolbar(.hidden, for: .tabBar)`) has no tab to press: go back first. Opened by link the same page keeps the bar, so its other pictures showed one and misled. Before a test presses a tab, grep the page for `.tabBar`.
 - Run 53256282829 (Jan 2), PR 335, Study walk for the first time: 8 of 9 passed, `testFromStudyAndBack` "no pill on Today" failed twice, the test's own. It left the walk by `goStraight(to: "today")`, and `XCUIApplication.open(url)` ends the app and starts it again (the log has a new pid), so the walk was over. To leave something that goes on (a walk, a timer, Live) press the tab. Seen in the pictures: the demo's wave stood flat, since its level was set before its phase.
 
 - A branch joined into another branch's run with `[ui-only: …]` needs its own test classes named there: the strong passwords (PR 196) reached main in PR 254 with StrongPasswordPadTests and its iPhone twin never run on any Mac (Dec 26). Grep the runs' `ui-passed-N` for the class before calling it tested. A check started by hand (Run workflow) that GitHub gave no Mac is asked for again by itself now too; before, only a push's was (run 51916561253, dropped twice).
