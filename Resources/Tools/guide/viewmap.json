@@ -139,6 +139,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
+     },
+     {
       "to": "page/PlaceTasksList",
       "label": "Place Tasks List"
      },
@@ -613,6 +617,10 @@
      {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
      },
      {
       "to": "page/SyncActivityView",
@@ -4620,6 +4628,26 @@
     ]
    },
    {
+    "id": "page/SecondZonePick",
+    "label": "Second Zone Pick (over Calendar)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Calendar",
+     "Second Zone Pick"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/calendar",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Calendar/SecondZone.swift"
+    ]
+   },
+   {
     "id": "page/PlaceTasksList",
     "label": "Place Tasks List (over Calendar)",
     "group": "Opened over a page",
@@ -5920,6 +5948,10 @@
      {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
      },
      {
       "to": "page/SyncActivityView",
@@ -9394,6 +9426,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
+     },
+     {
       "to": "page/PlaceTasksList",
       "label": "Place Tasks List"
      },
@@ -9877,6 +9913,10 @@
      {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
      },
      {
       "to": "page/SyncActivityView",
@@ -13922,6 +13962,26 @@
     ]
    },
    {
+    "id": "page/SecondZonePick",
+    "label": "Second Zone Pick (over Calendar)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Calendar",
+     "Second Zone Pick"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/calendar",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Calendar/SecondZone.swift"
+    ]
+   },
+   {
     "id": "page/PlaceTasksList",
     "label": "Place Tasks List (over Calendar)",
     "group": "Opened over a page",
@@ -15226,6 +15286,10 @@
      {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
      },
      {
       "to": "page/SyncActivityView",

@@ -31,6 +31,8 @@ struct CalendarSettings: View {
                     }
                 }
             }
+            // (not only the Calendar's: a school's deadline says it too)
+            SecondZoneSetting()
             // the school timetable: the data folder's, every device's (TimetableEditor)
             NavigationLink {
                 TimetableEditor()

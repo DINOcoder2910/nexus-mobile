@@ -1,0 +1,74 @@
+{
+  "about": "A time in one place as another place's clock reads it, on the laptop (desktop/src/zones.ts) and the iPad and iPhone (NexusCore Zones.swift). days: how many dates on from the date asked. A zone with the same clock as here on that day is not shown. states: the zone most of a US state keeps.",
+  "places": [
+    ["America/New_York","New York"],
+    ["America/Chicago","Chicago"],
+    ["America/Denver","Denver"],
+    ["America/Phoenix","Phoenix"],
+    ["America/Los_Angeles","Los Angeles"],
+    ["America/Anchorage","Anchorage"],
+    ["Pacific/Honolulu","Honolulu"],
+    ["America/Puerto_Rico","Puerto Rico"],
+    ["America/Toronto","Toronto"],
+    ["America/Vancouver","Vancouver"],
+    ["America/Mexico_City","Mexico City"],
+    ["America/Sao_Paulo","São Paulo"],
+    ["Europe/London","London"],
+    ["Europe/Paris","Paris"],
+    ["Europe/Berlin","Berlin"],
+    ["Europe/Amsterdam","Amsterdam"],
+    ["Europe/Zurich","Zurich"],
+    ["Europe/Madrid","Madrid"],
+    ["Europe/Istanbul","Istanbul"],
+    ["Africa/Cairo","Cairo"],
+    ["Africa/Johannesburg","Johannesburg"],
+    ["Asia/Riyadh","Riyadh"],
+    ["Asia/Dubai","Dubai"],
+    ["Asia/Karachi","Karachi"],
+    ["Asia/Kolkata","India"],
+    ["Asia/Kathmandu","Kathmandu"],
+    ["Asia/Dhaka","Dhaka"],
+    ["Asia/Bangkok","Bangkok"],
+    ["Asia/Singapore","Singapore"],
+    ["Asia/Hong_Kong","Hong Kong"],
+    ["Asia/Shanghai","Shanghai"],
+    ["Asia/Seoul","Seoul"],
+    ["Asia/Tokyo","Japan"],
+    ["Australia/Sydney","Sydney"],
+    ["Pacific/Auckland","Auckland"]
+  ],
+  "names": [
+    {"zone":"America/New_York","is":"New York"},
+    {"zone":"Asia/Kolkata","is":"India"},
+    {"zone":"Asia/Calcutta","is":"India"},
+    {"zone":"America/Argentina/Buenos_Aires","is":"Buenos Aires"}
+  ],
+  "convert": [
+    {"about":"a deadline in New York, in Japan","day":"2027-01-05","time":"23:59","from":"America/New_York","to":"Asia/Tokyo","is":{"day":"2027-01-06","time":"13:59","days":1}},
+    {"about":"the same one in India: a half hour","day":"2027-01-05","time":"23:59","from":"America/New_York","to":"Asia/Kolkata","is":{"day":"2027-01-06","time":"10:29","days":1}},
+    {"about":"a lesson at home is the evening before in New York","day":"2027-01-06","time":"08:00","from":"Asia/Kolkata","to":"America/New_York","is":{"day":"2027-01-05","time":"21:30","days":-1}},
+    {"about":"from Honolulu, nineteen hours behind","day":"2027-01-05","time":"23:59","from":"Pacific/Honolulu","to":"Asia/Tokyo","is":{"day":"2027-01-06","time":"18:59","days":1}},
+    {"about":"summer time there: an hour nearer","day":"2027-05-01","time":"23:59","from":"America/New_York","to":"Asia/Kolkata","is":{"day":"2027-05-02","time":"09:29","days":1}},
+    {"about":"New year between them","day":"2026-12-31","time":"20:00","from":"America/Los_Angeles","to":"Asia/Tokyo","is":{"day":"2027-01-01","time":"13:00","days":1}},
+    {"about":"the skipped hour (New York, 14 Mar 2027) counts on past it","day":"2027-03-14","time":"02:30","from":"America/New_York","to":"Asia/Kolkata","is":{"day":"2027-03-14","time":"13:00","days":0}},
+    {"about":"the hour that comes twice (7 Nov 2027) is its first","day":"2027-11-07","time":"01:30","from":"America/New_York","to":"Asia/Kolkata","is":{"day":"2027-11-07","time":"11:00","days":0}},
+    {"about":"the same place","day":"2027-01-06","time":"08:00","from":"Asia/Kolkata","to":"Asia/Kolkata","is":{"day":"2027-01-06","time":"08:00","days":0}},
+    {"about":"three quarters of an hour","day":"2027-01-06","time":"08:00","from":"Asia/Kolkata","to":"Asia/Kathmandu","is":{"day":"2027-01-06","time":"08:15","days":0}}
+  ],
+  "same": [
+    {"a":"Asia/Kolkata","b":"Asia/Calcutta","day":"2027-01-06","same":true},
+    {"a":"Asia/Kolkata","b":"America/New_York","day":"2027-01-06","same":false},
+    {"a":"Europe/London","b":"Africa/Accra","day":"2027-01-06","same":true},
+    {"a":"Europe/London","b":"Africa/Accra","day":"2027-07-06","same":false}
+  ],
+  "words": [
+    {"about":"a time there, the same day","day":"2027-01-06","time":"20:00","from":"Asia/Kolkata","to":"America/New_York","is":"9:30am in New York"},
+    {"about":"another day there is named","day":"2027-01-06","time":"08:00","from":"Asia/Kolkata","to":"America/New_York","is":"Tue 9:30pm in New York"}
+  ],
+  "deadlines": [
+    {"day":"2027-01-05","zone":"America/New_York","here":"Asia/Tokyo","is":"11:59pm in New York is Wed 6 Jan, 1:59pm here"},
+    {"day":"2027-01-05","zone":"America/Los_Angeles","here":"Asia/Kolkata","is":"11:59pm in Los Angeles is Wed 6 Jan, 1:29pm here"},
+    {"day":"2027-01-05","zone":"America/New_York","here":"America/New_York","is":null}
+  ],
+  "states": {"CT":"America/New_York","DC":"America/New_York","DE":"America/New_York","FL":"America/New_York","GA":"America/New_York","IN":"America/New_York","KY":"America/New_York","MA":"America/New_York","MD":"America/New_York","ME":"America/New_York","MI":"America/New_York","NC":"America/New_York","NH":"America/New_York","NJ":"America/New_York","NY":"America/New_York","OH":"America/New_York","PA":"America/New_York","RI":"America/New_York","SC":"America/New_York","VA":"America/New_York","VT":"America/New_York","WV":"America/New_York","AL":"America/Chicago","AR":"America/Chicago","IA":"America/Chicago","IL":"America/Chicago","KS":"America/Chicago","LA":"America/Chicago","MN":"America/Chicago","MO":"America/Chicago","MS":"America/Chicago","ND":"America/Chicago","NE":"America/Chicago","OK":"America/Chicago","SD":"America/Chicago","TN":"America/Chicago","TX":"America/Chicago","WI":"America/Chicago","CO":"America/Denver","ID":"America/Denver","MT":"America/Denver","NM":"America/Denver","UT":"America/Denver","WY":"America/Denver","AZ":"America/Phoenix","CA":"America/Los_Angeles","NV":"America/Los_Angeles","OR":"America/Los_Angeles","WA":"America/Los_Angeles","AK":"America/Anchorage","HI":"Pacific/Honolulu","PR":"America/Puerto_Rico"}
+}

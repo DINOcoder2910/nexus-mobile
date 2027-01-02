@@ -24,7 +24,7 @@ struct SchoolSide: View {
     var body: some View {
         let s = school, m = page.model, r = page.row(s.id)
         Detail(s.short, id: s.id, onClose: close) {
-            stands(s)
+            stands(s, r)
             campuses(s, m)
             SchoolSideWork(school: s, model: m, go: go, facts: facts)
             SchoolSideFacts(school: s, row: r, desk: desk, facts: facts)
@@ -79,7 +79,7 @@ struct SchoolSide: View {
     }
 
     /// "Due Thu 31 Dec, in 4 days"; once sent, that; once answered, the answer
-    private func stands(_ s: School) -> some View {
+    private func stands(_ s: School, _ r: UniRow?) -> some View {
         let w = SchoolStretch.stands(s, today: store.today)
         var words = w.lead + w.rest, near = false
         if SchoolStretch.phase(s) == .before, let due = s.deadline {
@@ -91,6 +91,7 @@ struct SchoolSide: View {
             Text(words).font(.nx(.subheadline)).foregroundStyle(w.late ? Theme.late : near ? Theme.soon : Kit.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("side-stands")
+            SchoolCloses(school: s, state: r?.u?.st, today: store.today)
             if let now = AppsData.shared.researching[s.id] ?? AppsData.shared.researchNote[s.id] {
                 Text(now).font(.nx(.footnote)).foregroundStyle(Kit.muted)
             }
