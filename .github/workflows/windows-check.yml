@@ -1,0 +1,42 @@
+name: windows check
+on:
+  push:
+    paths: [.github/workflows/windows-check.yml]
+permissions:
+  contents: read
+  statuses: write
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - name: Get the lock ready
+        run: |
+          pip install -q cryptography
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"
+          gh api "repos/$GITHUB_REPOSITORY/contents/box.py?ref=$GITHUB_SHA" -H "Accept: application/vnd.github.raw" > box.py
+          pub=$(python box.py key priv | tr -d '\r')
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context=lock -f description="$pub" --silent
+      - name: Get the programs
+        run: |
+          cd "$RUNNER_TEMP/w"; mkdir -p bl/mesa
+          for v in 5.2/blender-5.2.6 4.2/blender-4.2.23; do curl -sSfLo b.zip "https://download.blender.org/release/Blender$v-windows-x64.zip"; 7z x -y -obl b.zip > /dev/null; rm b.zip; done
+          gh release download -R pal1000/mesa-dist-win -p '*release-msvc.7z' -O m.7z && 7z e -y -obl/mesa m.7z x64/opengl32.dll x64/libgallium_wgl.dll x64/dxil.dll > /dev/null || echo "no mesa"
+          ls bl bl/mesa
+      - name: Run
+        run: |
+          cd "$RUNNER_TEMP/w"
+          for i in $(seq 60); do gh api "repos/$GITHUB_REPOSITORY/contents/in.bin?ref=$GITHUB_REF_NAME" -H "Accept: application/vnd.github.raw" > in.bin 2>/dev/null && break; sleep 10; done
+          python box.py open priv in.bin pay.zip && 7z x -y -opay pay.zip > /dev/null
+          python pay/win.py pay bl out
+      - name: Send the results back locked
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/w"; 7z a -y out.zip ./out/* > /dev/null
+          python -c "import base64;print(base64.b64encode(open('in.bin','rb').read(32)).decode())" | tr -d '\r\n' > their
+          python box.py seal priv out.zip out.bin "$(cat their)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: out, path: "${{ runner.temp }}/w/out.bin", retention-days: 1 }
