@@ -146,7 +146,7 @@ extension BoardController {
         var out: [UIMenuElement] = []
         for q in look?.questions ?? [] {
             let facts: [String] = [q.marks > 0 ? BankView.plural(q.marks, "mark") : "", q.marked == nil ? "" : "marked: mark it again"].filter { !$0.isEmpty }
-            let a = UIAction(title: QuestionName.of(q.q), subtitle: facts.joined(separator: ", ")) { [weak self] _ in
+            let a = UIAction(title: QuestionName.title(q.q), subtitle: facts.joined(separator: ", ")) { [weak self] _ in
                 guard let self else { return }
                 self.redPenMark(subject, [("path", .string(self.path)), ("paper", .string(q.paper)), ("q", .string(q.q))])
             }
@@ -170,6 +170,9 @@ extension BoardController {
         }
         return out
     }
+
+    /// A class's paper on a narrow bar: marking it is near the top of ⋯, not under all the menu holds.
+    var redPenFirst: Bool { !replay && !readOnly && !pdfs.isEmpty && questionSubject() != nil }
 
     // MARK: the marks over the board
 
@@ -288,7 +291,10 @@ extension BoardController {
             room.size.height = max(120, view.bounds.height / 2 - topInset - 24)
             // (one he pressed is the one to see)
             if let on = marks.first(where: { $0.at == run.picked }) { area = CGRect(x: area.minX, y: on.reach.minY, width: area.width, height: on.reach.height) }
-        } else { room.size.width -= view.safeAreaInsets.right + 380 + 32 }
+        } else {
+            room.origin.x = view.safeAreaInsets.left
+            room.size.width -= view.safeAreaInsets.left + view.safeAreaInsets.right + 380 + 32
+        }
         guard let to = RedPen.reveal(area, from: visibleBoard.origin, zoom: canvas.zoomScale, room: room) else { return }
         if to.zoom < canvas.zoomScale {
             canvas.zoomScale = max(canvas.minimumZoomScale, to.zoom)

@@ -70,7 +70,7 @@ extension TestHooks {
         if redPenWords {
             let board = store.folder.appendingPathComponent(rel, isDirectory: true)
             if var c = try? BoardFiles.load(board) {
-                c.strokes = redPenLetters("strong acids ionise fully", at: CGPoint(x: 90, y: 215), "a") + redPenLetters("the weak acid has more H+", at: CGPoint(x: 90, y: 262), "b")
+                c.strokes = redPenLetters("strong acids ionise fully", at: CGPoint(x: 90, y: 215), "a") + redPenLetters("the weak acid has more H+", at: CGPoint(x: 90, y: 270), "b")
                 _ = try? BoardFiles.save(c, to: board, write: { u, t in try FolderAccess.write(u, t) })
             }
         }
@@ -79,7 +79,7 @@ extension TestHooks {
 
     /// Words as pen strokes, one for each outline of a letter, `at` the left end of the line they stand on.
     @MainActor private static func redPenLetters(_ words: String, at: CGPoint, _ id: String) -> [BoardStroke] {
-        let font = UIFont(name: "Noteworthy-Light", size: 26) ?? .systemFont(ofSize: 26)
+        let font = UIFont(name: "Noteworthy-Light", size: 30) ?? .systemFont(ofSize: 30)
         var out: [BoardStroke] = []
         var x: CGFloat = at.x
         for ch in words {
@@ -107,7 +107,7 @@ extension TestHooks {
             for r in runs where r.count > 2 {
                 var pts: [[Double]] = []
                 for (i, q) in (r + [r[0]]).enumerated() {
-                    pts.append([Double(x + q.x), Double(at.y - q.y), 1, 0, Double.pi / 2, Double(i) * 0.01, 1.4, 1.4, 1])
+                    pts.append([Double(x + q.x), Double(at.y - q.y), 1, 0, Double.pi / 2, Double(i) * 0.01, 2.4, 2.4, 1])
                 }
                 out.append(BoardStroke(id: "\(id)\(out.count)", ink: "com.apple.ink.pen", color: "#1F3A93FF", points: pts))
             }

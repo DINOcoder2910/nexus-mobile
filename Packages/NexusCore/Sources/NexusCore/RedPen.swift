@@ -100,7 +100,7 @@ public enum RedPen {
 
         /// What the page is called: the question's number, its title, or its words.
         public var name: String {
-            if let q, !q.isEmpty { return QuestionName.of(q) }
+            if let q, !q.isEmpty { return QuestionName.title(q) }
             if !title.isEmpty { return title }
             return text.isEmpty ? "Marked answer" : text
         }
@@ -264,10 +264,12 @@ public enum RedPen {
     /// already. Too wide for the room: a little smaller, at most to 0.6 of the zoom.
     public static func reveal(_ answer: CGRect, from: CGPoint, zoom z: CGFloat, room: CGRect) -> (zoom: CGFloat, from: CGPoint)? {
         let wide = (answer.maxX - from.x) * z > room.maxX, low = (answer.maxY - from.y) * z > room.maxY
-        guard wide || low else { return nil }
+        // (the iPad's sidebar lies over the board's left)
+        let under = room.minX > 0 && (answer.minX - from.x) * z < room.minX
+        guard wide || low || under else { return nil }
         let fit = Swift.min(z, Swift.max(z * 0.6, (room.width - 40) / Swift.max(1, answer.width)))
         var to = from
-        if fit < z { to.x = answer.minX - (room.minX + 20) / fit } else if wide {
+        if fit < z { to.x = answer.minX - (room.minX + 20) / fit } else if under { to.x = answer.minX - (room.minX + 24) / z } else if wide {
             to.x = Swift.max(from.x, Swift.min(answer.maxX - room.maxX / z, answer.minX - (room.minX + 24) / z))
         }
         // its top stays in sight: smaller, it would slide up under the bar

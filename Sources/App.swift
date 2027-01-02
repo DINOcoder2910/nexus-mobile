@@ -618,11 +618,11 @@ struct RootView: View {
             guard let w = store.workstream(id) else { return }
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
             // a class opens the page the sidebar and Subjects open (its old page has no Study, Notebooks or Files)
-            if kind == "school" { screen = .school(id) } else if w.kind == "class" { screen = .subject(id) } else { screen = .workstream(id) }
+            if kind == "school" { screen = .school(id) } else if w.kind == "class" || w.kind == "person" { screen = .subject(id) } else { screen = .workstream(id) }
             return
         case .person(let who)?:
             // a birthday in the Calendar or its reminder: their People page, else their Brain page
-            if store.workstream(who) != nil { screen = .workstream(who) } else { showPage(.brainTopic(who)) }
+            if let w = store.workstream(who) { screen = w.kind == "person" ? .subject(who) : .workstream(who) } else { showPage(.brainTopic(who)) }
             return
         case .project(let id)?:
             // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them

@@ -47,6 +47,7 @@ struct RedPenResult: View {
             Label(words, systemImage: "arrow.triangle.2.circlepath").font(.nx(.callout, .medium)).foregroundStyle(Theme.dynamic(Tok.warn))
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Kit.warnWash, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                .accessibilityElement(children: .ignore).accessibilityLabel(words)
                 .accessibilityIdentifier("redpen-slip")
         }
         buttons(r)
