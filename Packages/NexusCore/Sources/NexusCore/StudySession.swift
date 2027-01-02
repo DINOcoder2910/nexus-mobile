@@ -4,6 +4,10 @@ import Foundation
 /// cards first (most overdue first), then new ones up to a limit; a card graded Again, or coming back within 20 minutes, is asked
 /// again before the end; Undo takes the last grade back. Pure: the clock is passed in, and each grade hands back the card's new
 /// state for the caller to keep in its ReviewBook and write.
+///
+/// A class's session (Dec 31 2026, the laptop's Review with no deck) goes over every deck with cards due, both ways where a deck goes
+/// both ways: `deck`, `dir`, `mode`, `show` and `states` are then the current card's. `current` and `queue` hold keys, not card ids
+/// (two decks may use the same id, and a card can be due both ways); the card's own id is `card?.id`.
 public struct StudySession: Sendable {
     public enum Mode: String, CaseIterable, Sendable {
         case flip, type, mcq
@@ -21,16 +25,35 @@ public struct StudySession: Sendable {
     /// A card coming back within this long is asked again in the same session.
     public static let soon: Int64 = 20 * FSRS.minute
 
-    public let deck: StudyDeck
-    public let dir: StudyDeck.Direction
-    public private(set) var mode: Mode
-    /// How the cards after this one are asked, when he changed it with the answer already showing.
-    private var nextMode: Mode?
+    /// One deck in one direction, asked its own way.
+    private struct Part: Sendable {
+        let deck: StudyDeck
+        let dir: StudyDeck.Direction
+        var mode: Mode
+        /// How the cards after this one are asked, when he changed it with the answer already showing.
+        var nextMode: Mode?
+        let show: StudyDeck.Show?
+        let tag: String
+        let ids: [String]
+        var states: [String: SRSCard]
+    }
+    /// Never empty.
+    private var parts: [Part]
+    /// The part of the current card (at the end: of the card graded last).
+    private var at = 0
+    /// Every deck with cards due rather than one deck.
+    public let wholeClass: Bool
+
+    public var deck: StudyDeck { parts[at].deck }
+    public var dir: StudyDeck.Direction { parts[at].dir }
+    public var mode: Mode { parts[at].mode }
     /// What he last asked for: the mode, or the one waiting for the next card.
-    public var chosenMode: Mode { nextMode ?? mode }
+    public var chosenMode: Mode { parts[at].nextMode ?? mode }
     /// A flip deck: which side is shown first.
-    public let show: StudyDeck.Show?
-    public let tag: String
+    public var show: StudyDeck.Show? { parts[at].show }
+    public var tag: String { parts[at].tag }
+    /// The schedule of this deck and direction as the session has it (the real one, or a scratch copy when practising).
+    public var states: [String: SRSCard] { parts[at].states }
     /// Every card once, unscheduled: nothing is written.
     public let practise: Bool
     /// The weakest cards before a paper (unscheduled too).
@@ -47,53 +70,93 @@ public struct StudySession: Sendable {
     public private(set) var choices: (options: [String], correct: Int)?
     public private(set) var done = 0
     public private(set) var right = 0
-    /// The schedule of this deck and direction as the session has it (the real one, or a scratch copy when practising).
-    public private(set) var states: [String: SRSCard]
     private var reviewed = Set<String>()
     private var history: [Step] = []
-    private let ids: [String]
 
-    struct Step: Sendable { var card: String; var prev: SRSCard?; var queue: [String]; var done: Int; var right: Int; var reviewed: Set<String> }
+    struct Step: Sendable { var key: String; var prev: SRSCard?; var queue: [String]; var done: Int; var right: Int; var reviewed: Set<String> }
 
     /// nil when there is nothing to review.
     public init?(deck: StudyDeck, dir: StudyDeck.Direction, mode: Mode, show: StudyDeck.Show = .es, tag: String = "", newLimit: Int,
                  practise: Bool = false, states: [String: SRSCard], now: Int64) {
-        self.deck = deck
-        self.dir = deck.flip || !deck.reversible ? .forward : dir
-        self.mode = deck.flip ? .flip : mode
-        self.show = deck.flip ? show : nil
-        self.tag = deck.flip ? tag : ""
+        let dir: StudyDeck.Direction = deck.flip || !deck.reversible ? .forward : dir
+        let tag = deck.flip ? tag : ""
         self.practise = practise
         self.cram = false
-        ids = Self.cardIds(deck, tag: self.tag, dir: self.dir)
+        wholeClass = false
+        let ids = Self.cardIds(deck, tag: tag, dir: dir)
         let q = FSRS.sessionQueue(ids, states, now, newLimit: newLimit, all: practise)
         if q.isEmpty { return nil }
         queue = q
         total = q.count
         seed = String(now)
-        self.states = practise ? [:] : states
+        parts = [Part(deck: deck, dir: dir, mode: deck.flip ? .flip : mode, show: deck.flip ? show : nil, tag: tag, ids: ids,
+                      states: practise ? [:] : states)]
         nextCard(now)
     }
 
     /// A cram (the night before a paper, the laptop's Review `cram`): these cards in this order (the weakest first, from the
     /// backend's `studyStart {cram: true}`), unscheduled, so nothing is written. nil when none of them is in the deck.
     public init?(deck: StudyDeck, cram: [String], states: [String: SRSCard], now: Int64) {
-        self.deck = deck
-        self.dir = .forward
-        self.mode = .flip
-        self.show = deck.flip ? .es : nil
-        self.tag = ""
         self.practise = true
         self.cram = true
-        ids = Self.cardIds(deck, tag: "", dir: .forward)
+        wholeClass = false
+        let ids = Self.cardIds(deck, tag: "", dir: .forward)
         let have = Set(ids)
         let q = cram.filter { have.contains($0) }
         if q.isEmpty { return nil }
         queue = q
         total = q.count
         seed = String(now)
-        self.states = [:]
+        parts = [Part(deck: deck, dir: .forward, mode: .flip, show: deck.flip ? .es : nil, tag: "", ids: ids, states: [:])]
         nextCard(now)
+    }
+
+    /// A deck of a class's session and how he has it asked.
+    public struct Asked: Sendable {
+        public var deck: StudyDeck
+        public var mode: Mode
+        public var show: StudyDeck.Show
+        public init(_ deck: StudyDeck, mode: Mode, show: StudyDeck.Show = .es) { self.deck = deck; self.mode = mode; self.show = show }
+    }
+
+    /// Every card due in these decks, deck by deck in their order (forward, then reverse), each asked its deck's own way; no new
+    /// cards. nil when nothing is due.
+    public init?(dueIn decks: [Asked], book: ReviewBook, now: Int64) {
+        var parts: [Part] = [], q: [String] = []
+        for d in decks {
+            for dir in Self.ways(d.deck) {
+                let ids = Self.cardIds(d.deck, tag: "", dir: dir), states = book.states(d.deck.id, dir)
+                let due = FSRS.sessionQueue(ids, states, now, newLimit: 0)
+                if due.isEmpty { continue }
+                q += due.map { Self.key(parts.count, $0) }
+                parts.append(Part(deck: d.deck, dir: dir, mode: d.deck.flip ? .flip : d.mode, show: d.deck.flip ? d.show : nil, tag: "",
+                                  ids: ids, states: states))
+            }
+        }
+        if q.isEmpty { return nil }
+        self.parts = parts
+        practise = false
+        cram = false
+        wholeClass = true
+        queue = q
+        total = q.count
+        seed = String(now)
+        nextCard(now)
+    }
+
+    /// The ways a deck's cards are asked: both where it is reversible (a flip deck has one).
+    public static func ways(_ deck: StudyDeck) -> [StudyDeck.Direction] { deck.reversible && !deck.flip ? [.forward, .reverse] : [.forward] }
+
+    /// The cards of a deck due now, every way it is asked: what the laptop counts, and what a class's session brings.
+    public static func due(_ deck: StudyDeck, _ book: ReviewBook, now: Int64) -> Int {
+        ways(deck).reduce(0) { $0 + FSRS.counts(cardIds(deck, tag: "", dir: $1), book.states(deck.id, $1), now).due }
+    }
+
+    private static func key(_ part: Int, _ card: String) -> String { "\(part)/\(card)" }
+    /// The part and the card's own id behind a key of `queue` (one deck's keys are the ids themselves).
+    private func place(_ key: String) -> (part: Int, card: String) {
+        guard wholeClass, let i = key.firstIndex(of: "/"), let n = Int(key[..<i]), parts.indices.contains(n) else { return (0, key) }
+        return (n, String(key[key.index(after: i)...]))
     }
 
     /// The cards a session asks: every card, or a flip deck's cards with the tag.
@@ -102,7 +165,7 @@ public struct StudySession: Sendable {
         deck.cards.filter { (tag.isEmpty || $0.tags.contains(tag)) && (dir == .forward || !$0.isPicture) }.map(\.id)
     }
 
-    public var card: StudyDeck.Card? { current.flatMap { id in deck.cards.first { $0.id == id } } }
+    public var card: StudyDeck.Card? { current.flatMap { key in let id = place(key).card; return deck.cards.first { $0.id == id } } }
     /// How the current card is asked: a picture card is always turned over (its answer is on the picture).
     public var cardMode: Mode { card?.isPicture == true ? .flip : mode }
 
@@ -122,7 +185,7 @@ public struct StudySession: Sendable {
 
     /// What each grade would do now.
     public func preview(_ now: Int64) -> [FSRS.Preview] {
-        FSRS.preview(current.flatMap { states[$0] } ?? SRSCard(), now)
+        FSRS.preview(current.flatMap { states[place($0).card] } ?? SRSCard(), now)
     }
 
     // MARK: answering
@@ -131,14 +194,16 @@ public struct StudySession: Sendable {
     /// A flip deck is only turned over.
     public mutating func answer(by m: Mode) {
         guard !deck.flip else { return }
-        nextMode = m
+        parts[at].nextMode = m
+        // (the same deck asked the other way takes it too: he chose it for the deck)
+        for i in parts.indices where i != at && parts[i].deck.id == deck.id && !parts[i].deck.flip { parts[i].mode = m; parts[i].nextMode = nil }
         guard phase == .ask else { return }
         takeMode()
         choices = cardMode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
     }
 
     private mutating func takeMode() {
-        if let m = nextMode { mode = m; nextMode = nil }
+        if let m = parts[at].nextMode { parts[at].mode = m; parts[at].nextMode = nil }
     }
 
     /// Flip: show the answer.
@@ -160,45 +225,68 @@ public struct StudySession: Sendable {
         phase = .shown
     }
 
-    /// Grade the shown card (1 Again … 4 Easy). Returns the card and its new state to keep, or nil when practising (nothing is kept).
+    /// Grade the shown card (1 Again … 4 Easy); read `deck` and `dir` before, they go on to the next card. Returns the card and its new
+    /// state to keep, or nil when practising (nothing is kept).
     @discardableResult
     public mutating func grade(_ g: Int, now: Int64) -> (card: String, state: SRSCard)? {
         guard phase == .shown, let cur = current else { return nil }
-        let prev = states[cur]
+        let id = place(cur).card
+        let prev = states[id]
         var next = FSRS.review(prev ?? SRSCard(), g, now)
         next.log = (prev?.log ?? []) + [.init(at: now, grade: min(4, max(1, g)), mode: cardMode.rawValue)]
-        history.append(Step(card: cur, prev: prev, queue: queue, done: done, right: right, reviewed: reviewed))
-        states[cur] = next
+        history.append(Step(key: cur, prev: prev, queue: queue, done: done, right: right, reviewed: reviewed))
+        parts[at].states[id] = next
         if !reviewed.contains(cur) { reviewed.insert(cur); if g >= 3 { right += 1 } }
         done += 1
         if g == 1 || (!practise && next.due <= now + Self.soon) { if !queue.contains(cur) { queue.append(cur) } }
         nextCard(now)
-        return practise ? nil : (cur, next)
+        return practise ? nil : (id, next)
     }
 
-    /// Takes the last grade back: that card is asked again. Returns the card and its state before (nil: it had none), or nil when
-    /// there is nothing to undo or the session is practising.
+    /// Takes the last grade back: that card is asked again (`deck` and `dir` are then its own). Returns the card and its state before
+    /// (nil: it had none), or nil when there is nothing to undo or the session is practising.
     @discardableResult
     public mutating func undo() -> (card: String, state: SRSCard?)? {
         guard let last = history.popLast() else { return nil }
-        states[last.card] = last.prev
+        let was = place(last.key)
+        at = was.part
+        parts[at].states[was.card] = last.prev
         takeMode()
         queue = last.queue; done = last.done; right = last.right; reviewed = last.reviewed
-        current = last.card; phase = .ask; typed = ""; result = nil; picked = nil
+        current = last.key; phase = .ask; typed = ""; result = nil; picked = nil
         choices = cardMode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
-        return practise ? nil : (last.card, last.prev)
+        return practise ? nil : (was.card, last.prev)
     }
 
     private mutating func nextCard(_ now: Int64) {
         if queue.isEmpty && !practise {
-            // learning cards that come back soon are asked again now
-            if let back = FSRS.comingBack(ids, states, now + Self.soon, []).first { queue.append(back) }
+            // learning cards that come back soon are asked again now (of the deck just graded, as on the laptop)
+            if let back = FSRS.comingBack(parts[at].ids, states, now + Self.soon, []).first { queue.append(wholeClass ? Self.key(at, back) : back) }
         }
-        takeMode()
         current = queue.isEmpty ? nil : queue.removeFirst()
+        if let current { at = place(current).part }
+        takeMode()
         phase = current == nil ? .end : .ask
         typed = ""; result = nil; picked = nil
         choices = cardMode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
+    }
+
+    // MARK: what is left after it
+
+    /// "Next card due in 3 days.", over every deck of the session.
+    public func nextDue(_ now: Int64) -> String {
+        let first = parts.compactMap { p in
+            p.ids.compactMap { p.states[$0] }.filter { $0.state != .new && $0.due > now }.map(\.due).min()
+        }.min()
+        return first.map { "Next card due in \(FSRS.untilWords($0, now))." } ?? ""
+    }
+
+    /// Whether another round would bring cards: due ones, or new ones in a single deck.
+    public func hasMore(_ now: Int64) -> Bool {
+        parts.contains { p in
+            let left = FSRS.counts(p.ids, p.states, now)
+            return left.due > 0 || (!wholeClass && left.new > 0)
+        }
     }
 
     // MARK: a deck's numbers

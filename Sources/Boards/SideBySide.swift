@@ -157,6 +157,14 @@ final class BoardSplitController: UIViewController {
         show(nav)
     }
 
+    /// Today's page to write on while the board is in sight; an iPhone has no width for two, so there it is a sheet over the board.
+    func showDayPage() {
+        guard Device.isPhone else { showScreen(.dayPage); return }
+        guard let vc = makeScreen?(.dayPage, { [weak self] in self?.dismiss(animated: true) }) else { return }
+        vc.modalPresentationStyle = .pageSheet
+        present(vc, animated: true)
+    }
+
     /// A PDF from the Files app, read where it is (nothing is copied into the data folder).
     func pickPDFFromFiles() {
         HangWatch.note("side by side: PDF picker asked")
@@ -175,9 +183,9 @@ final class BoardSplitController: UIViewController {
 
 /// The app screens Side by side can put beside a board.
 enum SideScreen: String, CaseIterable {
-    case today, calendar
-    var title: String { self == .today ? "Today" : "Calendar" }
-    var symbol: String { self == .today ? "sun.max" : "calendar" }
+    case today, calendar, dayPage
+    var title: String { self == .today ? "Today" : self == .calendar ? "Calendar" : "Today’s page" }
+    var symbol: String { self == .today ? "sun.max" : self == .calendar ? "calendar" : "square.and.pencil" }
 }
 
 /// The Files picker's answer for Side by side (a copy in the app's temporary folder, so it stays readable).
@@ -274,7 +282,7 @@ extension BoardController {
             out.append(UIAction(title: "Close the second pane", image: UIImage(systemName: "xmark.rectangle")) { [weak split] _ in split?.closeSide() })
         }
         if split.makeScreen != nil {
-            out.append(UIMenu(options: .displayInline, children: SideScreen.allCases.map { s in
+            out.append(UIMenu(options: .displayInline, children: [SideScreen.today, .calendar].map { s in
                 UIAction(title: s.title, image: UIImage(systemName: s.symbol)) { [weak split] _ in split?.showScreen(s) }
             }))
         }

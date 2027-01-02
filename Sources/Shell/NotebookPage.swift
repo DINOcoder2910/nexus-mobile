@@ -6,7 +6,7 @@ import NexusCore
 
 /// A notebook's page: the path at the top, the notebooks inside it, then its boards as cards (the board's picture, thumb.png, its name
 /// and when it was last edited). New: Blank board · From a PDF · From a photo · From a scan · New notebook. Press and hold a card for
-/// Open · Rename · Move to… · Duplicate · Background · Share as PDF · Delete; drag a card onto a notebook (here or in the sidebar) to
+/// Open · Rename · Move to… · Duplicate · Background · Share as PDF · Hand in… · Delete; drag a card onto a notebook (here or in the sidebar) to
 /// move it there. On a notebook Schoology fills, Check Schoology asks the G14 for new class boards and grades (ClassMaterialButton.swift).
 /// Boards come In order (the notebook's own) or Recent (the last edited first, kept as the laptop's `nexus.notebook.sort`), and the
 /// search field finds words on this notebook's boards only (handwriting and typed text, HandwritingIndex), opening a board there.
@@ -18,6 +18,8 @@ struct NotebookPage: View {
     @State private var pickingPhoto = false
     @State private var photo: PhotosPickerItem?
     @State private var sharing: SharedFile?
+    @State private var handing: HandInModel?
+    @State private var handsIn = false
     @AppStorage("nexus.notebook.sort") private var sort = "order"
     /// When each board here was last edited (board.json, tiles, text), for Recent.
     @State private var edits: [String: Date] = [:]
@@ -55,6 +57,7 @@ struct NotebookPage: View {
             // the handwriting is read the first time something is looked for here (as Search boards does when it opens)
             if !q.isEmpty && !indexAsked { indexAsked = true; HandwritingIndex.shared.refresh(root: store.folder) }
         }
+        .task { handsIn = await HandInModel.there(store.folder) }
         .task(id: path) { await ClassMaterialModel.shared.refresh() }
         .task(id: "\(path)|\(store.notebooksVersion)|\(store.openBoard == nil)") {
             let boards = (Notebook.find(store.notebooks(), path)?.boards ?? []).map(\.path)
@@ -84,6 +87,7 @@ struct NotebookPage: View {
             }
         }
         .sheet(item: $sharing) { f in ShareSheet(url: f.url) }
+        .sheet(item: $handing) { m in HandInSheet(m: m) }
     }
 
     private var newMenu: some View {
@@ -149,7 +153,7 @@ struct NotebookPage: View {
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 18)], spacing: 22) {
                     ForEach(shown(nb.boards)) { b in
-                        BoardCard(b: b, actions: actions, share: { share(b) }, place: { moved in placeBefore(moved, b, in: nb) })
+                        BoardCard(b: b, actions: actions, share: { share(b) }, handIn: handsIn ? { handing = HandInModel(root: store.folder, path: b.path, store: store) } : nil, place: { moved in placeBefore(moved, b, in: nb) })
                     }
                 }
             }
@@ -368,6 +372,7 @@ struct BoardCard: View {
     let b: Notebook.BoardRef
     @Bindable var actions: NotebookActions
     let share: () -> Void
+    var handIn: (() -> Void)?
     /// Another board of this notebook dropped on this card (In order): put it before this one; false when it can't go there.
     var place: ((String) -> Bool)? = nil
     @Environment(NexusStore.self) private var store
@@ -413,6 +418,7 @@ struct BoardCard: View {
                 }
             } label: { Label("Background", systemImage: "squareshape.split.3x3") }
             Button(action: share) { Label("Share as PDF", systemImage: "square.and.arrow.up") }
+            if let handIn { Button(action: handIn) { Label("Hand in…", systemImage: "checklist") } }
             Divider()
             Button(role: .destructive) { actions.removing = b } label: { Label("Delete…", systemImage: "trash") }
         }

@@ -95,7 +95,7 @@ extension BoardController {
     func compactMenu() -> [UIMenuElement] {
         // everything of the bar but Undo and Redo, which stay on it, in the order he gave them (BoardBar+Layout.swift)
         let row = BoardBarLayout.shared.now.top
-        let extras = snipBarButtons().compactMap { menuElement(for: $0) } + menuItems(row.on + row.off) + [editBarAction()] // under what it moves: at the menu's foot it was out of sight
+        let extras = snipBarButtons().compactMap { menuElement(for: $0) } + menuItems(row.on + row.off) + [dayPageAction(), editBarAction()].compactMap { $0 } // under what it moves: at the menu's foot it was out of sight
         var view: [UIMenuElement] = []
         if let t = tabsItem() { view.append(t) }
         if !readOnly { view.append(backgroundMenu()) }

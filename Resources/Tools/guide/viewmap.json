@@ -152,10 +152,9 @@
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
-     "page/KeptThing",
      "screen/brainTopic",
+     "screen/dayPage",
      "screen/home",
      "screen/ideas",
      "screen/subject"
@@ -852,6 +851,18 @@
       "label": "Study Course"
      },
      {
+      "to": "screen/canvas",
+      "label": ""
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "Syllabus"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "courses-syllabus"
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -907,10 +918,6 @@
       "label": "Paper"
      },
      {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
-     },
-     {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
      },
@@ -943,6 +950,34 @@
       "label": ""
      },
      {
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-topic-page"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     },
+     {
+      "to": "screen/card",
+      "label": "Make a copy"
+     },
+     {
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -957,6 +992,22 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-kept"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
      }
     ],
     "from": [
@@ -1202,8 +1253,15 @@
      }
     ],
     "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
      "page/MoneyIdeaPage",
      "screen/books",
+     "screen/brainTopic",
+     "screen/budget",
+     "screen/card",
+     "screen/ideas",
+     "screen/invoices",
      "screen/money",
      "screen/paying",
      "screen/subject"
@@ -1269,6 +1327,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/HandInSheet",
+      "label": "Hand In"
+     }
+    ],
     "from": [
      "screen/subject"
     ],
@@ -1413,6 +1477,7 @@
      }
     ],
     "from": [
+     "screen/dayPage",
      "screen/home",
      "screen/inbox",
      "screen/subject"
@@ -1499,12 +1564,20 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/PageAlertSheet",
+      "label": "Page Alert"
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/PageAlertHistory",
+      "label": "Page Alert History"
      }
     ],
     "from": [
@@ -1760,6 +1833,10 @@
      {
       "to": "screen/calendar",
       "label": ""
+     },
+     {
+      "to": "page/HandInSheet",
+      "label": "Hand In"
      },
      {
       "to": "screen/notebook",
@@ -2363,6 +2440,7 @@
      "screen/courses",
      "screen/study",
      "screen/subject",
+     "screen/syllabus",
      "screen/workstream"
     ],
     "files": [
@@ -2758,6 +2836,18 @@
      {
       "to": "screen/studyPage",
       "label": "Study"
+     },
+     {
+      "to": "screen/canvas",
+      "label": ""
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "Syllabus"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "courses-syllabus"
      }
     ],
     "from": [
@@ -2765,6 +2855,51 @@
     ],
     "files": [
      "Sources/Study/Courses.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/canvas",
+    "label": "From Canvas",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "From Canvas"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/CanvasFeed.swift"
+    ]
+   },
+   {
+    "id": "screen/syllabus",
+    "label": "Syllabus",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Syllabus"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/studyPage",
+      "label": "Study"
+     }
+    ],
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/SyllabusView.swift"
     ],
     "goAnywhere": true
    },
@@ -3385,12 +3520,20 @@
       "label": "Money Idea"
      },
      {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
       "to": "page/MoneyGoThrough",
       "label": "Money Go Through"
      },
      {
       "to": "page/PayingSheet",
       "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
      },
      {
       "to": "screen/files",
@@ -3421,12 +3564,102 @@
       "label": "Money Idea"
      },
      {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
       "to": "page/MoneyGoThrough",
       "label": "Money Go Through"
      },
      {
       "to": "page/PayingSheet",
       "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/invoices",
+    "label": "Invoices",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/budget",
+    "label": "Budget",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
      },
      {
       "to": "screen/files",
@@ -3734,6 +3967,30 @@
       "label": ""
      },
      {
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     },
+     {
+      "to": "screen/card",
+      "label": "Make a copy"
+     },
+     {
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -3748,10 +4005,25 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
      }
     ],
     "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
      "screen/brainList",
+     "screen/card",
      "screen/ideas"
     ],
     "files": [
@@ -3867,13 +4139,162 @@
     "id": "screen/book",
     "label": "Book",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar foot",
+     "Roadmap",
+     "Book"
+    ],
+    "presses": 2,
+    "viaLink": true,
     "from": [
-     "screen/books"
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/books",
+     "screen/brainTopic",
+     "screen/card",
+     "screen/ideas"
     ],
     "files": [
      "Sources/Books/BookView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/cards",
+    "label": "Cards",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Roadmap",
+     "All cards"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/card",
+      "label": "Open"
+     }
+    ],
+    "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/card",
+     "screen/ideas"
+    ],
+    "files": [
+     "Sources/Cards/CardLibraryPage.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/card",
+    "label": "Card",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Roadmap",
+     "Make a copy"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-topic-page"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-kept"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
+     }
+    ],
+    "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/cards",
+     "screen/dayPage",
+     "screen/ideas"
+    ],
+    "files": [
+     "Sources/Cards/CardPage.swift"
+    ]
+   },
+   {
+    "id": "screen/dayPage",
+    "label": "Day",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Roadmap",
+     "Day"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": "Open in the Calendar"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/recordings",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     }
+    ],
+    "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/card",
+     "screen/ideas"
+    ],
+    "files": [
+     "Sources/Cards/DayPage.swift"
     ],
     "goAnywhere": true
    },
@@ -5164,9 +5585,7 @@
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
-     "page/KeptThing",
      "screen/brainTopic",
      "screen/examPage",
      "screen/ideas",
@@ -5623,43 +6042,25 @@
     ]
    },
    {
-    "id": "page/BrainItemPage",
-    "label": "Roadmap › Brain Item",
-    "group": "Opened from a page",
+    "id": "page/CardBoardPicker",
+    "label": "Card Board Picker (over Roadmap)",
+    "group": "Opened over a page",
     "how": [
      "Sidebar foot",
      "Roadmap",
-     "Brain Item"
+     "Card Board Picker"
     ],
     "presses": 2,
     "viaLink": true,
-    "links": [
-     {
-      "to": "screen/calendar",
-      "label": ""
-     },
-     {
-      "to": "page/RecordingPage",
-      "label": "Recording"
-     },
-     {
-      "to": "page/MailReader",
-      "label": "Mail Reader"
-     },
-     {
-      "to": "page/KeptThing",
-      "label": "Kept Thing"
-     },
-     {
-      "to": "page/MailComposer",
-      "label": "Mail Composer"
-     }
-    ],
     "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/card",
      "screen/ideas"
     ],
     "files": [
-     "Sources/Ideas/BrainView.swift"
+     "Sources/Boards/CardPicker.swift"
     ]
    },
    {
@@ -5684,9 +6085,7 @@
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
-     "page/KeptThing",
      "screen/brainTopic",
      "screen/ideas",
      "screen/subject"
@@ -5708,24 +6107,59 @@
     "viaLink": true,
     "links": [
      {
-      "to": "screen/calendar",
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-topic-page"
+     },
+     {
+      "to": "screen/book",
       "label": ""
      },
      {
-      "to": "page/RecordingPage",
-      "label": "Recording"
+      "to": "screen/files",
+      "label": ""
      },
      {
-      "to": "page/MailReader",
-      "label": "Mail Reader"
+      "to": "screen/card",
+      "label": "Make a copy"
      },
      {
-      "to": "page/MailComposer",
-      "label": "Mail Composer"
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-kept"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
+     },
+     {
+      "to": "screen/card",
+      "label": "prop-card"
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
      "screen/brainTopic",
      "screen/ideas",
@@ -5753,9 +6187,7 @@
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
-     "page/KeptThing",
      "page/QueryPersonView",
      "screen/brainTopic",
      "screen/ideas",
@@ -5938,6 +6370,25 @@
     ]
    },
    {
+    "id": "page/HandInSheet",
+    "label": "Hand In (over A notebook)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Hand In"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/notebook",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Boards/HandInSheet.swift"
+    ]
+   },
+   {
     "id": "page/FiltersSheet",
     "label": "Filters (over Applications)",
     "group": "Opened over a page",
@@ -6067,6 +6518,48 @@
     ],
     "files": [
      "Sources/Mail/FileAsSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PageAlertSheet",
+    "label": "Page Alert (over Browser)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Browser",
+     "Page Alert"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PagePartPicker",
+      "label": "Page Part Picker"
+     }
+    ],
+    "from": [
+     "screen/browser"
+    ],
+    "files": [
+     "Sources/Web/PageAlertSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PageAlertHistory",
+    "label": "Page Alert History (over Browser)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Browser",
+     "Page Alert History"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/browser"
+    ],
+    "files": [
+     "Sources/Web/PageAlertRows.swift"
     ]
    },
    {
@@ -7759,11 +8252,34 @@
      }
     ],
     "from": [
+     "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
     "files": [
      "Sources/Money/MoneyIdeaPage.swift"
+    ]
+   },
+   {
+    "id": "page/BillPage",
+    "label": "Money › Bill",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Bill"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/BillPage.swift"
     ]
    },
    {
@@ -7778,6 +8294,8 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -7797,11 +8315,34 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
     "files": [
      "Sources/Money/PayingSheet.swift"
+    ]
+   },
+   {
+    "id": "page/UniEntrySheet",
+    "label": "Uni Entry (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Uni Entry"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/UniversityView.swift"
     ]
    },
    {
@@ -7816,6 +8357,8 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -8260,6 +8803,34 @@
       "label": ""
      },
      {
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-topic-page"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     },
+     {
+      "to": "screen/card",
+      "label": "Make a copy"
+     },
+     {
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -8274,6 +8845,30 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-kept"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
+     },
+     {
+      "to": "screen/card",
+      "label": "prop-card"
      }
     ],
     "from": [
@@ -8300,6 +8895,25 @@
     ],
     "files": [
      "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
+    "id": "page/PagePartPicker",
+    "label": "Page Alert (over Browser) › Page Part Picker",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Browser",
+     "Page Alert",
+     "Page Part Picker"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/PageAlertSheet"
+    ],
+    "files": [
+     "Sources/Web/PageAlertSheet.swift"
     ]
    },
    {
@@ -8605,10 +9219,9 @@
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
-     "page/KeptThing",
      "screen/brainTopic",
+     "screen/dayPage",
      "screen/home",
      "screen/ideas",
      "screen/subject"
@@ -9314,6 +9927,18 @@
       "label": "Study Course"
      },
      {
+      "to": "screen/canvas",
+      "label": ""
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "Syllabus"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "courses-syllabus"
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -9370,10 +9995,6 @@
       "label": "Paper"
      },
      {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
-     },
-     {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
      },
@@ -9406,6 +10027,34 @@
       "label": ""
      },
      {
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-topic-page"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     },
+     {
+      "to": "screen/card",
+      "label": "Make a copy"
+     },
+     {
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -9420,6 +10069,22 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-kept"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
      }
     ],
     "from": [
@@ -9669,8 +10334,15 @@
      }
     ],
     "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
      "page/MoneyIdeaPage",
      "screen/books",
+     "screen/brainTopic",
+     "screen/budget",
+     "screen/card",
+     "screen/ideas",
+     "screen/invoices",
      "screen/money",
      "screen/paying",
      "screen/subject"
@@ -9736,6 +10408,12 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/HandInSheet",
+      "label": "Hand In"
+     }
+    ],
     "from": [
      "screen/subject"
     ],
@@ -9883,6 +10561,7 @@
      }
     ],
     "from": [
+     "screen/dayPage",
      "screen/home",
      "screen/inbox",
      "screen/subject"
@@ -9973,12 +10652,20 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/PageAlertSheet",
+      "label": "Page Alert"
+     },
+     {
       "to": "page/LessonPlayerView",
       "label": "Lesson Player"
      },
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/PageAlertHistory",
+      "label": "Page Alert History"
      }
     ],
     "from": [
@@ -10238,6 +10925,10 @@
      {
       "to": "screen/calendar",
       "label": ""
+     },
+     {
+      "to": "page/HandInSheet",
+      "label": "Hand In"
      },
      {
       "to": "screen/notebook",
@@ -10841,6 +11532,7 @@
      "screen/courses",
      "screen/study",
      "screen/subject",
+     "screen/syllabus",
      "screen/workstream"
     ],
     "files": [
@@ -11236,6 +11928,18 @@
      {
       "to": "screen/studyPage",
       "label": "Study"
+     },
+     {
+      "to": "screen/canvas",
+      "label": ""
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "Syllabus"
+     },
+     {
+      "to": "screen/syllabus",
+      "label": "courses-syllabus"
      }
     ],
     "from": [
@@ -11243,6 +11947,51 @@
     ],
     "files": [
      "Sources/Study/Courses.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/canvas",
+    "label": "From Canvas",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "From Canvas"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/CanvasFeed.swift"
+    ]
+   },
+   {
+    "id": "screen/syllabus",
+    "label": "Syllabus",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Syllabus"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/studyPage",
+      "label": "Study"
+     }
+    ],
+    "from": [
+     "screen/courses",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/SyllabusView.swift"
     ],
     "goAnywhere": true
    },
@@ -11872,12 +12621,20 @@
       "label": "Money Idea"
      },
      {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
       "to": "page/MoneyGoThrough",
       "label": "Money Go Through"
      },
      {
       "to": "page/PayingSheet",
       "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
      },
      {
       "to": "screen/files",
@@ -11908,12 +12665,102 @@
       "label": "Money Idea"
      },
      {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
       "to": "page/MoneyGoThrough",
       "label": "Money Go Through"
      },
      {
       "to": "page/PayingSheet",
       "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/invoices",
+    "label": "Invoices",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/budget",
+    "label": "Budget",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/UniEntrySheet",
+      "label": "Uni Entry"
      },
      {
       "to": "screen/files",
@@ -12223,6 +13070,30 @@
       "label": ""
      },
      {
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     },
+     {
+      "to": "screen/card",
+      "label": "Make a copy"
+     },
+     {
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -12237,10 +13108,25 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
      }
     ],
     "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
      "screen/brainList",
+     "screen/card",
      "screen/ideas"
     ],
     "files": [
@@ -12361,13 +13247,166 @@
     "id": "screen/book",
     "label": "Book",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Go",
+     "Roadmap",
+     "Book"
+    ],
+    "presses": 3,
+    "viaLink": true,
     "from": [
-     "screen/books"
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/books",
+     "screen/brainTopic",
+     "screen/card",
+     "screen/ideas"
     ],
     "files": [
      "Sources/Books/BookView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/cards",
+    "label": "Cards",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Roadmap",
+     "All cards"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/card",
+      "label": "Open"
+     }
+    ],
+    "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/card",
+     "screen/ideas"
+    ],
+    "files": [
+     "Sources/Cards/CardLibraryPage.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/card",
+    "label": "Card",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Roadmap",
+     "Make a copy"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-topic-page"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-kept"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
+     }
+    ],
+    "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/cards",
+     "screen/dayPage",
+     "screen/ideas"
+    ],
+    "files": [
+     "Sources/Cards/CardPage.swift"
+    ]
+   },
+   {
+    "id": "screen/dayPage",
+    "label": "Day",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Roadmap",
+     "Day"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/calendar",
+      "label": "Open in the Calendar"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/recordings",
+      "label": ""
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     }
+    ],
+    "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/card",
+     "screen/ideas"
+    ],
+    "files": [
+     "Sources/Cards/DayPage.swift"
     ],
     "goAnywhere": true
    },
@@ -13661,9 +14700,7 @@
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
-     "page/KeptThing",
      "screen/brainTopic",
      "screen/examPage",
      "screen/ideas",
@@ -14130,44 +15167,26 @@
     ]
    },
    {
-    "id": "page/BrainItemPage",
-    "label": "Roadmap › Brain Item",
-    "group": "Opened from a page",
+    "id": "page/CardBoardPicker",
+    "label": "Card Board Picker (over Roadmap)",
+    "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Go",
      "Roadmap",
-     "Brain Item"
+     "Card Board Picker"
     ],
     "presses": 3,
     "viaLink": true,
-    "links": [
-     {
-      "to": "screen/calendar",
-      "label": ""
-     },
-     {
-      "to": "page/RecordingPage",
-      "label": "Recording"
-     },
-     {
-      "to": "page/MailReader",
-      "label": "Mail Reader"
-     },
-     {
-      "to": "page/KeptThing",
-      "label": "Kept Thing"
-     },
-     {
-      "to": "page/MailComposer",
-      "label": "Mail Composer"
-     }
-    ],
     "from": [
+     "page/BrainTopicPage",
+     "page/KeptThing",
+     "screen/brainTopic",
+     "screen/card",
      "screen/ideas"
     ],
     "files": [
-     "Sources/Ideas/BrainView.swift"
+     "Sources/Boards/CardPicker.swift"
     ]
    },
    {
@@ -14193,9 +15212,7 @@
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
-     "page/KeptThing",
      "screen/brainTopic",
      "screen/ideas",
      "screen/subject"
@@ -14218,24 +15235,59 @@
     "viaLink": true,
     "links": [
      {
-      "to": "screen/calendar",
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-topic-page"
+     },
+     {
+      "to": "screen/book",
       "label": ""
      },
      {
-      "to": "page/RecordingPage",
-      "label": "Recording"
+      "to": "screen/files",
+      "label": ""
      },
      {
-      "to": "page/MailReader",
-      "label": "Mail Reader"
+      "to": "screen/card",
+      "label": "Make a copy"
      },
      {
-      "to": "page/MailComposer",
-      "label": "Mail Composer"
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-kept"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
+     },
+     {
+      "to": "screen/card",
+      "label": "prop-card"
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
      "screen/brainTopic",
      "screen/ideas",
@@ -14264,9 +15316,7 @@
      }
     ],
     "from": [
-     "page/BrainItemPage",
      "page/BrainTopicPage",
-     "page/KeptThing",
      "page/QueryPersonView",
      "screen/brainTopic",
      "screen/ideas",
@@ -14457,6 +15507,26 @@
     ]
    },
    {
+    "id": "page/HandInSheet",
+    "label": "Hand In (over A notebook)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Hand In"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/notebook",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Boards/HandInSheet.swift"
+    ]
+   },
+   {
     "id": "page/FiltersSheet",
     "label": "Filters (over Applications)",
     "group": "Opened over a page",
@@ -14592,6 +15662,50 @@
     ],
     "files": [
      "Sources/Mail/FileAsSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PageAlertSheet",
+    "label": "Page Alert (over Browser)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Browser",
+     "Page Alert"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PagePartPicker",
+      "label": "Page Part Picker"
+     }
+    ],
+    "from": [
+     "screen/browser"
+    ],
+    "files": [
+     "Sources/Web/PageAlertSheet.swift"
+    ]
+   },
+   {
+    "id": "page/PageAlertHistory",
+    "label": "Page Alert History (over Browser)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Browser",
+     "Page Alert History"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/browser"
+    ],
+    "files": [
+     "Sources/Web/PageAlertRows.swift"
     ]
    },
    {
@@ -16312,11 +17426,35 @@
      }
     ],
     "from": [
+     "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
     "files": [
      "Sources/Money/MoneyIdeaPage.swift"
+    ]
+   },
+   {
+    "id": "page/BillPage",
+    "label": "Money › Bill",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Bill"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/BillPage.swift"
     ]
    },
    {
@@ -16332,6 +17470,8 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -16352,11 +17492,35 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
     "files": [
      "Sources/Money/PayingSheet.swift"
+    ]
+   },
+   {
+    "id": "page/UniEntrySheet",
+    "label": "Uni Entry (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Uni Entry"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying"
+    ],
+    "files": [
+     "Sources/Money/UniversityView.swift"
     ]
    },
    {
@@ -16372,6 +17536,8 @@
     "presses": 3,
     "viaLink": true,
     "from": [
+     "screen/budget",
+     "screen/invoices",
      "screen/money",
      "screen/paying"
     ],
@@ -16820,6 +17986,34 @@
       "label": ""
      },
      {
+      "to": "page/CardBoardPicker",
+      "label": "Card Board Picker"
+     },
+     {
+      "to": "screen/cards",
+      "label": "All cards"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-topic-page"
+     },
+     {
+      "to": "screen/book",
+      "label": ""
+     },
+     {
+      "to": "screen/files",
+      "label": ""
+     },
+     {
+      "to": "screen/card",
+      "label": "Make a copy"
+     },
+     {
+      "to": "screen/files",
+      "label": "Open the file"
+     },
+     {
       "to": "page/RecordingPage",
       "label": "Recording"
      },
@@ -16834,6 +18028,30 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": "card-kept"
+     },
+     {
+      "to": "screen/card",
+      "label": ""
+     },
+     {
+      "to": "screen/brainTopic",
+      "label": ""
+     },
+     {
+      "to": "screen/dayPage",
+      "label": ""
+     },
+     {
+      "to": "screen/cards",
+      "label": "Name and colour…"
+     },
+     {
+      "to": "screen/card",
+      "label": "prop-card"
      }
     ],
     "from": [
@@ -16861,6 +18079,26 @@
     ],
     "files": [
      "Sources/Mail/MailPeople.swift"
+    ]
+   },
+   {
+    "id": "page/PagePartPicker",
+    "label": "Page Alert (over Browser) › Page Part Picker",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Browser",
+     "Page Alert",
+     "Page Part Picker"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/PageAlertSheet"
+    ],
+    "files": [
+     "Sources/Web/PageAlertSheet.swift"
     ]
    },
    {

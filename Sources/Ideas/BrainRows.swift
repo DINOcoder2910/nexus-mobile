@@ -80,7 +80,7 @@ struct BrainKeptRow: View {
     /// room for the topic at the row's end; else it stands under the words
     var wide = false
     /// its page, where a link has to push it (a page that is itself in the iPad's path); else `open` says what a press does
-    var page: BrainItemPage?
+    var page: CardPage?
     let open: () -> Void
 
     @Environment(\.space) private var space

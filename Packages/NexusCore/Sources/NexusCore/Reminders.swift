@@ -24,6 +24,8 @@ public struct ReminderSettings: Equatable, Codable {
     public var events = true
     /// When an event linked to a task begins: a notice with Start timer.
     public var timers = true
+    /// A web page he watches changed (PageAlerts).
+    public var pages = true
     public init() {}
 
     /// A choice added later is on in settings saved before it (the rest are kept, not reset).
@@ -38,6 +40,7 @@ public struct ReminderSettings: Equatable, Codable {
         lead = try c.decodeIfPresent(Int.self, forKey: .lead) ?? d.lead
         events = try c.decodeIfPresent(Bool.self, forKey: .events) ?? d.events
         timers = try c.decodeIfPresent(Bool.self, forKey: .timers) ?? d.timers
+        pages = try c.decodeIfPresent(Bool.self, forKey: .pages) ?? d.pages
     }
 }
 

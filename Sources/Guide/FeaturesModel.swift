@@ -11,6 +11,9 @@ final class FeaturesModel {
               let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         return GuideFeatures.parse(text)
     }()
+    /// What Go anywhere finds of them on this device.
+    static let named: [GoAnywhere.Named] = all.filter { $0.devices.contains(Device.isPhone ? "iphone" : "ipad") }
+        .map { GoAnywhere.Named(id: $0.id, name: $0.name, place: $0.place) }
     static let triedKey = "nexus.features.tried"
     static let seenKey = "nexus.features.seen"
 

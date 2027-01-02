@@ -1,4 +1,4 @@
-// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/{MoneyMap,MoneyIdeas,MoneyTried,MoneyTable,MoneyTalkTable}.swift, Sources/Kit/Panes.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift, NC/SampleFolder.swift
+// covers: Sources/Money/*.swift, Sources/Common/TestHooks+Money.swift, NC/{MoneyMap,MoneyIdeas,MoneyTried,MoneyWhatWorks,MoneyTable,MoneyTalkTable}.swift, Sources/Kit/Panes.swift, Sources/Screens/{ProjectPart,ProjectPage}.swift, NC/SampleFolder.swift
 import XCTest
 import UIKit
 
@@ -15,7 +15,10 @@ class MoneyPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = name.contains("testWithStreams") ? ["-NexusTestMoney"] : []
+        app.launchArguments = name.contains("testWithStreams") || name.contains("testWithTried") ? ["-NexusTestMoney"] : []
+        if name.contains("testWithTried") {
+            app.launchEnvironment["NEXUS_TEST_MONEY_EMAILS"] = Bundle(for: MoneyPadTests.self).url(forResource: "money-emails", withExtension: "json")?.path ?? ""
+        }
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }
@@ -59,7 +62,8 @@ class MoneyPadTests: XCTestCase {
             shot("1-setup")
             setUp.tap()
         }
-        let idea = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'money-idea-'")).firstMatch
+        // (one under Go: the ideas come in another order each day, and a bet not begun isn't asked for under Needs you)
+        let idea = app.buttons["money-idea-websites-for-shops-you-know"].firstMatch
         let see = el("money-see")
         XCTAssertTrue(down(to: see), "no ideas worth a look")
         clear(see)
@@ -257,6 +261,77 @@ class MoneyPadTests: XCTestCase {
         what.tap()
         XCTAssertTrue(down(to: app.staticTexts["Short first lines get read"].firstMatch), "what was learned isn't under What works")
         shot("messages-2-works")
+    }
+
+    /// What works on seven made-up emails: how many went, the next steps by day, the idea's page with its test, a company's conversation
+    /// with what was agreed, and in dark; then one not sent yet.
+    func testWithTried() {
+        openMoney()
+        works()
+        XCTAssertTrue(el("money-totals").waitForExistence(timeout: 10), "What works doesn't say how many were sent")
+        XCTAssertTrue(el("money-totals").label.contains("5 sent"), el("money-totals").label)
+        XCTAssertTrue(app.staticTexts["Late"].firstMatch.waitForExistence(timeout: 5), "the late step isn't called late")
+        shot("tried-1-works")
+        // (in the next steps first; the test names it again further down)
+        let good = el("money-company-northvice")
+        XCTAssertTrue(down(to: good), "a next step doesn't name its company")
+        clear(good)
+        good.tap()
+        XCTAssertTrue(el("money-agreed").waitForExistence(timeout: 10), "the conversation doesn't say what was agreed")
+        XCTAssertTrue(el("money-email-gmail").exists, "no Open in Gmail")
+        shot("tried-2-conversation")
+        if phone { goBack() } else { el("detail-close").tap() }
+        let idea = el("money-tried-3d-product-pages-for-machine")
+        XCTAssertTrue(down(to: idea), "the idea isn't under What we're trying")
+        XCTAssertTrue(idea.label.contains("5 sent, 1 good reply"), idea.label)
+        shot("tried-3-trying")
+        clear(idea)
+        idea.tap()
+        XCTAssertTrue(el("money-idea-title").waitForExistence(timeout: 10), "the idea's page didn't open")
+        reveal("money-company-ridgeline")
+        shot("tried-4-idea-test")
+        goBack()
+        let no = el("money-company-ridgeline")
+        XCTAssertTrue(down(to: no), "the test doesn't name its companies")
+        shot("tried-5-test")
+        XCTAssertTrue(down(to: app.staticTexts["Make the sample from the company’s own public photos before writing."].firstMatch), "nothing to try next")
+        shot("tried-6-foot")
+
+        app.terminate()
+        app.launchArguments = ["-NexusTestMoney", "-NexusTestDark"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up again")
+        openMoney()
+        works()
+        XCTAssertTrue(el("money-totals").waitForExistence(timeout: 10), "What works isn't up in dark")
+        shot("tried-7-dark-works")
+        XCTAssertTrue(down(to: no), "no test in dark")
+        shot("tried-8-dark-test")
+        clear(no)
+        no.tap()
+        XCTAssertTrue(el("money-talk-state").waitForExistence(timeout: 10), "the conversation didn't open")
+        XCTAssertTrue(el("money-talk-state").label.contains("Said no"), el("money-talk-state").label)
+        shot("tried-9-dark-conversation")
+        if phone { goBack() } else { el("detail-close").tap() }
+        el("money-works").tap()
+        app.buttons["All messages"].firstMatch.tap()
+        let unsent = el("money-row-summit")
+        XCTAssertTrue(down(to: unsent), "the one not sent isn't listed")
+        clear(unsent)
+        unsent.tap()
+        XCTAssertTrue(app.staticTexts["The email, not sent yet"].firstMatch.waitForExistence(timeout: 8), "its words aren't shown as not sent")
+        shot("tried-a-dark-unsent")
+    }
+
+    /// Messages › What works
+    private func works() {
+        part("Messages")
+        let menu = el("money-works")
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "no way to What works")
+        menu.tap()
+        let what = app.buttons["What works"].firstMatch
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "no What works")
+        what.tap()
     }
 
     /// up from the screen's foot, where the app's own bar takes the tap

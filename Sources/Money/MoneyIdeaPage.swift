@@ -282,7 +282,7 @@ struct MoneyIdeaBody: View {
     // MARK: what was learned and what happened
 
     @ViewBuilder private func tests(_ t: MoneyTried) -> some View {
-        if !t.tests.isEmpty { VStack(alignment: .leading, spacing: 12) { title("Tests"); ForEach(t.tests) { MoneyTestCard(t: $0) } } }
+        if !t.tests.isEmpty { VStack(alignment: .leading, spacing: 12) { title("Tests"); ForEach(t.tests) { MoneyTestCard(t: $0, tried: t) { talk = $0 } } } }
         let got = t.entries.filter { $0.kind == "result" || $0.kind == "learned" }
         if !got.isEmpty || !t.lessons.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
@@ -298,11 +298,15 @@ struct MoneyIdeaBody: View {
             VStack(alignment: .leading, spacing: 10) {
                 title("What happened")
                 ForEach(l) { e in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(e.text.isEmpty ? e.title : e.text).font(.nx(.callout)).foregroundStyle(Kit.ink)
-                        Text("\(e.word) · \(Days.label(e.day))").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    VStack(alignment: .leading, spacing: 0) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.text.isEmpty ? e.title : e.text).font(.nx(.callout)).foregroundStyle(Kit.ink)
+                            Text("\(e.word) · \(Days.label(e.day))").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        }
+                        .accessibilityElement(children: .combine)
+                        // (a sample has its own Open at the top)
+                        if !e.isSample, let web = e.web { MoneyWebLink(web: web) }
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
         }

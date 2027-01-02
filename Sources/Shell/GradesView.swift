@@ -8,6 +8,7 @@ import NexusCore
 /// GradesTable: by period, weakest first, by kind), each opening to the teacher's comment, your notes and copies of the test. The data is `<subject>/grades/grades.yaml`, read from Schoology on the laptop; the laptop's backend
 /// (nexus `desktop/backend` grades.rs: `grades`, `gradeNote`, `gradeAttach`, `gradeOwn` for a fixed score or a hidden item) reads and writes it here too, through NexusCore
 /// SharedBackend, so notes and copies keep the file's comments and order and a later read from Schoology never touches them.
+/// A course of his own (`own: true`, made from its syllabus) has OwnCourseView instead.
 enum Grades {
     static func has(_ store: NexusStore, _ w: Workstream) -> Bool {
         FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(w.folder + "/grades/grades.yaml").path)
@@ -35,6 +36,19 @@ struct GradesView: View {
     private var courses: [JSONValue] { data?["courses"]?.array ?? [] }
 
     var body: some View {
+        // (a ZStack keeps the reads below on one view while the page changes from the list to a course of his own)
+        ZStack {
+            if let d = data, let own = CourseMarks.course(d) {
+                OwnCourseView(workstreamId: workstreamId, course: own, file: d["path"]?.string ?? "", changed: load)
+            } else {
+                list
+            }
+        }
+        .task(id: store.snapshot.loadedAt) { await load() } // again after Undo on the bar
+        .onAppear { Task { await load() } }
+    }
+
+    @ViewBuilder private var list: some View {
         let spec = spec
         let grouped: Bool = table.look(spec).group.contains { $0.col == "period" }
         // (with no grades at all the note says it)
@@ -52,8 +66,6 @@ struct GradesView: View {
             line(r, period: !grouped)
             if open == r.id { detail(r) }
         }
-        .task(id: store.snapshot.loadedAt) { await load() } // again after Undo on the bar
-        .onAppear { Task { await load() } }
         .quickLookPreview(Binding(get: { boxed == nil ? preview : nil }, set: { preview = $0 }))
         .sheet(item: $boxed) { b in
             NavigationStack {

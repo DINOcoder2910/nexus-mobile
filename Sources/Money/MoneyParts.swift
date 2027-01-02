@@ -18,30 +18,52 @@ extension MoneyView {
 
     /// what In and out holds
     enum Side: Hashable, CaseIterable {
-        case earned, paying
-        var name: String { self == .earned ? "Earned" : "What I pay for" }
+        case earned, invoices, paying, university
+        var name: String {
+            switch self {
+            case .earned: return "Earned"
+            case .invoices: return "Invoices"
+            case .paying: return "What I pay for"
+            case .university: return "University"
+            }
+        }
     }
 }
 
-/// A switch at the top of a part. With big letters it slides sideways instead of running off the page.
+/// A switch at the top of a part, tighter where it wouldn't fit. With big letters it slides sideways instead of running off the page.
 struct MoneySwitch<T: Hashable>: View {
     let items: [(T, String)]
     @Binding var pick: T
     let id: String
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            KitSwitch(items: items, selection: $pick)
-                .fixedSize()
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(id)
+        ViewThatFits(in: .horizontal) {
+            whole(tight: false)
+            whole(tight: true)
+            ScrollView(.horizontal, showsIndicators: false) { whole(tight: true) }
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .modifier(MoneySwitchStart(last: items.last?.0 == pick))
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func whole(tight: Bool) -> some View {
+        KitSwitch(items: items, selection: $pick, tight: tight)
+            .fixedSize()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(id)
     }
 }
 
-/// Earned or What I pay for, at the top of In and out.
+/// Where the switch doesn't fit, it starts at its end when the last is the open one.
+private struct MoneySwitchStart: ViewModifier {
+    let last: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) { content.defaultScrollAnchor(last ? .trailing : .leading, for: .initialOffset) } else { content }
+    }
+}
+
+/// Earned, Invoices, What I pay for or University, at the top of In and out.
 struct MoneySideSwitch: View {
     @Binding var side: MoneyView.Side
     var body: some View { MoneySwitch(items: MoneyView.Side.allCases.map { ($0, $0.name) }, pick: $side, id: "money-side") }

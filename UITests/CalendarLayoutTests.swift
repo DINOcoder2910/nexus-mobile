@@ -64,6 +64,8 @@ class CalendarLayoutTests: DayLoadTests {
         XCTAssertEqual(all("cal-ribbon").count, 7, "the weekend didn't come back")
 
         let place = app.buttons["Place tasks"].firstMatch
+        // (beside a long range of days the iPhone keeps it in the bar's ⋯)
+        if phone && !place.waitForExistence(timeout: 2) { el("cal-more").tap() }
         XCTAssertTrue(place.waitForExistence(timeout: 5), "no Place tasks")
         place.tap()
         XCTAssertTrue(el("place-open").waitForExistence(timeout: 8), "Place tasks has no rows")

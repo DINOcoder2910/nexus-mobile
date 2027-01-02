@@ -30,6 +30,8 @@ public enum MDSpanKind: Equatable {
     case strike
     case code
     case underline
+    /// `<sup>` (up) and `<sub>`.
+    case raised(up: Bool)
     case math(display: Bool)
     /// `==x==` is "yellow"; `<mark data-c="green">` its colour name.
     case highlight(String)
@@ -576,7 +578,7 @@ public enum LiveMarkdown {
             p += 1
         }
 
-        // html we write: <u>…</u>, <mark data-c="…">…</mark>, <span data-c="…">…</span>
+        // html we write: <u>…</u>, <sup>…</sup>, <sub>…</sub>, <mark data-c="…">…</mark>, <span data-c="…">…</span>
         p = start
         while p < end {
             if u[p] == lt, !isTaken(p) {
@@ -586,6 +588,14 @@ public enum LiveMarkdown {
                     addMarks([(p, p + 3), (c, c + 4)], span: span)
                     p = c + 4
                     continue
+                }
+                for (tag, up) in [("sup", true), ("sub", false)] {
+                    guard has(u, p, end, "<" + tag + ">"), let c = find(u, p + 5, end, "</" + tag + ">", taken: taken, base: base) else { continue }
+                    let span = NSRange(location: p, length: c + 6 - p)
+                    spans.append(MDSpan(span, .raised(up: up)))
+                    addMarks([(p, p + 5), (c, c + 6)], span: span)
+                    p += 4
+                    break
                 }
                 for (tag, isMark) in [("mark", true), ("span", false)] {
                     guard has(u, p, end, "<" + tag) else { continue }

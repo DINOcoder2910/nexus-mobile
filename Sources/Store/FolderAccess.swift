@@ -61,6 +61,24 @@ enum FolderAccess {
         try result.get()
     }
 
+    /// Coordinated read and write in one go, for a file others write too: `to` gets the file as it is at that moment (nil: there is none)
+    /// and gives what it becomes. A file that is there and can't be read is an error, never taken for none.
+    static func change(_ url: URL, _ to: (String?) throws -> String) throws {
+        var result: Result<Void, Error> = .success(())
+        var coordError: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: [.forMerging], error: &coordError) { u in
+            result = Result {
+                try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+                let there: Bool = FileManager.default.fileExists(atPath: u.path)
+                let had: String? = there ? String(decoding: try Data(contentsOf: u), as: UTF8.self) : nil
+                let next: String = try to(had)
+                if next != had { try Data(next.utf8).write(to: u, options: .atomic) }
+            }
+        }
+        if let coordError { throw coordError }
+        try result.get()
+    }
+
     /// Coordinated append (a board's history log: each device only ever adds lines to its own file). Makes the file when missing.
     static func append(_ url: URL, _ text: String) throws {
         var result: Result<Void, Error> = .success(())

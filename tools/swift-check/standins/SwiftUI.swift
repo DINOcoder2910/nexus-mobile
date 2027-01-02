@@ -475,6 +475,7 @@ extension View {
   nonisolated public func simultaneousGesture<T: Gesture>(_ g: T, including: GestureMask = .all) -> some View { M2() }
   nonisolated public func highPriorityGesture<T: Gesture>(_ g: T, including: GestureMask = .all) -> some View { M2() }
   nonisolated public func contextMenu<V: View>(@ViewBuilder menuItems: () -> V) -> some View { M2() }
+  nonisolated public func contextMenu<V: View, P: View>(@ViewBuilder menuItems: () -> V, @ViewBuilder preview: () -> P) -> some View { M2() }
   nonisolated public func swipeActions<V: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> V) -> some View { M2() }
   nonisolated public func draggable<T: Transferable>(_ p: @autoclosure @escaping () -> T) -> some View { M2() }
   nonisolated public func draggable<T: Transferable, V: View>(_ p: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V) -> some View { M2() }
@@ -492,6 +493,7 @@ extension View {
   nonisolated public func scrollTargetBehavior(_ v: ScrollTargetBehaviorX) -> some View { M2() }
   nonisolated public func scrollPosition<I: Hashable>(id: Binding<I?>, anchor: UnitPoint? = nil) -> some View { M2() }
   nonisolated public func defaultScrollAnchor(_ v: UnitPoint?) -> some View { M2() }
+  nonisolated public func defaultScrollAnchor(_ v: UnitPoint?, for role: ScrollAnchorRole) -> some View { M2() }
   nonisolated public func navigationTitle(_ s: LocalizedStringKey) -> some View { M2() }
   @_disfavoredOverload nonisolated public func navigationTitle<S: StringProtocol>(_ s: S) -> some View { M2() }
   nonisolated public func navigationBarTitleDisplayMode(_ s: NavigationBarItem.TitleDisplayMode) -> some View { M2() }
@@ -729,3 +731,5 @@ public struct Glass: Equatable, Sendable {
 }
 extension View { nonisolated public func glassEffect(_ glass: Glass = .regular, in shape: some Shape) -> some View { EmptyView() } }
 extension ToolbarContent { nonisolated public func sharedBackgroundVisibility(_ v: Visibility) -> some ToolbarContent { ToolbarSpacer() } }
+
+public struct ScrollAnchorRole: Hashable, Sendable { public static let initialOffset = Self(), sizeChanges = Self(), alignment = Self() }

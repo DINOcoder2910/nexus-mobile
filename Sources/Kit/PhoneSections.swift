@@ -38,6 +38,12 @@ extension FoldHead where Trail == EmptyView {
 }
 
 extension View {
+    /// A part's rows in their card (`pad`: at both sides of them); on the iPhone they lie flat on the page, at its own edge.
+    @ViewBuilder
+    func cardOffPhone(_ phone: Bool, pad: CGFloat = 0, tall: CGFloat = 0) -> some View {
+        if phone { self } else { padding(.horizontal, pad).padding(.vertical, tall).kitSurface() }
+    }
+
     /// A list whose rows lie flat on the iPhone's page, right under the bar; elsewhere it stays as it is (`grouped`: in cards).
     @ViewBuilder
     func flatOnPhone(_ phone: Bool, grouped: Bool = false) -> some View {

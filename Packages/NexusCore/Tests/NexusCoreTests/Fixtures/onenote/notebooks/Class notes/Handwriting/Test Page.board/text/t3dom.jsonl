@@ -1,0 +1,39 @@
+{"format":"nexus-doc/1","tabs":[{"id":"t1","title":""}]}
+{"id":"zg87b","type":"paragraph","content":[{"type":"text","text":"ABCDEF"}]}
+{"id":"otx7h","type":"paragraph"}
+{"id":"kknyc","type":"paragraph","attrs":{"style":"h1"},"content":[{"type":"text","text":"ABCDEF"}]}
+{"id":"thmvb","type":"paragraph"}
+{"id":"8zv3b","type":"paragraph","attrs":{"list":"check","level":1},"content":[{"type":"text","text":"ABCDEF"}]}
+{"id":"ucma8","type":"paragraph","attrs":{"list":"check","level":1,"checked":true},"content":[{"type":"text","text":"ABCDEFG"}]}
+{"id":"aom2x","type":"paragraph"}
+{"id":"h3jh9","type":"paragraph","content":[{"type":"text","text":"⭐ ABCDEFGH"}]}
+{"id":"4fiiy","type":"paragraph"}
+{"id":"jjkgr","type":"paragraph","content":[{"type":"text","text":"Lorem","marks":[{"type":"b"}]},{"type":"text","text":" ipsum "},{"type":"text","text":"dolor","marks":[{"type":"i"}]},{"type":"text","text":" sit "},{"type":"text","text":"amet","marks":[{"type":"u"}]},{"type":"text","text":", consetetur "},{"type":"text","text":"sadipscing","marks":[{"type":"s"}]},{"type":"text","text":" elitr, "},{"type":"text","text":"sed","marks":[{"type":"sub"}]},{"type":"text","text":" diam "},{"type":"text","text":"nonumy","marks":[{"type":"sup"}]},{"type":"text","text":" eirmod tempor "},{"type":"text","text":"invidunt","marks":[{"type":"hl","attrs":{"c":"orange"}}]},{"type":"text","text":" ut "},{"type":"text","text":"labore","marks":[{"type":"color","attrs":{"c":"grey"}}]},{"type":"text","text":" et dolore "},{"type":"text","text":"magna","marks":[{"type":"link","attrs":{"href":"https://example.com"}}]},{"type":"text","text":" aliquyam erat, sed diam voluptua."}]}
+{"id":"mchid","type":"paragraph","content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"yf7ti","type":"paragraph","content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"iev27","type":"paragraph"}
+{"id":"ze5c5","type":"paragraph","content":[{"type":"text","text":"http://example.com/"}]}
+{"id":"z7c7s","type":"paragraph"}
+{"id":"oc5je","type":"paragraph","attrs":{"list":"bullet","level":1},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"idpp9","type":"paragraph","attrs":{"list":"bullet","level":2},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"bf9vy","type":"paragraph","attrs":{"list":"bullet","level":3},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"8qjqn","type":"paragraph"}
+{"id":"56ggc","type":"paragraph","attrs":{"list":"number","level":1},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"vff63","type":"paragraph","attrs":{"list":"number","level":2,"numfmt":"a"},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"znao4","type":"paragraph","attrs":{"list":"number","level":3,"numfmt":"i"},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"29ckz","type":"paragraph","attrs":{"list":"number","level":1},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"zpasu","type":"paragraph","attrs":{"list":"number","level":1},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"dv6x9","type":"paragraph","attrs":{"list":"number","level":1},"content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"6kgvt","type":"paragraph"}
+{"id":"uhth7","type":"paragraph","content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"9tj54","type":"paragraph"}
+{"id":"5uhx9","type":"paragraph","content":[{"type":"text","text":"Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua."}]}
+{"id":"xugz2","type":"paragraph"}
+{"id":"r6h76","type":"paragraph"}
+{"id":"khkii","type":"table","attrs":{"widths":[0.333,0.333,0.333],"header":0},"content":[{"type":"row","content":[{"type":"cell","content":[{"type":"paragraph","content":[{"type":"text","text":"A"}]}]},{"type":"cell","content":[{"type":"paragraph","content":[{"type":"text","text":"B"}]}]},{"type":"cell","content":[{"type":"paragraph","content":[{"type":"text","text":"C"}]}]}]},{"type":"row","content":[{"type":"cell","content":[{"type":"paragraph","content":[{"type":"text","text":"1"}]}]},{"type":"cell","content":[{"type":"paragraph","content":[{"type":"text","text":"2"}]}]},{"type":"cell","attrs":{"fill":"#E7E6E6"},"content":[{"type":"paragraph","content":[{"type":"text","text":"3"}]}]}]}]}
+{"id":"wjujq","type":"paragraph"}
+{"id":"6u3ne","type":"paragraph"}
+{"id":"onf9a","type":"table","attrs":{"widths":[0.5,0.5],"header":0},"content":[{"type":"row","content":[{"type":"cell","content":[{"type":"paragraph","content":[{"type":"text","text":"A"}]}]},{"type":"cell","content":[{"type":"paragraph","content":[{"type":"text","text":"B"}]}]}]}]}
+{"id":"4ew36","type":"paragraph"}
+{"id":"ihur6","type":"paragraph","content":[{"type":"text","text":"𝑎=𝑏","marks":[{"type":"i"}]}]}
+{"id":"n4mbh","type":"paragraph"}

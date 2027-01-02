@@ -220,10 +220,17 @@ targets:
     platform: iOS
     sources:
       - path: UITests
-        excludes: [BankDemo]
+        excludes: [BankDemo, OneNoteFixture]
       # made-up papers (nexus desktop/tools/bank-demo.mjs) the app copies into its test folder (TestHooks.bankDemo)
       - path: UITests/BankDemo
         type: folder
+        buildPhase: resources
+      # a sample OneNote notebook (its README says whose), brought in by OneNoteImportTests
+      - path: UITests/OneNoteFixture
+        type: folder
+        buildPhase: resources
+      # made-up companies and their emails (MoneyTests), the NexusCore tests' own copy
+      - path: Packages/NexusCore/Tests/NexusCoreTests/Fixtures/money-emails.json
         buildPhase: resources
     dependencies:
       - target: NexusMobile

@@ -253,6 +253,10 @@ enum Screen: Hashable, Codable {
     case bankTest(String, String)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
+    /// Courses › From Canvas: Canvas's assignments as tasks (Sources/Study/CanvasFeed.swift), a page of the path as Courses is (Dec 27 2026)
+    case canvas
+    /// Courses › From a syllabus: a university course made from its syllabus, checked first (Sources/Study/SyllabusView.swift, Dec 26 2026)
+    case syllabus
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
     /// Study walk: exam questions asked and answered aloud, AirPods in ("": every class, else the class it was opened from).
@@ -282,6 +286,10 @@ enum Screen: Hashable, Codable {
     case money
     /// Money › What I pay for: every subscription and free trial (Sources/Money/PayingView.swift; backend paying.rs)
     case paying
+    /// Money › Invoices: each quote and invoice and where it stands (Sources/Money/BillsSection.swift; backend bills.rs)
+    case invoices
+    /// Money › University, at the monthly budget (Sources/Money/UniversityView.swift; backend unimoney.rs)
+    case budget
     /// My writing voice: how he writes, a part per tone, and writing in it (Sources/Writing/MyVoiceView.swift; backend writingvoice.rs)
     case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
@@ -312,6 +320,8 @@ enum Screen: Hashable, Codable {
     case latex(String)
     /// Books: the shelf (Sources/Books/BooksView.swift), and a book in the reader: its .epub, a highlight's id or a place in it to open at
     case books, book(String, String?, String?)
+    /// The card library: all the cards, one tag's, or those without a tag; a card by its id; a day's page by its day (Sources/Cards)
+    case cards(CardsPlace), card(String), dayPage(String)
 }
 
 extension Screen {
@@ -500,6 +510,7 @@ struct RootView: View {
         }
         .task {
             AppServices.start()
+            CardStore.shared.use(store)
             if router.front == nil { router.front = windowId }
             if case .board(let path)? = start { store.openBoard = .init(path: path) }
             else if case .screen(let s)? = start { screen = s }
@@ -536,6 +547,13 @@ struct RootView: View {
                 }
             }
         }
+    }
+
+    /// A page a chip opens, on top of what is showing.
+    private func showPage(_ s: Screen) {
+        // (on the iPhone a board covers the tabs: it closes first; else the page goes on the tab he is in, so Back comes back)
+        if Device.isPhone { store.openBoard = nil }
+        PagePushes.ask(s)
     }
 
     /// A `nexus://` link, from the system (the Live Activity, an alert, a link tapped in another app) or from inside the app
@@ -611,6 +629,12 @@ struct RootView: View {
             store.calendarDay = day
             screen = .calendar
             return
+        case .card(let id)?:
+            showPage(.card(id))
+            return
+        case .dayPage(let day)?:
+            showPage(.dayPage(day))
+            return
         case .design(let link)?:
             // a shared design or deck, over whatever is showing (Sources/Studio/StudioDesigns.swift)
             if let l = StudioRooms.pasted(link) { StudioDesignBox.open(.link(l)) }
@@ -671,6 +695,11 @@ struct RootView: View {
         case "money": screen = .money
         // the notice before a trial or a yearly plan charges
         case "paying": screen = .paying
+        case "invoices": screen = .invoices
+        // the syllabus's review (Undo of Make the course, the open PDF's Make a course from it), over the pages opened from it
+        case "syllabus": if Device.isPhone { screen = .syllabus } else { openOnTop(.syllabus) }
+        // nexus://budget: the box for what he just spent
+        case "budget": screen = .budget
         case "books": screen = .books
         case "voice": screen = .voice
         // Study walk; /start from Siri, Shortcuts or the Action button (StartStudyWalkIntent)
@@ -684,7 +713,17 @@ struct RootView: View {
             // nexus://studio, and nexus://studio/<id>: that film, on top of where he is
             let id = url.pathComponents.dropFirst().joined(separator: "/")
             if id.isEmpty || Device.isPhone { screen = .studio(id) } else { PagePushes.ask(.studio(id)) }
-        case "browser": screen = .browser
+        case "browser":
+            // nexus://browser?url=…: that page (a page alert's notice), in a tab of its own
+            if let u = PageAlerts.page(url) {
+                store.openBoard = nil
+                if Device.isPhone { BrowserModel.shared.open(u); screen = .browser }
+                else { keepTab(); let t = tabs.add(.browser); BrowserModel.page(t.id).open(u); showTab(t.id) }
+            } else { screen = .browser }
+        case "pagealerts":
+            store.openBoard = nil
+            if Device.isPhone { BrowserModel.shared.wantLibrary = .alerts; screen = .browser }
+            else { keepTab(); let t = tabs.add(.browser); BrowserModel.page(t.id).wantLibrary = .alerts; showTab(t.id) }
         case "messages": screen = .messages
         // the laptop's notice about a client's requests (nexus clients/work.rs: nexus://clients/<client>)
         case "clients":
@@ -1328,7 +1367,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .examPage, .brainHub, .brainTopic, .brainMap, .brainList, .book: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .bankSet, .bankPaper, .bankTest, .courses, .canvas, .syllabus, .examPage, .brainHub, .brainTopic, .brainMap, .brainList, .book, .cards, .card, .dayPage: return false
         case .files(let path): return path.isEmpty
         case .studio(let id): return id.isEmpty
         default: return true
@@ -1379,6 +1418,8 @@ struct RootView: View {
         case .courses: return "Courses beyond IB (university courses)"
         case .examPage(let id, let page): return (store.workstream(id).map { "\($0.name)'s \(page)" } ?? "All papers (every question bank's papers)")
         case .studyWalk: return "Study walk (exam questions asked aloud and answered aloud, AirPods in)"
+        case .canvas: return "From Canvas (Canvas's assignments as tasks: study/canvas.yaml)"
+        case .syllabus: return "From a syllabus (a university course made from its syllabus)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
@@ -1392,8 +1433,10 @@ struct RootView: View {
             return store.workstream(id).map { "the Workshop build \($0.name) (\($0.folder)/build: its parts, print files and steps)" } ?? id
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
+        case .budget: return "Money › University (the monthly budget, what each school costs and what pays for it: income/university.yaml)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .paying: return "Money › What I pay for (subscriptions and free trials, their next charges and what a year costs: income/subscriptions.yaml)"
+        case .invoices: return "Money › Invoices (quotes and invoices, what is unpaid and what is late: income/bills.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
         case .client(let id): return "Clients, the page of \(id) (clients/\(id)/)"
         case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
@@ -1406,6 +1449,14 @@ struct RootView: View {
         case .latex(let path): return "the LaTeX editor on \(path)"
         case .books: return "Books (every .epub in the folder; highlights in \(BookPage.notes)/)"
         case .book(let path, _, _): return "the book \(path)"
+        case .cards(let place):
+            switch place {
+            case .all: return "the card library (every card: brain/)"
+            case .tag(let t): return "the cards tagged \(t) (brain/tags/\(t).json has its properties and views)"
+            case .untagged: return "the cards without a tag (brain/)"
+            }
+        case .card(let id): return "the card \(s.feedbackName(store)) (\(CardStore.shared.cardOf(id)?.path ?? id))"
+        case .dayPage(let day): return "the page of \(day) (journal/\(day).md)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1601,6 +1652,8 @@ struct RootView: View {
             case .bankTest(let id, let key): MathsPrepPaperView(workstreamId: id, paper: key)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
+            case .canvas: CanvasFeedView()
+            case .syllabus: SyllabusView(inPath: true)
             case .exams: ExamsView()
             case .studyWalk(let id): StudyWalkView(workstreamId: id.isEmpty ? nil : id)
             case .examPage(let id, let page): ExamGoPage(to: page == "papers" ? .papers : .tool(id, page))
@@ -1615,6 +1668,8 @@ struct RootView: View {
             case .history: ActionsView()
             case .money: MoneyView()
             case .paying: MoneyView(part: .inOut, side: .paying)
+            case .invoices: MoneyView(part: .inOut, side: .invoices)
+            case .budget: MoneyView(part: .inOut, side: .university, adding: true)
             case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .clients: ClientsView()
@@ -1636,6 +1691,9 @@ struct RootView: View {
             case .brainTopic(let name): BrainTopicScreen(name: name)
             case .brainMap(let key): BrainMapPage(focus: key)
             case .brainList: BrainListPage()
+            case .cards(let place): CardLibraryPage(place: place, go: go).id(place)
+            case .card(let id): CardPage(id: id, go: go).id(id)
+            case .dayPage(let day): DayPage(day: day, go: go).id(day)
             }
         }
     }

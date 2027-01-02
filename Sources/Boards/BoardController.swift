@@ -58,6 +58,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// The save of ink under way on its own thread, if any (BoardController+Save.swift).
     var saveJob: InkSaveJob?
     var dirty = false
+    /// Drawn for paper (Hand in's pages): its light colours, whatever the device's.
+    var onWhitePaper = false
     /// A big board is being read away from the main thread (BoardController+Open.swift): nothing can be changed until it is in.
     var opening = false
     /// A very big board's first look is in; the rest of its ink is still being made (BoardController+Open.swift).
@@ -294,6 +296,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         NotificationCenter.default.addObserver(self, selector: #selector(saveNowSelector), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(otherPaneSaved(_:)), name: BoardController.savedNote, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(mathDrawn), name: BlockStyler.mathReady, object: nil)
+        // a card's title changed: the chips that say it are drawn again
+        NotificationCenter.default.addObserver(self, selector: #selector(mathDrawn), name: CardStore.named, object: nil)
         if TestHooks.extras {
             NotificationCenter.default.addObserver(forName: TestHooks.openGooglePanel, object: nil, queue: .main) { [weak self] n in
                 guard let id = n.object as? String else { return }
@@ -927,6 +931,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         guard !opening, !inkComing, !rereading, !dirty, saveJob == nil, !covered, !penDown, spaceLive == nil, cards.move == nil else { return }
         let now = fileStamps()
         guard now != stamps else { return }
+        if takeOutsideMatching(now) { return }
         if takeOutsideWords(now) { return } // only words changed (the laptop typing): the ink and its undo stay as they are
         guard writing == nil else { return } // a block is open: the whole board is read again once it closes
         // a big board is read again in the background, as it opens (BoardController+Open.swift)

@@ -34,6 +34,7 @@ struct CardAbout: View {
         CardPart(name: "This card") {
             if past == nil { quiet("New: you haven't seen it before.") }
             DetailFacts([
+                DetailFact("Deck", session.wholeClass ? session.deck.title : nil),
                 DetailFact("Seen", CardRound.seen(past)),
                 DetailFact("Last time", last),
                 DetailFact("From", session.deck.sources.map(\.title).joined(separator: ", "))

@@ -27,6 +27,12 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
         present(types, multiple: multiple, done: done, tries: 0)
     }
 
+    /// A folder chosen in Files, where it is (iOS copies no folders): read it between `startAccessingSecurityScopedResource` and its
+    /// stop. nil when cancelled.
+    static func pickFolder(done: @escaping (URL?) -> Void) {
+        present([.folder], multiple: false, copy: false, done: { done($0.first) }, tries: 0)
+    }
+
     /// fourteen months of an invented tea shop's sales, as a CSV
     private static func testSheet() -> URL? {
         var text = "Month,Tea,Sales,Plan\n"
@@ -55,20 +61,20 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
         return (try? data.write(to: url)) != nil ? url : nil
     }
 
-    private static func present(_ types: [UTType], multiple: Bool, done: @escaping ([URL]) -> Void, tries: Int) {
+    private static func present(_ types: [UTType], multiple: Bool, copy: Bool = true, done: @escaping ([URL]) -> Void, tries: Int) {
         guard let top = topController() else { return }
         // a menu, sheet or alert still closing: presenting now gives the empty sheet, so wait for it (a second at most)
         if (top.isBeingDismissed || top.isBeingPresented || top.transitionCoordinator != nil), tries < 8 {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(150))
-                present(types, multiple: multiple, done: done, tries: tries + 1)
+                present(types, multiple: multiple, copy: copy, done: done, tries: tries + 1)
             }
             return
         }
         let p = FilePicker()
         p.done = done
         current = p
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: copy)
         picker.allowsMultipleSelection = multiple
         picker.delegate = p
         top.present(picker, animated: true)

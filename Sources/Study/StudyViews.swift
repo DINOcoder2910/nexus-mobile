@@ -178,6 +178,8 @@ private struct DeckRowLabel: View {
 
     var body: some View {
         let c = StudyLibrary.shared.counts(study, file)
+        // (both ways round, so the decks add up to the class's number, as on the laptop)
+        let due = StudySession.due(deck, study.book, now: StudyLibrary.now)
         HStack(spacing: 10) {
             Image(systemName: deck.flip ? "character.bubble" : "rectangle.on.rectangle.angled")
                 .foregroundStyle(.secondary).frame(width: 22)
@@ -187,7 +189,7 @@ private struct DeckRowLabel: View {
             }
             Spacer(minLength: 6)
             if let c {
-                if c.due > 0 { Chip(text: "\(c.due) due", color: Theme.accent, strong: true) }
+                if due > 0 { Chip(text: "\(due) due", color: Theme.accent, strong: true) }
                 if c.new > 0 { Chip(text: "\(c.new) new") }
             }
         }

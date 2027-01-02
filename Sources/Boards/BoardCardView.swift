@@ -295,6 +295,13 @@ final class BoardCardView: UIView {
         return CardLook.words(Self.words(s), width: r.width).taskLine(at: CGPoint(x: p.x - r.minX, y: p.y - r.minY))
     }
 
+    /// The card's chip among its words under a point, and its box.
+    func card(at p: CGPoint) -> (ref: String, box: CGRect)? {
+        guard let s = shown, s.note?.missing == false, let r = parts.words, r.contains(p),
+              let hit = CardLook.words(Self.words(s), width: r.width).card(at: CGPoint(x: p.x - r.minX, y: p.y - r.minY)) else { return nil }
+        return (hit.ref, hit.box.offsetBy(dx: r.minX, dy: r.minY))
+    }
+
     /// "On 2 boards", under the card.
     var onBox: CGRect? {
         guard let s = shown, s.boards > 1 else { return nil }

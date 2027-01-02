@@ -5,7 +5,7 @@ import NexusCore
 @MainActor @Observable
 final class GuideDoor {
     static let shared = GuideDoor()
-    enum Ask: Equatable { case features, chapter(String) }
+    enum Ask: Equatable { case features, feature(String), chapter(String) }
     var ask: Ask?
 }
 
@@ -80,6 +80,7 @@ struct GuideView: View {
         leaving {
             switch ask {
             case .features: features.show(.all); tab = .features
+            case .feature(let id): features.open(id); tab = .features
             case .chapter(let id): reader.open(id, asPage: slim); tab = .guide
             }
         }

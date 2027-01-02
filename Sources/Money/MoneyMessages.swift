@@ -74,8 +74,10 @@ struct MoneyMessagesPart: View {
     let model: MoneyModel
     let works: Bool
     let open: (String) -> Void
+    @Environment(\.horizontalSizeClass) private var across
     @State private var picked: String?
     @State private var wide = false
+    private var phone: Bool { Device.isPhonePage(across) }
 
     var body: some View {
         Panes(picked: $picked) {
@@ -94,18 +96,19 @@ struct MoneyMessagesPart: View {
     }
 
     private func learned(_ t: MoneyTried) -> some View {
-        List {
+        List(plain: phone) {
             broken(t)
             MoneyWorks(model: model, t: t, open: open, talk: { picked = $0.id })
         }
-        .listStyle(.insetGrouped)
+        .flatOnPhone(phone, grouped: true)
         .listSectionSpacing(space.partGap)
+        .contentMargins(.bottom, phone ? PhonePlus.room : 0, for: .scrollContent)
         .accessibilityIdentifier("money-works-page")
         .refreshable { await model.load(store) }
     }
 
     @ViewBuilder private func broken(_ t: MoneyTried) -> some View {
-        if !t.broken.isEmpty { Section { ForEach(t.broken, id: \.self) { ProblemNote(what: $0).bareRow() } } }
+        if !t.broken.isEmpty { Section { ForEach(t.broken, id: \.self) { ProblemNote(what: $0).bareRow() } }.flatRow(phone, line: false) }
     }
 
     private func messages(_ t: MoneyTried) -> some View {
@@ -307,11 +310,17 @@ struct MoneyTalkDetail: View {
                 let w = MoneyIdeas.when(b.closes, today: store.today, by: "")
                 Text("Closes \(MoneyIdeas.inside(w.text))").font(.nx(.subheadline)).foregroundStyle(w.soon ? Theme.soon : Kit.muted)
             } else if !r.at.isEmpty {
-                Text(Days.label(String(r.at.prefix(10)))).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                Text(day(r)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             } else if !r.planned.isEmpty {
                 Text("Planned for \(MoneyIdeas.dayMonth(r.planned))").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             }
         }
+    }
+
+    /// its day and time, and how long they took to answer
+    private func day(_ r: MoneyTried.Row) -> String {
+        let took = r.email?.took ?? ""
+        return MoneyTried.Moment(r.at).words + (took.isEmpty ? "" : ", answered in \(took)")
     }
 
     // MARK: a bid
@@ -361,15 +370,49 @@ struct MoneyTalkDetail: View {
         return l.filter { !$0.1.isEmpty }.map { (name: $0.0, words: $0.1) }
     }
 
-    private func emailFacts(_ e: MoneyTried.Email) -> [(name: String, words: String)] {
-        let to: String = [e.person, e.to].filter { !$0.isEmpty }.joined(separator: ", ")
+    /// what happens next and what came of it, over the words
+    private func emailNow(_ e: MoneyTried.Email) -> [(name: String, words: String)] {
         var next: String = e.next
         if !next.isEmpty && !e.due.isEmpty {
             let day: String = MoneyIdeas.when(e.due, today: store.today).text
             next += ", " + MoneyIdeas.inside(day)
         }
-        let l: [(name: String, words: String)] = [(name: "To", words: to), (name: "Why them", words: e.why), (name: "Next", words: next), (name: "Idea", words: model.page.stream(e.stream)?.title ?? "")]
+        let l: [(name: String, words: String)] = [(name: "Next", words: next), (name: "Outcome", words: e.outcome.joined(separator: ". "))]
         return l.filter { !$0.words.isEmpty }
+    }
+
+    private func emailFacts(_ e: MoneyTried.Email) -> [(name: String, words: String)] {
+        let to: String = [e.person, e.to].filter { !$0.isEmpty }.joined(separator: ", ")
+        let test: String = model.tried?.tests.first { $0.id == e.test && !e.test.isEmpty }?.question ?? ""
+        let price: String = e.about.contains { $0.name == "Price" } ? "" : row?.price ?? ""
+        var l: [(name: String, words: String)] = [(name: "To", words: to), (name: "Idea", words: model.page.stream(e.stream)?.title ?? ""), (name: "Offer", words: e.offer), (name: "Price", words: price)]
+        // (a name said twice would be one row's id twice)
+        for f in e.about where !l.contains(where: { $0.name == f.name && !$0.words.isEmpty }) { l.append((name: f.name, words: f.value)) }
+        l.append((name: "Why them", words: e.why))
+        l.append((name: "Part of", words: test))
+        return l.filter { !$0.words.isEmpty }
+    }
+
+    /// what each side promised, and by when
+    @ViewBuilder private func agreed(_ l: [MoneyTried.Promise]) -> some View {
+        if !l.isEmpty {
+            DetailPart("Agreed") {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(l.enumerated()), id: \.offset) { _, a in
+                        let late = !a.done && Days.isIso(a.due) && a.due < store.today
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.what).font(.nx(.callout)).foregroundStyle(Kit.ink)
+                            Text((a.ours ? "You promised" : "They promised") + (a.done ? ", done" : !Days.isIso(a.due) ? "" : late ? ", late, was due \(Days.label(a.due))" : ", due \(Days.label(a.due))"))
+                                .font(.nx(.footnote)).foregroundStyle(late ? Theme.late : Kit.muted)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("money-agreed")
+        }
     }
 
     @ViewBuilder private func emailFoot(_ e: MoneyTried.Email) -> some View {
@@ -379,11 +422,18 @@ struct MoneyTalkDetail: View {
         } label: { Label(copied ? "Copied" : "Copy the email", systemImage: copied ? "checkmark" : "doc.on.doc") }
             .softButton().font(.nx(.subheadline, .medium)).disabled(e.text.isEmpty)
             .accessibilityIdentifier("money-email-copy")
+        if let mail = MoneyTried.web(e.gmail) {
+            Button { openURL(mail) } label: { Label("Open in Gmail", systemImage: "envelope") }
+                .softButton().font(.nx(.subheadline, .medium)).accessibilityIdentifier("money-email-gmail")
+        }
     }
 
     /// what was said, his at the right as in any chat
     @ViewBuilder private func email(_ e: MoneyTried.Email) -> some View {
-        DetailPart("The email, word for word") {
+        let now = emailNow(e)
+        if !now.isEmpty { MoneyFactRows(facts: now) }
+        agreed(e.agreed)
+        DetailPart(e.talk.count > 1 ? "The conversation, word for word" : e.talk.isEmpty && e.sent.isEmpty ? "The email, not sent yet" : "The email, word for word") {
             if e.talk.isEmpty {
                 words(e.text.isEmpty ? "Nothing written yet." : e.text)
             } else {
@@ -391,7 +441,9 @@ struct MoneyTalkDetail: View {
                     ForEach(Array(e.talk.enumerated()), id: \.offset) { _, m in
                         VStack(alignment: m.ours ? .trailing : .leading, spacing: 4) {
                             words(m.words.isEmpty ? m.said : m.words, ours: m.ours)
-                            Text("\(m.ours ? "You" : e.company), \(Days.label(String(m.at.prefix(10))))").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                            Text(under(m, e)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                            if !m.info.isEmpty { Text("Told us: \(m.info)").font(.nx(.footnote)).foregroundStyle(Kit.ink) }
+                            if !m.learned.isEmpty { Text("Taught: \(m.learned)").font(.nx(.footnote)).foregroundStyle(Kit.ink) }
                         }
                         .frame(maxWidth: .infinity, alignment: m.ours ? .trailing : .leading)
                         .padding(m.ours ? .leading : .trailing, 32)
@@ -399,7 +451,17 @@ struct MoneyTalkDetail: View {
                 }
             }
         }
+        if let sample = MoneyTried.web(e.link) {
+            Button { openURL(sample) } label: { Label("See the sample", systemImage: "arrow.up.right.square") }
+                .softButton().font(.nx(.subheadline, .medium)).accessibilityIdentifier("money-email-sample")
+        }
         MoneyFactRows(facts: emailFacts(e))
+    }
+
+    /// whose words, when, how they came when not by email, and what they said in short
+    private func under(_ m: MoneyTried.Said, _ e: MoneyTried.Email) -> String {
+        let why = m.why.replacingOccurrences(of: "-", with: " ")
+        return [m.ours ? "You" : e.company, MoneyTried.Moment(m.at).words, m.via, m.words.isEmpty ? "" : m.said, why].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private func words(_ t: String, ours: Bool? = nil) -> some View {
@@ -408,129 +470,5 @@ struct MoneyTalkDetail: View {
             .padding(14)
             .kitSurface(ours == true ? Kit.accentWash : Kit.rests)
             .accessibilityIdentifier("money-talk-words")
-    }
-}
-
-/// What works: the next steps, the tests with who answered, which kinds of email do best, and what has been learned.
-struct MoneyWorks: View {
-    @Environment(NexusStore.self) private var store
-    let model: MoneyModel
-    let t: MoneyTried
-    let open: (String) -> Void
-    let talk: (MoneyTried.Row) -> Void
-
-    var body: some View {
-        let next = t.rows.filter { !($0.email?.next ?? "").isEmpty }.sorted { due($0) < due($1) }
-        if !next.isEmpty {
-            Section {
-                ForEach(next) { r in
-                    Button { talk(r) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(r.email?.next ?? "").font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                            Text([r.who, due(r) == "9" ? "" : MoneyIdeas.when(due(r), today: store.today).text].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                        }
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            } header: { SectionTitle(title: "Next steps") }
-        }
-        Section {
-            if t.tests.isEmpty { quiet("No test is running. A test shows here with who answered.") }
-            ForEach(t.tests) { MoneyTestCard(t: $0) }
-        } header: { SectionTitle(title: "Tests") }
-        ForEach(Array(t.compare.enumerated()), id: \.offset) { _, c in
-            Section { ForEach(Array(c.rows.enumerated()), id: \.offset) { MoneyArmLine(a: $1) } } header: { SectionTitle(title: c.name) }
-        }
-        let results = t.entries.filter { $0.kind == "test" || $0.kind == "result" }
-        if !results.isEmpty { Section { MoneyLessons(lessons: [], entries: results) } header: { SectionTitle(title: "Other tests and results") } }
-        let learned = t.entries.filter { $0.kind == "learned" }
-        Section {
-            if t.lessons.isEmpty && learned.isEmpty { quiet("Nothing learned yet. The first answer usually teaches something.") }
-            MoneyLessons(lessons: t.lessons, entries: learned)
-        } header: { SectionTitle(title: "Learned so far") }
-        if !t.toTry.isEmpty {
-            Section {
-                ForEach(Array(t.toTry.enumerated()), id: \.offset) { _, n in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(n.what).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                        if !n.why.isEmpty { Text(n.why).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-                    }
-                }
-            } header: { SectionTitle(title: "To try next") }
-        }
-        let on = model.page.streams.filter { x in x.open && (t.rows.contains { $0.stream == x.id } || t.entries.contains { $0.stream == x.id }) }
-        if !on.isEmpty {
-            Section {
-                ForEach(on) { x in
-                    Button { open(x.id) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(x.title).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-                            let ready = MoneyIdeas.readyWords(model.page.selling[x.id])
-                            Text(ready.isEmpty ? t.entries.first { $0.stream == x.id }?.text ?? "" : ready).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
-                        }
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("money-tried-\(x.id)")
-                }
-            } header: { SectionTitle(title: "What we’re trying") }
-        }
-    }
-
-    private func due(_ r: MoneyTried.Row) -> String { let d = r.email?.due ?? ""; return d.isEmpty ? "9" : d }
-    private func quiet(_ t: String) -> some View { Text(t).font(.nx(.callout)).foregroundStyle(Kit.muted) }
-}
-
-/// One test: what it asks, what it says so far, and each way tried with who answered.
-struct MoneyTestCard: View {
-    let t: MoneyTried.Test
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(t.question).font(.nx(.callout, .semibold)).foregroundStyle(Kit.ink)
-            if !t.closed.isEmpty { Text("Finished \(Days.label(String(t.closed.prefix(10))))").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-            if !t.says.isEmpty { Text(t.says).font(.nx(.callout)).foregroundStyle(Kit.ink) }
-            ForEach(Array(t.arms.enumerated()), id: \.offset) { MoneyArmLine(a: $1) }
-            if !t.guess.isEmpty { Text("Guess beforehand: \(t.guess)").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-            if t.closed.isEmpty && !t.decide.isEmpty { Text("How it gets decided: \(t.decide)").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct MoneyArmLine: View {
-    let a: MoneyTried.Test.Arm
-    private var came: String {
-        if a.sent == 0 { return "None sent" }
-        let wrote = "\(a.replied) of \(a.sent) wrote back"
-        return a.good > 0 ? wrote + ", \(a.good) good" : wrote
-    }
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(a.name).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
-            Spacer(minLength: 8)
-            Text(came).font(.nx(.subheadline)).foregroundStyle(Kit.muted).monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// what was learned, from the emails' tests and noted by hand
-struct MoneyLessons: View {
-    let lessons: [MoneyTried.Lesson]
-    let entries: [MoneyTried.Entry]
-    var body: some View {
-        ForEach(Array(lessons.enumerated()), id: \.offset) { _, l in one(l.says, [l.use, l.sure.isEmpty ? "" : l.sure.prefix(1).uppercased() + l.sure.dropFirst()]) }
-        ForEach(entries) { one($0.text, [$0.word, Days.label($0.day)]) }
-    }
-    private func one(_ says: String, _ under: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(says).font(.nx(.callout)).foregroundStyle(Kit.ink)
-            Text(under.filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

@@ -48,6 +48,12 @@ enum BlockStyler {
         let color: UIColor
         /// `image`'s colour, as MathRender keys it.
         let imageColor: String
+        /// A card's chip instead of a formula: drawn as words, so it stays sharp at any zoom (CardChips.swift).
+        var card: CardChip?
+        init(card: CardChip) {
+            image = UIImage(); size = card.size; tex = ""; display = false; ask = 0; color = card.color; imageColor = ""
+            self.card = card
+        }
         init(image: UIImage, size: CGSize, tex: String, display: Bool, ask: CGFloat, color: UIColor, imageColor: String) {
             self.image = image; self.size = size; self.tex = tex; self.display = display; self.ask = ask; self.color = color; self.imageColor = imageColor
         }
@@ -108,7 +114,7 @@ enum BlockStyler {
     }
 
     @discardableResult
-    static func style(_ storage: NSTextStorage, look: BlockLook, scale: CGFloat, selection: NSRange?) -> Result {
+    static func style(_ storage: NSTextStorage, look: BlockLook, scale: CGFloat, selection: NSRange?, room: CGFloat = .infinity) -> Result {
         let text = storage.string
         let lines = LiveMarkdown.parse(text)
         let shown = LiveMarkdown.shown(lines, selection: selection)
@@ -229,6 +235,13 @@ enum BlockStyler {
             let lineOn = selection.map { $0.location <= line.range.location + line.range.length && $0.location + $0.length >= line.range.location } ?? false
             if !lineOn {
                 for span in line.spans {
+                    // a card's chip says the title the card has now: drawn over its link, whose characters keep their places
+                    if case .link(let url) = span.kind, url.hasPrefix("nexus-card:"), NSMaxRange(span.range) <= ns.length, span.range.length > 1,
+                       let chip = CardChips.box(ns.substring(with: span.range), font: font, color: st.color, room: room) {
+                        storage.addAttribute(hiddenKey, value: true, range: NSRange(location: span.range.location + 1, length: span.range.length - 1))
+                        storage.addAttribute(mathKey, value: chip, range: NSRange(location: span.range.location, length: 1))
+                        continue
+                    }
                     guard case .math(let display) = span.kind else { continue }
                     let open = display ? 2 : 1
                     guard span.range.length > 2 * open, NSMaxRange(span.range) <= ns.length else { continue }
@@ -365,6 +378,9 @@ enum BlockStyler {
             storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: r)
         case .underline:
             storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: r)
+        case .raised(let up):
+            changeFonts(storage, r) { $0.withSize($0.pointSize * 0.72) }
+            storage.addAttribute(.baselineOffset, value: size * (up ? 0.33 : -0.14), range: r)
         case .code:
             changeFonts(storage, r) { BlockLook.font(family: "mono", size: $0.pointSize * 0.9, weight: .regular, italic: false) }
             storage.addAttribute(.backgroundColor, value: BlockLook.codeBack, range: r)
