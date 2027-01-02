@@ -9,6 +9,7 @@ DropDesk.swift:What to do | a task's title
 InboxOtherSides.swift:What to do | a task's title
 TaskRow.swift:tl-ask-field | a task's new name or a number of minutes, in an alert
 TimeStarter.swift:time-study-words | a timer's title, matched to his tasks
+ChecklistSheets.swift:checklist-items | a list as lines of plain text: the indent and (30m) are read as typed, and each line becomes a task's title
 # ---- words another program reads as they are typed
 PdfSheets.swift:pdf-comment-text | saved in the PDF, where Acrobat would show the ** and links as typed
 PdfSheets.swift:pdf-reply-field | saved in the PDF, as its comment

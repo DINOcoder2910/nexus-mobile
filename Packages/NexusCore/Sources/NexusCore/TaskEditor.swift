@@ -13,6 +13,8 @@ public struct Change {
     public var also: [Change] = []
     /// The step made the file (Undo takes it away instead of leaving it empty).
     public var created = false
+    /// The step took the file away (a checklist deleted or renamed): Undo writes it back.
+    public var removed = false
     /// The step moved a folder (a workstream to another group): Undo moves it back, after putting its files' text back.
     public var moved: Moved?
 
@@ -313,12 +315,20 @@ public struct TaskEditor {
     public func undo(_ c: Change) throws {
         var head = c; head.also = []
         let all = [head] + c.also.flatMap { x -> [Change] in var y = x; y.also = []; return [y] + x.also }
-        for x in all where x.before != x.after {
+        for x in all where x.removed {
+            guard !FileManager.default.fileExists(atPath: root.appendingPathComponent(x.file).path) else { throw Failure.changedOnDisk }
+        }
+        for x in all where x.before != x.after && !x.removed {
             guard (try? read(root.appendingPathComponent(x.file))) == x.after else { throw Failure.changedOnDisk }
         }
         if let m = c.moved, FileManager.default.fileExists(atPath: root.appendingPathComponent(m.from).path) { throw Failure.changedOnDisk }
-        for x in all.reversed() where x.before != x.after {
+        for x in all.reversed() where x.before != x.after || x.removed {
             let url = root.appendingPathComponent(x.file)
+            if x.removed {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try write(url, x.before)
+                continue
+            }
             if x.before.isEmpty, x.created {
                 try? FileManager.default.removeItem(at: url)
                 // a folder the step made (a new workstream's) goes with its last file
