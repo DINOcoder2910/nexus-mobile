@@ -81,6 +81,10 @@
       "label": "Claude Memory"
      },
      {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      }
@@ -185,6 +189,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "from": [
@@ -212,6 +220,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "files": [
@@ -1252,6 +1264,7 @@
      "screen/invoices",
      "screen/money",
      "screen/paying",
+     "screen/spending",
      "screen/subject"
     ],
     "files": [
@@ -1450,6 +1463,10 @@
      {
       "to": "page/RecordingHowSheet",
       "label": "Recording How"
+     },
+     {
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/bankQuestion",
@@ -2336,6 +2353,10 @@
       "label": "Physics Run"
      },
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -2350,6 +2371,10 @@
      {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/SpanishAddCardSheet",
@@ -3462,12 +3487,20 @@
       "label": "Money Go Through"
      },
      {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
       "to": "page/PayingSheet",
       "label": "Paying"
      },
      {
-      "to": "page/UniEntrySheet",
-      "label": "Uni Entry"
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/files",
@@ -3506,12 +3539,69 @@
       "label": "Money Go Through"
      },
      {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
       "to": "page/PayingSheet",
       "label": "Paying"
      },
      {
-      "to": "page/UniEntrySheet",
-      "label": "Uni Entry"
+      "to": "page/SpendSheet",
+      "label": "Spend"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/spending",
+    "label": "Spending",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/files",
@@ -3547,12 +3637,20 @@
       "label": "Money Go Through"
      },
      {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
       "to": "page/PayingSheet",
       "label": "Paying"
      },
      {
-      "to": "page/UniEntrySheet",
-      "label": "Uni Entry"
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/files",
@@ -3588,12 +3686,20 @@
       "label": "Money Go Through"
      },
      {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
       "to": "page/PayingSheet",
       "label": "Paying"
      },
      {
-      "to": "page/UniEntrySheet",
-      "label": "Uni Entry"
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/files",
@@ -3733,6 +3839,7 @@
     ],
     "from": [
      "page/ClassToolsSheet",
+     "page/EconPaper2View",
      "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
@@ -4309,6 +4416,7 @@
      "page/ClassToolsSheet",
      "page/EconHome",
      "page/EveningShutdownSheet",
+     "page/SpanishHome",
      "page/StudyToolHost",
      "screen/browser",
      "screen/examPage",
@@ -4423,6 +4531,27 @@
     ]
    },
    {
+    "id": "page/ChecklistPage",
+    "label": "Today › Checklist",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Checklist"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/TaskDetailView",
+     "screen/someday",
+     "screen/tasks",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Common/ChecklistSheets.swift"
+    ]
+   },
+   {
     "id": "page/EarlierConversations",
     "label": "Earlier Conversations (over Today)",
     "group": "Opened over a page",
@@ -4443,6 +4572,7 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "page/ReviewView",
+     "page/SpanishHome",
      "page/StudyToolHost",
      "screen/claude",
      "screen/learn",
@@ -4579,6 +4709,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "from": [
@@ -4686,12 +4820,20 @@
       "label": "Spanish Text Types List"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
      },
      {
       "to": "page/SpanishPaperView",
       "label": "Spanish Paper"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
      }
     ],
     "from": [
@@ -4730,6 +4872,9 @@
      }
     ],
     "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
      "screen/examPage",
      "screen/study",
      "screen/studyPage",
@@ -4930,6 +5075,10 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -4942,8 +5091,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -5520,6 +5677,10 @@
     "presses": 2,
     "viaLink": true,
     "links": [
+     {
+      "to": "page/SpendSheet",
+      "label": "Spend"
+     },
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
@@ -6397,6 +6558,37 @@
     ]
    },
    {
+    "id": "page/SpendSheet",
+    "label": "Spend (over Recordings)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Recordings",
+     "Spend"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     }
+    ],
+    "from": [
+     "page/CaptureSheet",
+     "page/RecordingPage",
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying",
+     "screen/recordings",
+     "screen/spending"
+    ],
+    "files": [
+     "Sources/Money/SpendSheet.swift"
+    ]
+   },
+   {
     "id": "page/MailPersonSheet",
     "label": "Mail Person (over Mail)",
     "group": "Opened over a page",
@@ -6846,6 +7038,10 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -6858,8 +7054,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -7226,6 +7430,10 @@
       "label": "Study Block"
      },
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -7238,8 +7446,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -7510,6 +7726,34 @@
     ]
    },
    {
+    "id": "page/EconPaper2View",
+    "label": "A class › Study › Econ Paper2",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Study",
+     "Econ Paper2"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     }
+    ],
+    "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconChapterBar.swift"
+    ]
+   },
+   {
     "id": "page/EconWriteView",
     "label": "A class › Study › Econ Write",
     "group": "Opened from a page",
@@ -7595,6 +7839,28 @@
     ],
     "files": [
      "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconListView",
+    "label": "A class › Study › Econ List",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Study",
+     "Econ List"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconChapterBar.swift"
     ]
    },
    {
@@ -8174,7 +8440,8 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/MoneyIdeaPage.swift"
@@ -8195,7 +8462,8 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/BillPage.swift"
@@ -8216,10 +8484,56 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/MoneyGoThrough.swift"
+    ]
+   },
+   {
+    "id": "page/TripSheet",
+    "label": "Trip (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Trip"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying",
+     "screen/spending"
+    ],
+    "files": [
+     "Sources/Money/SpendSheet.swift"
+    ]
+   },
+   {
+    "id": "page/ReceiptPage",
+    "label": "Receipt (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Money",
+     "Receipt"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SpendSheet",
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying",
+     "screen/spending"
+    ],
+    "files": [
+     "Sources/Money/SpendIn.swift"
     ]
    },
    {
@@ -8237,31 +8551,11 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/PayingSheet.swift"
-    ]
-   },
-   {
-    "id": "page/UniEntrySheet",
-    "label": "Uni Entry (over Money)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Money",
-     "Uni Entry"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/budget",
-     "screen/invoices",
-     "screen/money",
-     "screen/paying"
-    ],
-    "files": [
-     "Sources/Money/UniversityView.swift"
     ]
    },
    {
@@ -8279,7 +8573,8 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
@@ -8923,6 +9218,12 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpendSheet",
+      "label": "Spend"
+     }
+    ],
     "from": [
      "page/StickyEditor"
     ],
@@ -9066,6 +9367,10 @@
       "label": "Claude Memory"
      },
      {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      }
@@ -9172,6 +9477,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "from": [
@@ -9200,6 +9509,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "files": [
@@ -10252,6 +10565,7 @@
      "screen/invoices",
      "screen/money",
      "screen/paying",
+     "screen/spending",
      "screen/subject"
     ],
     "files": [
@@ -10453,6 +10767,10 @@
      {
       "to": "page/RecordingHowSheet",
       "label": "Recording How"
+     },
+     {
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/bankQuestion",
@@ -11347,6 +11665,10 @@
       "label": "Physics Run"
      },
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -11361,6 +11683,10 @@
      {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/SpanishAddCardSheet",
@@ -12482,12 +12808,20 @@
       "label": "Money Go Through"
      },
      {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
       "to": "page/PayingSheet",
       "label": "Paying"
      },
      {
-      "to": "page/UniEntrySheet",
-      "label": "Uni Entry"
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/files",
@@ -12526,12 +12860,69 @@
       "label": "Money Go Through"
      },
      {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
       "to": "page/PayingSheet",
       "label": "Paying"
      },
      {
-      "to": "page/UniEntrySheet",
-      "label": "Uni Entry"
+      "to": "page/SpendSheet",
+      "label": "Spend"
+     },
+     {
+      "to": "screen/files",
+      "label": "Files"
+     },
+     {
+      "to": "page/BrandPage",
+      "label": "Brand"
+     }
+    ],
+    "files": [
+     "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/spending",
+    "label": "Spending",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/MoneyIdeaPage",
+      "label": "Money Idea"
+     },
+     {
+      "to": "page/BillPage",
+      "label": "Bill"
+     },
+     {
+      "to": "page/MoneyGoThrough",
+      "label": "Money Go Through"
+     },
+     {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
+      "to": "page/PayingSheet",
+      "label": "Paying"
+     },
+     {
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/files",
@@ -12567,12 +12958,20 @@
       "label": "Money Go Through"
      },
      {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
       "to": "page/PayingSheet",
       "label": "Paying"
      },
      {
-      "to": "page/UniEntrySheet",
-      "label": "Uni Entry"
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/files",
@@ -12608,12 +13007,20 @@
       "label": "Money Go Through"
      },
      {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     },
+     {
       "to": "page/PayingSheet",
       "label": "Paying"
      },
      {
-      "to": "page/UniEntrySheet",
-      "label": "Uni Entry"
+      "to": "page/SpendSheet",
+      "label": "Spend"
      },
      {
       "to": "screen/files",
@@ -12753,6 +13160,7 @@
     ],
     "from": [
      "page/ClassToolsSheet",
+     "page/EconPaper2View",
      "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
@@ -13340,6 +13748,7 @@
      "page/ClassToolsSheet",
      "page/EconHome",
      "page/EveningShutdownSheet",
+     "page/SpanishHome",
      "page/StudyToolHost",
      "screen/browser",
      "screen/examPage",
@@ -13454,6 +13863,27 @@
     ]
    },
    {
+    "id": "page/ChecklistPage",
+    "label": "Today › Checklist",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Checklist"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/TaskDetailView",
+     "screen/someday",
+     "screen/tasks",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Common/ChecklistSheets.swift"
+    ]
+   },
+   {
     "id": "page/EarlierConversations",
     "label": "Earlier Conversations (over Today)",
     "group": "Opened over a page",
@@ -13474,6 +13904,7 @@
      "page/ChemLabView",
      "page/EveningShutdownSheet",
      "page/ReviewView",
+     "page/SpanishHome",
      "page/StudyToolHost",
      "screen/claude",
      "screen/learn",
@@ -13612,6 +14043,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "from": [
@@ -13720,12 +14155,20 @@
       "label": "Spanish Text Types List"
      },
      {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
      },
      {
       "to": "page/SpanishPaperView",
       "label": "Spanish Paper"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
      }
     ],
     "from": [
@@ -13764,6 +14207,9 @@
      }
     ],
     "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
      "screen/examPage",
      "screen/study",
      "screen/studyPage",
@@ -13964,6 +14410,10 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -13976,8 +14426,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -14554,6 +15012,10 @@
     "presses": 2,
     "viaLink": true,
     "links": [
+     {
+      "to": "page/SpendSheet",
+      "label": "Spend"
+     },
      {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
@@ -15458,6 +15920,38 @@
     ]
    },
    {
+    "id": "page/SpendSheet",
+    "label": "Spend (over Recordings)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Recordings",
+     "Spend"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ReceiptPage",
+      "label": "Receipt"
+     }
+    ],
+    "from": [
+     "page/CaptureSheet",
+     "page/RecordingPage",
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying",
+     "screen/recordings",
+     "screen/spending"
+    ],
+    "files": [
+     "Sources/Money/SpendSheet.swift"
+    ]
+   },
+   {
     "id": "page/MailPersonSheet",
     "label": "Mail Person (over Mail)",
     "group": "Opened over a page",
@@ -15927,6 +16421,10 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -15939,8 +16437,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -16308,6 +16814,10 @@
       "label": "Study Block"
      },
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -16320,8 +16830,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -16597,6 +17115,34 @@
     ]
    },
    {
+    "id": "page/EconPaper2View",
+    "label": "A class › Study › Econ Paper2",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Econ Paper2"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     }
+    ],
+    "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconChapterBar.swift"
+    ]
+   },
+   {
     "id": "page/EconWriteView",
     "label": "A class › Study › Econ Write",
     "group": "Opened from a page",
@@ -16682,6 +17228,28 @@
     ],
     "files": [
      "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconListView",
+    "label": "A class › Study › Econ List",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Econ List"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconChapterBar.swift"
     ]
    },
    {
@@ -17267,7 +17835,8 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/MoneyIdeaPage.swift"
@@ -17289,7 +17858,8 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/BillPage.swift"
@@ -17311,10 +17881,58 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/MoneyGoThrough.swift"
+    ]
+   },
+   {
+    "id": "page/TripSheet",
+    "label": "Trip (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Trip"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying",
+     "screen/spending"
+    ],
+    "files": [
+     "Sources/Money/SpendSheet.swift"
+    ]
+   },
+   {
+    "id": "page/ReceiptPage",
+    "label": "Receipt (over Money)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Money",
+     "Receipt"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/SpendSheet",
+     "screen/budget",
+     "screen/invoices",
+     "screen/money",
+     "screen/paying",
+     "screen/spending"
+    ],
+    "files": [
+     "Sources/Money/SpendIn.swift"
     ]
    },
    {
@@ -17333,32 +17951,11 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/PayingSheet.swift"
-    ]
-   },
-   {
-    "id": "page/UniEntrySheet",
-    "label": "Uni Entry (over Money)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Money",
-     "Uni Entry"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/budget",
-     "screen/invoices",
-     "screen/money",
-     "screen/paying"
-    ],
-    "files": [
-     "Sources/Money/UniversityView.swift"
     ]
    },
    {
@@ -17377,7 +17974,8 @@
      "screen/budget",
      "screen/invoices",
      "screen/money",
-     "screen/paying"
+     "screen/paying",
+     "screen/spending"
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
@@ -18030,6 +18628,12 @@
     ],
     "presses": 4,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/SpendSheet",
+      "label": "Spend"
+     }
+    ],
     "from": [
      "page/StickyEditor"
     ],

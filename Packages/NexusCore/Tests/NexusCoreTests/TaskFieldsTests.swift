@@ -64,6 +64,64 @@ final class TaskFieldsTests: XCTestCase {
         XCTAssertNil(s.tasks["lab4"]?.every)
     }
 
+    /// A longer one gets the day it counts from, as the laptop's `repeat_from` (the same steps as its own test), and a missed day is
+    /// ticked and unticked late as that day; every other line and unknown key stays.
+    func testLongerRepeats() throws {
+        let url = dir.appendingPathComponent("inbox.yaml")
+        let start = "# mine\ntasks:\n  - id: m1\n    title: Rent  # the hall\n    every: {freq: month, on: 18, from: 2026-10-18}\n    ticked: [2026-10-18]\n    colour: blue\n  - id: m2\n    title: Club\n    added: 2026-11-01\n    mood: 3\n"
+        try start.write(to: url, atomically: true, encoding: .utf8)
+        let e = TaskEditor(root: dir), today = "2026-11-20"
+        var s = reload()
+        func text() throws -> String { try String(contentsOf: url, encoding: .utf8) }
+        XCTAssertEqual(s.tasks["m1"]?.missedDay(today), "2026-11-18")
+        XCTAssertEqual(s.tasks["m1"]?.missedWords(today), "for 18 Nov")
+        XCTAssertEqual(TaskFact.of(s.tasks["m1"]!, today: today, byDay: true), TaskFact(.missed, "for 18 Nov", .near))
+        XCTAssertFalse(Planning(s, today: today).dayPlan(on: "2026-11-21").contains { $0.id == "m1" }, "not tomorrow's too")
+        _ = try e.tick(s.tasks["m1"]!, in: s, today: today)
+        s = reload()
+        XCTAssertEqual(s.tasks["m1"]?.tickedDays, ["2026-11-18"])
+        XCTAssertFalse(s.tasks["m1"]!.done)
+        XCTAssertTrue(s.tasks["m1"]!.isDone(on: today), "its circle stays ticked")
+        XCTAssertFalse(Planning(s, today: today).todayPlan.contains { $0.id == "m1" })
+        _ = try e.untick(s.tasks["m1"]!, in: s, today: today)
+        s = reload()
+        XCTAssertEqual(s.tasks["m1"]?.missedDay(today), "2026-11-18")
+        func set(_ r: Repeat) throws -> NexusTask {
+            _ = try e.setRepeat(s.tasks["m2"]!, r, in: s, today: today)
+            s = reload()
+            return s.tasks["m2"]!
+        }
+        var t = try set(Repeat(freq: "month", on: ["1"]))
+        XCTAssertEqual(t.every?.from, "2026-12-01")
+        XCTAssertEqual(t.repeatWords, "Monthly on the 1st")
+        XCTAssertNil(t.missedDay(today))
+        t = try set(Repeat(freq: "2 weeks", on: ["thu"]))
+        XCTAssertEqual(t.every?.from, "2026-11-26")
+        t = try set(Repeat(freq: "2 weeks", on: ["mon"]))
+        XCTAssertEqual(t.every?.from, "2026-12-07", "in step with the weeks it had")
+        t = try set(Repeat(freq: "2 weeks", on: ["mon"], until: "2027-01-31"))
+        XCTAssertEqual(t.every?.from, "2026-12-07", "an end alone leaves it")
+        t = try set(Repeat(freq: "year", on: ["03-14"]))
+        XCTAssertEqual(t.every?.from, "2027-03-14")
+        t = try set(Repeat(freq: "week", on: ["mon"]))
+        XCTAssertNil(t.every?.from)
+        let after = try text()
+        for line in ["# mine", "title: Rent  # the hall", "every: {freq: month, on: 18, from: 2026-10-18}", "colour: blue", "mood: 3"] {
+            XCTAssertTrue(after.contains(line), "lost: \(line)\n\(after)")
+        }
+        XCTAssertEqual(s.problems, [])
+    }
+
+    /// `every:` written as words, as the laptop reads it.
+    func testRepeatsInWords() throws {
+        let url = dir.appendingPathComponent("inbox.yaml")
+        try "tasks:\n  - {id: w1, title: A, added: 2026-11-05, every: month until 2027-06-01}\n  - {id: w2, title: B, added: 2026-11-05, every: 2 weeks}\n  - {id: w3, title: C, added: 2026-11-05, every: month on 15}\n".write(to: url, atomically: true, encoding: .utf8)
+        let s = reload()
+        XCTAssertEqual(s.tasks["w1"]?.repeatWords, "Monthly on the 5th until 1 Jun 2027")
+        XCTAssertEqual(s.tasks["w2"]?.repeatWords, "Every 2 weeks on Thursday")
+        XCTAssertNil(s.tasks["w3"]?.repeatRule)
+    }
+
     func testTagsAreCleanedAndKeptOnce() throws {
         let e = TaskEditor(root: dir)
         var s = reload()

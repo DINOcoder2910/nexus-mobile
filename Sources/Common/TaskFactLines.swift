@@ -21,6 +21,7 @@ struct TaskFactLines: View {
     @State private var dueText = ""
     @State private var planText = ""
     @State private var untilText = ""
+    @State private var startText = ""
     @State private var tagText = ""
     @State private var badDate: String?
     @State private var pickDue = false
@@ -158,7 +159,10 @@ struct TaskFactLines: View {
     }
 
     private var repeats: Text {
-        if let r = task.every { return Text(TaskFactWords.repeats(r)) }
+        if let r = task.repeatWords {
+            let missed = task.missedWords(store.today)
+            return Text(r) + (missed.map { Text("  " + $0).foregroundColor(Theme.soon) } ?? Text(""))
+        }
         return task.everyRaw.map { Text("As written: \($0)") } ?? none("Never")
     }
 
@@ -312,59 +316,194 @@ struct TaskFactLines: View {
         return out
     }
 
-    /// (a weekly one's days are picked next, so it stays open)
-    private func setRepeat(_ freq: String, _ days: [String], _ until: String?) {
-        store.setRepeat(task, freq == "never" ? nil : NexusCore.Repeat(freq: freq, on: freq == "week" ? Self.week.filter { days.contains($0) } : [], until: until))
-        if freq != "week" { shut() }
+    /// the day a longer repeat's choices are about: the next it falls on, its planned day or deadline still to come, else today
+    private var ownDay: String {
+        let next = task.repeatRule?.next(store.today)
+        if let next, next.live { return next.day }
+        return task.comingDay(store.today) ?? store.today
     }
 
-    /// How often, then (weekly) the days it falls on and (any) the day it ends, as the laptop's RepeatField; each change has Undo on the bar.
+    private static func dayOf(_ unit: NexusCore.Repeat.Unit, _ day: String) -> String {
+        switch unit {
+        case .weeks: return week[(Days.weekday(day) + 6) % 7]
+        case .months: return String(Int(day.suffix(2)) ?? 1)
+        case .years: return String(day.dropFirst(5))
+        }
+    }
+
+    /// "week", "2 weeks", "month", "3 months"
+    private static func freq(_ unit: NexusCore.Repeat.Unit, _ n: Int) -> String {
+        n > 1 ? "\(n) \(unit.rawValue)" : String(unit.rawValue.dropLast())
+    }
+
+    /// A month's days to pick from, as the laptop's: the day's number, the last day, "2nd Tuesday", "Last Friday"; and the one it has.
+    private static func monthly(_ day: String, has: String) -> [(on: String, words: String)] {
+        let wd = Days.weekday(day)
+        let short = week[(wd + 6) % 7]
+        let nth = ((Int(day.suffix(2)) ?? 1) + 6) / 7
+        var on = [dayOf(.months, day), "last"]
+        if nth < 5 { on.append("\(nth) \(short)") }
+        if Days.add(day, 7).dropFirst(5).prefix(2) != day.dropFirst(5).prefix(2) { on.append("last \(short)") }
+        if !on.contains(has) { on.insert(has, at: 0) }
+        return on.map { o in
+            let said = NexusCore.Repeat(freq: "month", on: [o]).rule(anchor: nil)?.words ?? o
+            let short = said.replacingOccurrences(of: "Monthly on the ", with: "")
+            return (o, String(short.prefix(1)).uppercased() + String(short.dropFirst()))
+        }
+    }
+
+    private func put(_ freq: String, on: [String] = [], until: String?, from: String? = nil) {
+        store.setRepeat(task, NexusCore.Repeat(freq: freq, on: on, until: until, from: from))
+    }
+
+    /// How often, then how many apart, the days it falls on and the day it ends, as the laptop's RepeatField (its Every 2 weeks is
+    /// Weekly, one further apart); each change has Undo on the bar. What a longer one counts from is worked out as it is written
+    /// (`Repeat.starting`), or typed under Starts.
     private var repeatEditor: some View {
-        let freq = task.every?.freq ?? "never"
-        let on = Self.weekDays(task.every?.on ?? [])
+        let freq: String = task.every?.freq ?? "never"
+        let long = NexusCore.Repeat.long(freq)
+        let unit: NexusCore.Repeat.Unit? = freq == "week" ? .weeks : long?.unit
         let until = task.every?.until
         return VStack(alignment: .leading, spacing: 6) {
-            FlowRow(spacing: 4) {
-                ForEach([("never", "Never"), ("day", "Daily"), ("weekdays", "Weekdays"), ("week", "Weekly")], id: \.0) { k, l in
-                    option(l, on: freq == k) { if k != freq { setRepeat(k, on, k == "never" ? nil : until) } }
-                        .accessibilityIdentifier("repeat-\(k)")
-                }
-            }
-            if freq == "week" {
-                FlowRow(spacing: 4) {
-                    ForEach(Self.week, id: \.self) { d in
-                        option(String(d.prefix(2)).capitalized, on: on.contains(d)) {
-                            setRepeat("week", on.contains(d) ? on.filter { $0 != d } : on + [d], until)
-                        }
-                        .accessibilityIdentifier("repeat-on-\(d)")
-                        .accessibilityAddTraits(on.contains(d) ? .isSelected : [])
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("repeat-days")
-            }
-            if freq != "never" {
-                if let u = until {
-                    HStack(spacing: 4) {
-                        Text("until \(Days.label(u))").font(.nx(.footnote)).foregroundStyle(Kit.ink)
-                        Button { setRepeat(freq, on, nil) } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: space.tap, height: space.tap).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).disabled(!editable)
-                        .accessibilityLabel("Keep repeating").accessibilityIdentifier("repeat-until-clear")
-                    }
-                    .accessibilityElement(children: .contain).accessibilityIdentifier("repeat-until")
-                } else {
-                    input($untilText, "Ends: 19 dec, end of term…", id: "repeat-until-in") {
-                        guard !blank(untilText) else { return }
-                        if let d = readDate(untilText, due: true) { setRepeat(freq, on, String(d.prefix(10))); untilText = ""; badDate = nil }
-                        else { badDate = "repeat-until-in" }
+            repeatKinds(freq, unit, until)
+            if let unit {
+                repeatApart(unit, long?.n ?? 1, until)
+                if unit == .weeks { repeatWeek(freq, long: long != nil, until) }
+                if unit == .months { repeatMonth(freq, until) }
+                if long != nil {
+                    input($startText, "Starts: 5 feb, next friday…", id: "repeat-from-in") {
+                        guard !blank(startText) else { return }
+                        if let d = readDate(startText, due: true) {
+                            let day = String(d.prefix(10))
+                            put(freq, on: [Self.dayOf(unit, day)], until: until, from: day)
+                            startText = ""
+                            badDate = nil
+                        } else { badDate = "repeat-from-in" }
                     }
                 }
             }
+            if freq != "never" { repeatEnd(freq, until) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("panel-repeat")
+    }
+
+    /// (one with something more to pick stays open)
+    private func repeatKinds(_ freq: String, _ unit: NexusCore.Repeat.Unit?, _ until: String?) -> some View {
+        FlowRow(spacing: 4) {
+            option("Never", on: freq == "never") { if freq != "never" { store.setRepeat(task, nil) }; shut() }
+                .accessibilityIdentifier("repeat-never")
+            option("Every day", on: freq == "day") { if freq != "day" { put("day", until: until) }; shut() }
+                .accessibilityIdentifier("repeat-day")
+            option("Weekdays", on: freq == "weekdays") { if freq != "weekdays" { put("weekdays", until: until) }; shut() }
+                .accessibilityIdentifier("repeat-weekdays")
+            option("Weekly", on: unit == .weeks) { if unit != .weeks { put("week", until: until) } }
+                .accessibilityIdentifier("repeat-week")
+            option("Monthly", on: unit == .months) { if unit != .months { put("month", on: [Self.dayOf(.months, ownDay)], until: until) } }
+                .accessibilityIdentifier("repeat-months")
+            option("Yearly", on: unit == .years) { if unit != .years { put("year", on: [Self.dayOf(.years, ownDay)], until: until) } }
+                .accessibilityIdentifier("repeat-years")
+        }
+    }
+
+    /// The day a longer repeat has: as written, else the one it takes from its first day.
+    private func repeatOn(_ unit: NexusCore.Repeat.Unit) -> [String] {
+        let on = task.every?.on ?? []
+        if !on.isEmpty { return on }
+        return [Self.dayOf(unit, task.every?.from ?? ownDay)]
+    }
+
+    /// "Every − 2 + weeks, next Fri 8 Jan"
+    private func repeatApart(_ unit: NexusCore.Repeat.Unit, _ n: Int, _ until: String?) -> some View {
+        let most = switch unit { case .weeks: 52; case .months: 24; case .years: 10 }
+        let next = task.repeatRule?.next(store.today)
+        func set(_ to: Int) {
+            // (a weekly one with no day stays so until it is further apart: then it needs the day it falls on)
+            let on: [String] = unit == .weeks && to == 1 ? (task.every?.on ?? []) : repeatOn(unit)
+            put(Self.freq(unit, to), on: on, until: until)
+        }
+        return HStack(spacing: 2) {
+            Text("Every").padding(.leading, 11)
+            repeatStep("minus", "Closer together", "repeat-less", off: n <= 1) { set(n - 1) }
+            Text("\(n)").fontWeight(.medium).monospacedDigit().frame(minWidth: 22)
+                .accessibilityIdentifier("repeat-n")
+            repeatStep("plus", "Further apart", "repeat-more", off: n >= most) { set(n + 1) }
+            Text(n == 1 ? String(unit.rawValue.dropLast()) : unit.rawValue)
+            if let next, next.live {
+                Text("next \(Days.label(next.day))").font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.leading, 8)
+                    .accessibilityIdentifier("repeat-next")
+            }
+        }
+        .font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
+    }
+
+    private func repeatStep(_ icon: String, _ says: String, _ id: String, off: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Image(systemName: icon).font(.nx(.footnote, .medium)).foregroundStyle(off ? Kit.faint : Theme.accent)
+                .frame(width: max(44, space.tap), height: max(44, space.tap)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect()
+        .disabled(off || !editable)
+        .accessibilityLabel(says)
+        .accessibilityIdentifier(id)
+    }
+
+    private func repeatWeek(_ freq: String, long: Bool, _ until: String?) -> some View {
+        let on = Self.weekDays(long ? repeatOn(.weeks) : task.every?.on ?? [])
+        return FlowRow(spacing: 4) {
+            ForEach(Self.week, id: \.self) { d in
+                option(String(d.prefix(2)).capitalized, on: on.contains(d)) {
+                    let picked = on.contains(d) ? on.filter { $0 != d } : on + [d]
+                    // (one further apart keeps a day; a weekly one with none falls on the weekday it started on)
+                    if !long || !picked.isEmpty { put(freq, on: Self.week.filter { picked.contains($0) }, until: until) }
+                }
+                .accessibilityIdentifier("repeat-on-\(d)")
+                .accessibilityAddTraits(on.contains(d) ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("repeat-days")
+    }
+
+    private func repeatMonth(_ freq: String, _ until: String?) -> some View {
+        let has: String = repeatOn(.months).joined(separator: " ").lowercased()
+        let choices = Self.monthly(ownDay, has: has)
+        return FlowRow(spacing: 4) {
+            ForEach(choices, id: \.on) { c in
+                option(c.words, on: c.on == has) { if c.on != has { put(freq, on: [c.on], until: until) } }
+                    .accessibilityIdentifier("repeat-on-" + c.on.replacingOccurrences(of: " ", with: "-"))
+                    .accessibilityAddTraits(c.on == has ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("repeat-month")
+    }
+
+    /// the same repeat with another end
+    private func end(_ until: String?) {
+        guard let r = task.every else { return }
+        put(r.freq, on: r.on, until: until, from: r.from)
+    }
+
+    @ViewBuilder private func repeatEnd(_ freq: String, _ until: String?) -> some View {
+        if let u = until {
+            HStack(spacing: 4) {
+                Text("until \(Days.label(u))").font(.nx(.footnote)).foregroundStyle(Kit.ink)
+                Button { end(nil) } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint).frame(width: space.tap, height: space.tap).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(!editable)
+                .accessibilityLabel("Keep repeating").accessibilityIdentifier("repeat-until-clear")
+            }
+            .accessibilityElement(children: .contain).accessibilityIdentifier("repeat-until")
+        } else {
+            input($untilText, "Ends: 19 dec, end of term…", id: "repeat-until-in") {
+                guard !blank(untilText) else { return }
+                if let d = readDate(untilText, due: true) { end(String(d.prefix(10))); untilText = ""; badDate = nil }
+                else { badDate = "repeat-until-in" }
+            }
+        }
     }
 
     private var waitingEditor: some View {

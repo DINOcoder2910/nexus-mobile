@@ -2,8 +2,9 @@ import Foundation
 
 /// The one fact a calm task row says (Dec 28 2026, the laptop's TaskLine.tsx `factOf` with its words): its deadline, else who it waits
 /// on, else its day where the list doesn't say the day already. Under Waiting on the wait comes first, under Done the day it was ticked.
+/// A longer repeat still waiting on a missed day says that day before all of them ("for 31 Jan").
 public struct TaskFact: Equatable, Sendable {
-    public enum Kind: String, Sendable { case done, due, wait, plan }
+    public enum Kind: String, Sendable { case done, missed, due, wait, plan }
     /// late, near (two days or less, or a week that passed), waiting, or quiet
     public enum Tone: Sendable { case quiet, near, late, wait }
 
@@ -23,6 +24,7 @@ public struct TaskFact: Equatable, Sendable {
         if let ticked { return TaskFact(.done, "done " + (ticked == today ? "today" : Days.label(ticked))) }
         let wait = t.waitingOn.map { TaskFact(.wait, "waiting on \($0)", .wait) }
         if waits, let wait { return wait }
+        if let missed = t.missedWords(today) { return TaskFact(.missed, missed, .near) }
         if let due = t.due, !t.isDone(on: today) {
             return TaskFact(.due, DaySays.due(due, today: today), Days.between(today, due) < 0 ? .late : Days.between(today, due) <= 2 ? .near : .quiet)
         }

@@ -70,6 +70,8 @@ struct LearnView: View {
             }
             .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
             .fullScreenCover(item: $site) { s in SitePage(url: s.url).ignoresSafeArea() }
+            // a Spanish lesson's Check it asks Claude through the backend (spanishCheck), so its way to Claude is there first
+            .onAppear { BackendClaude.install() }
             // a lesson may be done now: Study's line, a unit's ring and Go anywhere read the course again
             .onDisappear { LearnMap.shared.forget(workstream.id) }
     }

@@ -18,11 +18,12 @@ extension MoneyView {
 
     /// what In and out holds
     enum Side: Hashable, CaseIterable {
-        case earned, invoices, paying, university
+        case earned, invoices, spending, paying, university
         var name: String {
             switch self {
             case .earned: return "Earned"
             case .invoices: return "Invoices"
+            case .spending: return "Spending"
             case .paying: return "What I pay for"
             case .university: return "University"
             }
@@ -63,7 +64,7 @@ private struct MoneySwitchStart: ViewModifier {
     }
 }
 
-/// Earned, Invoices, What I pay for or University, at the top of In and out.
+/// Earned, Invoices, Spending, What I pay for or University, at the top of In and out.
 struct MoneySideSwitch: View {
     @Binding var side: MoneyView.Side
     var body: some View { MoneySwitch(items: MoneyView.Side.allCases.map { ($0, $0.name) }, pick: $side, id: "money-side") }

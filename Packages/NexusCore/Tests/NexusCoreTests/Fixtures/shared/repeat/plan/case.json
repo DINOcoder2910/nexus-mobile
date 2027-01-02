@@ -1,14 +1,15 @@
 {
   "rule": "repeat",
-  "about": "Repeats on Today's plan and the days ahead (the new laptop app's core and NexusCore; the old app lists repeats apart). A repeat is on each day it falls on, planned or not, unless ticked that day (Flashcards on the 2nd); it ends after its until (Reading log); a weekly one with no day keeps its added day's weekday (Weekly review, a Sunday); a repeat also planned on one of its days is there once (Water the plants); one ticked done for good and a bad rule never show. No times and no order of yours, so deadline then file order.",
+  "about": "Repeats on Today's plan and the days ahead (the new laptop app's core and NexusCore; the old app lists repeats apart). A repeat is on each day it falls on, planned or not, unless ticked that day (Flashcards on the 2nd); it ends after its until (Reading log); a weekly one with no day keeps its added day's weekday (Weekly review, a Sunday); a repeat also planned on one of its days is there once (Water the plants); one ticked done for good and a bad rule never show. Longer ones: a monthly one whose last day (30 Nov) has no tick is on today and on no other day before its next, its row saying `missed` (Pay the lab fee); every 2 weeks falls on its own weeks (Lab clean-up); a yearly one ticked is gone until next year (Renew the lab pass). No times and no order of yours, so deadline then file order.",
   "today": "2026-12-02",
   "dayStart": 4,
   "through": "2026-12-07",
   "expect": {
-    "today": ["rc05", "rc03"],
+    "missed": { "rc08": "2026-11-30" },
+    "today": ["rc05", "rc03", "rc08"],
     "days": {
-      "2026-12-02": ["rc05", "rc03"],
-      "2026-12-03": ["rc01", "rc03"],
+      "2026-12-02": ["rc05", "rc03", "rc08"],
+      "2026-12-03": ["rc01", "rc03", "rc09"],
       "2026-12-04": ["rc01"],
       "2026-12-05": ["rc01", "rc02", "ri01"],
       "2026-12-06": ["rc01", "rc04"],

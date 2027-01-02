@@ -67,14 +67,17 @@ extension TaskEditor {
         return try field(t, "waiting", YamlEdit.flowMap(pairs), in: s, message: "Waiting on \(w): \(t.text)")
     }
 
-    /// Repeats (`day`, `weekdays`, `week` with an optional weekday, each with an optional `until`), or not (nil).
-    public func setRepeat(_ t: NexusTask, _ r: Repeat?, in s: Snapshot) throws -> Change {
+    /// Repeats (`day`, `weekdays`, `week` on its days, or a longer one, Repeat.swift), each with an optional `until`, or not (nil). A
+    /// longer one given no `from` gets the day it counts from (`Repeat.starting`).
+    public func setRepeat(_ t: NexusTask, _ r: Repeat?, in s: Snapshot, today: String = Days.today()) throws -> Change {
         guard let r else { return try field(t, "every", nil, in: s, message: "Doesn't repeat: \(t.text)") }
+        let from = r.isLong ? r.from ?? Repeat.starting(t, r, today: today) : nil
         var pairs = [("freq", YamlEdit.flowScalar(r.freq))]
         let on = r.on.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
         if on.count == 1 { pairs.append(("on", YamlEdit.flowScalar(on[0]))) }
         if on.count > 1 { pairs.append(("on", YamlEdit.flow(on))) }
         if let u = r.until, Days.isIso(u) { pairs.append(("until", u)) }
+        if let from, Days.isIso(from) { pairs.append(("from", from)) }
         return try field(t, "every", YamlEdit.flowMap(pairs), in: s, message: "Repeats: \(t.text)")
     }
 

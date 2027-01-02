@@ -13,6 +13,8 @@ public struct Change {
     public var also: [Change] = []
     /// The step made the file (Undo takes it away instead of leaving it empty).
     public var created = false
+    /// The step took the file away (a checklist deleted or renamed): Undo writes it back.
+    public var removed = false
     /// The step moved a folder (a workstream to another group): Undo moves it back, after putting its files' text back.
     public var moved: Moved?
 
@@ -71,7 +73,7 @@ public struct TaskEditor {
     public func tick(_ t: NexusTask, in s: Snapshot, today: String, on day: String? = nil) throws -> Change {
         // a live repeat: its day goes into `ticked:` instead, so it comes back on its next day (the laptop's core repeat.rs)
         if let d = t.tickDay(day ?? today) {
-            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: true, today: today), in: s,
+            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: true, today: today, long: t.repeatRule?.long != nil), in: s,
                               message: d == today ? "Done for today: \(t.text)" : "Done for \(Days.label(d)): \(t.text)")
         }
         let open = ([t] + s.descendants(of: t)).filter { !$0.done }
@@ -94,7 +96,7 @@ public struct TaskEditor {
     /// day) is unticked for that day only; `day` (a Planner card's) in place of today.
     public func untick(_ t: NexusTask, in s: Snapshot, today: String? = nil, on day: String? = nil) throws -> Change {
         if let today, let d = t.untickDay(day ?? today) {
-            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: false, today: today), in: s,
+            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: false, today: today, long: t.repeatRule?.long != nil), in: s,
                                    message: d == today ? "Not done today: \(t.text)" : "Not done for \(Days.label(d)): \(t.text)")
         }
         let above = s.ancestors(of: t).filter(\.done)
@@ -313,12 +315,20 @@ public struct TaskEditor {
     public func undo(_ c: Change) throws {
         var head = c; head.also = []
         let all = [head] + c.also.flatMap { x -> [Change] in var y = x; y.also = []; return [y] + x.also }
-        for x in all where x.before != x.after {
+        for x in all where x.removed {
+            guard !FileManager.default.fileExists(atPath: root.appendingPathComponent(x.file).path) else { throw Failure.changedOnDisk }
+        }
+        for x in all where x.before != x.after && !x.removed {
             guard (try? read(root.appendingPathComponent(x.file))) == x.after else { throw Failure.changedOnDisk }
         }
         if let m = c.moved, FileManager.default.fileExists(atPath: root.appendingPathComponent(m.from).path) { throw Failure.changedOnDisk }
-        for x in all.reversed() where x.before != x.after {
+        for x in all.reversed() where x.before != x.after || x.removed {
             let url = root.appendingPathComponent(x.file)
+            if x.removed {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try write(url, x.before)
+                continue
+            }
             if x.before.isEmpty, x.created {
                 try? FileManager.default.removeItem(at: url)
                 // a folder the step made (a new workstream's) goes with its last file

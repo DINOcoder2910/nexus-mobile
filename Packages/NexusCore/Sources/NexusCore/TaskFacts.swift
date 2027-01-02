@@ -55,18 +55,4 @@ public enum TaskFactWords {
         default: return "\(-n) day\(n == -1 ? "" : "s") late"
         }
     }
-
-    /// "Daily", "On weekdays", "Weekly on Mon, Wed until Fri 18 Dec"
-    public static func repeats(_ r: Repeat) -> String {
-        var s: String
-        switch r.freq {
-        case "day": s = "Daily"
-        case "weekdays": s = "On weekdays"
-        default:
-            let on = r.on.map { $0.prefix(1).uppercased() + $0.dropFirst().prefix(2).lowercased() }
-            s = "Weekly" + (on.isEmpty ? "" : " on " + on.joined(separator: ", "))
-        }
-        if let u = r.until { s += " until " + Days.label(u) }
-        return s
-    }
 }

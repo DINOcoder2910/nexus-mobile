@@ -67,7 +67,7 @@ final class WorkstreamEditTests: XCTestCase {
         let (c, id) = try ed.create(group: "projects", name: "Chem", in: snap())
         // a folder named chem is in projects already, and chem is a workstream id
         XCTAssertEqual(id, "chem-2")
-        XCTAssertEqual(text("projects/chem-2/workstream.yaml"), "id: chem-2\nname: Chem\nstatus: active\n")
+        XCTAssertEqual(text("projects/chem-2/workstream.yaml"), "id: chem-2\nname: Chem\ncolor: blue\nstatus: active\n")
         let s = snap()
         XCTAssertEqual(s.workstreams["chem-2"]?.group, "projects")
         XCTAssertTrue(s.groups.first { $0.id == "projects" }!.workstreams.contains("chem-2"))
@@ -76,6 +76,15 @@ final class WorkstreamEditTests: XCTestCase {
         try TaskEditor(root: dir).undo(c)
         XCTAssertFalse(has("projects/chem-2"))
         XCTAssertNil(snap().workstreams["chem-2"])
+    }
+
+    func testANewOneTakesTheLeastUsedColour() throws {
+        // Chemistry HL is green; Nexus and Ms Lee have none, which is drawn as slate
+        var got: [String?] = []
+        for n in ["A", "B", "C"] { let (_, id) = try ed.create(group: "projects", name: n, in: snap()); got.append(snap().workstreams[id]?.color) }
+        XCTAssertEqual(got, ["blue", "violet", "amber"])
+        try put("projects/group.yaml", "label: Projects\ncolor: teal\n")
+        XCTAssertEqual(WorkstreamColor.forNew(in: "projects", of: snap()), nil)
     }
 
     func testRenameChangesTheNameLineAndLinks() throws {

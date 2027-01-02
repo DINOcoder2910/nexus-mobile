@@ -232,11 +232,12 @@ extension Screen {
         case .smartHome: return "Smart home"
         case .wallet: return "Wallet"
         case .travel: return "Travel"
-        case .workshop(let w): return w.isEmpty ? "Workshop" : "Workshop › " + ws(w)
+        case .workshop(let w): return w.isEmpty ? "Workshop" : DryRun.build(w).map { "Workshop › " + ws($0) + " › Dry run" } ?? "Workshop › " + ws(w)
         case .notices: return "Notifications"
         case .history: return "History"
         case .money: return "Money"
         case .paying: return "Money › What I pay for"
+        case .spending: return "Money › Spending"
         case .invoices: return "Money › Invoices"
         case .voice: return "My writing voice"
         case .reports: return "Reports"

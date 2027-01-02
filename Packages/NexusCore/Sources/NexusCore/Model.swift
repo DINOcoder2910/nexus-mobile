@@ -1,5 +1,4 @@
 import Foundation
-import NexusRust
 
 /// One planned day, with an optional start time ("2026-10-29 14:00").
 public struct PlanEntry: Hashable, Codable {
@@ -15,53 +14,6 @@ public struct PlanEntry: Hashable, Codable {
     }
 
     public var raw: String { time.map { "\(day) \($0)" } ?? day }
-}
-
-/// `every`: day, weekdays, or week (on some days), with an optional `until`.
-public struct Repeat: Hashable {
-    public var freq: String
-    public var on: [String]
-    public var until: String?
-
-    public init(freq: String, on: [String] = [], until: String? = nil) {
-        self.freq = freq; self.on = on; self.until = until
-    }
-
-    // The rule itself is the laptop's core repeat.rs (the shared cases in `Fixtures/shared/repeat` check it); these read its answers.
-
-    /// The weekdays it falls on (0 = Sunday), nil for every day; `nil` result when the shape is unknown.
-    public func days(anchor: String?) -> [Int]?? {
-        guard let v = RustCore.json(repeatDays(freq: freq, on: on, until: until, anchor: anchor)), v != .null else { return nil }
-        guard let ds = v["days"]?.array else { return .some(nil) }
-        return .some(ds.compactMap { $0.number.map { Int($0) } })
-    }
-
-    /// The next day from `today` it falls on, or nil when the shape is unknown. `live` is false once that is after `until`.
-    public func next(today: String, anchor: String?) -> (day: String, live: Bool)? {
-        guard let v = RustCore.json(repeatNext(freq: freq, on: on, until: until, anchor: anchor, from: today)),
-              let d = v["day"]?.string else { return nil }
-        return (d, v["live"]?.bool ?? true)
-    }
-
-    /// Whether it falls on `day`: one of its weekdays and not after `until` (false for an unknown shape).
-    public func falls(on day: String, anchor: String?) -> Bool {
-        repeatFalls(freq: freq, on: on, until: until, anchor: anchor, day: day)
-    }
-
-    /// Days more than this before today drop off a repeat's `ticked:` list when it is written.
-    public static let keepTickedDays = 14
-
-    /// The `ticked:` list after a tick (`done`) or untick of `day`: sorted, each day once, days before `today` - 14 dropped.
-    public static func ticked(_ list: [String], day: String, done: Bool, today: String) -> [String] {
-        repeatTicked(list: list, day: day, done: done, today: today)
-    }
-
-    public var text: String {
-        var s = freq == "weekdays" ? "Weekdays" : freq == "day" ? "Daily" : "Weekly"
-        if !on.isEmpty { s += " on " + on.joined(separator: ", ") }
-        if let u = until { s += " until \(u)" }
-        return s
-    }
 }
 
 /// A task at any depth. Its workstream is the file it is in.
@@ -149,24 +101,33 @@ public struct NexusTask: Identifiable, Hashable {
         if let a = added, a.count >= 10, Days.isIso(String(a.prefix(10))) { return String(a.prefix(10)) }
         return plannedDays.first(where: Days.isIso)
     }
+    /// Its rule read, nil when it doesn't repeat or `every:` is none Nexus knows (Repeat.swift).
+    public var repeatRule: Repeat.Rule? { every?.rule(anchor: repeatAnchor) }
     /// An open repeat that falls on `day`.
-    public func repeats(on day: String) -> Bool { !done && (every?.falls(on: day, anchor: repeatAnchor) ?? false) }
+    public func repeats(on day: String) -> Bool { !done && (repeatRule?.falls(on: day) ?? false) }
     /// A repeat whose `day` is ticked.
     public func ticked(on day: String) -> Bool { every != nil && tickedDays.contains(day) }
-    /// The day a tick on `day` records in `ticked:`: the repeat's next day from `day` (`day` itself when it falls then) while it is
-    /// live; nil for a task that is not an open repeat, or a repeat that is over (the tick then sets `done`).
-    public func tickDay(_ day: String) -> String? {
-        guard !done, let n = every?.next(today: day, anchor: repeatAnchor), n.live else { return nil }
-        return n.day
-    }
-    /// The ticked day an untick on `day` takes out (`day`, else the day a tick on `day` records), or nil for an ordinary untick.
+    /// The missed day an open task's longer repeat still waits on, on `today` (`Repeat.Rule.missed`): its row says "for 31 Jan".
+    public func missedDay(_ today: String) -> String? { done ? nil : repeatRule?.missed(tickedDays, today: today) }
+    /// "for 31 Jan", its missed day in words
+    public func missedWords(_ today: String) -> String? { missedDay(today).map { "for " + Days.label($0).dropFirst(4) } }
+    /// Whether a repeat's row on `day` is done with (`Repeat.Rule.rowDone`).
+    public func rowDone(on day: String) -> Bool { ticked(on: day) || (repeatRule?.rowDone(tickedDays, day: day) ?? false) }
+    /// The day a tick on `day` records in `ticked:`: a longer repeat's missed day first, else the next day from `day` (`day` itself
+    /// when it falls then) while it is live; nil for a task that is not an open repeat, or a repeat that is over (the tick then sets `done`).
+    public func tickDay(_ day: String) -> String? { done ? nil : repeatRule?.tickDay(tickedDays, day: day) }
+    /// The ticked day an untick on `day` takes out, or nil for an ordinary untick (`Repeat.Rule.untickDay`).
     public func untickDay(_ day: String) -> String? {
         guard !done, every != nil else { return nil }
-        if tickedDays.contains(day) { return day }
-        return tickDay(day).flatMap { tickedDays.contains($0) ? $0 : nil }
+        return tickedDays.contains(day) ? day : repeatRule?.untickDay(tickedDays, day: day)
     }
-    /// Done as far as `day` goes: a repeat whose day is ticked, any other task when done.
+    /// Done as far as `day` goes: a repeat whose day is ticked (a longer one's until its next day comes), any other task when done.
     public func isDone(on day: String) -> Bool { done || untickDay(day) != nil }
+    /// The repeat in words; one Nexus can't read says what the file has.
+    public var repeatWords: String? {
+        guard let every else { return nil }
+        return repeatRule?.words ?? (every.freq.isEmpty ? "Repeats" : every.freq)
+    }
     public func time(on day: String) -> String? { plan.first { $0.day == day }?.time }
     /// Title with `[[links]]` shown as their text.
     public var text: String {
@@ -242,6 +203,21 @@ public enum WorkstreamColor {
             if d < bestD { bestD = d; best = n }
         }
         return best
+    }
+
+    /// The order new courses and projects take the colours in; slate is last, as the Inbox is drawn in it.
+    static let forNew = ["blue", "green", "violet", "amber", "teal", "rose", "coral", "pink", "olive", "slate"]
+
+    /// The colour a new one in `group` gets when none was chosen (the laptop's core/src/disk.rs new_colour): the one fewest of those
+    /// not parked use, the first in `forNew` on a tie, slate counting as used once by the Inbox. None when its group has a colour.
+    public static func forNew(in group: String, of s: Snapshot) -> String? {
+        if s.groups.first(where: { $0.id == group })?.color != nil { return nil }
+        var used = ["slate": 1]
+        for w in s.workstreams.values where !w.parked {
+            let own = w.color ?? s.groups.first { $0.id == w.group }?.color
+            used[name(own) ?? "slate", default: 0] += 1
+        }
+        return forNew.min { used[$0, default: 0] < used[$1, default: 0] }
     }
 
     public static func rgb(_ h: String) -> [Double]? {

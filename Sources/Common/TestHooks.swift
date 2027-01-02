@@ -25,17 +25,20 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestCallEvent") { callEvent() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
+        if MailFakeInvites.on { mailInvite(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestHomeDay") { homeDay(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSeason") { season(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMoney") { money(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaying") { paying(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestUniversity") { university(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSpending") { spending(store) }
         if SyllabusDemo.active { ownCourses(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTaught") { taughtCourses(store) }
         if billsSample { bills(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvening") { evening(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestMissedRepeat") { missedRepeat(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvenWeek") { evenWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
@@ -106,6 +109,7 @@ enum TestHooks {
         if pdfAppCheck { pdfApp(store); return }
         if pdfCardsCheck { pdfCards(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestWorkshop") { workshopBuild(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDryRun") { dryRunBuild(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
         if myToolsDemo { myTools(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStudio") { studioFilms(store); return }
@@ -614,6 +618,16 @@ enum TestHooks {
         store.toast = nil
     }
 
+    /// `-NexusTestMailInvite`: the task Mail's first pretend invitation clashes with (MailFakeInvites)
+    static func mailInvite(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let day = MailFakeInvites.day
+        let there = store.snapshot.tasks.values.contains { $0.title == MailFakeInvites.clash && !$0.done && $0.plannedDays.contains(day) }
+        if !there { _ = store.add(title: MailFakeInvites.clash, workstream: "physics-hl", plan: [PlanEntry(day: day, time: "16:30")], est: "1h") }
+        store.reload()
+        store.toast = nil
+    }
+
     /// `-NexusTestFullDays` (with `-NexusTestSchoolWeek`): today and the six days after it with planned work. Every day has a long
     /// evening task at 16:00 and another that starts at 17:30 over it (an hour later today, where the sample has Q1–5 at 16:00); today and the day after tomorrow have more than fits; two
     /// tasks come back every day. For the heads that say how full a day is, and the blocks that lie over each other (UITests/DayLoadTests).
@@ -637,6 +651,21 @@ enum TestHooks {
             guard let id = store.add(title: title, workstream: "chemistry-hl", est: est), let t = store.task(id) else { continue }
             store.setRepeat(t, NexusCore.Repeat(freq: "day"))
         }
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestMissedRepeat`: a monthly repeat whose day was three days ago, not ticked (UITests/TaskRepeatTests): it stays on Today.
+    private static func missedRepeat(_ store: NexusStore) {
+        // (set up before he taps Try with sample data, the task went into a folder that was no data folder yet, and its repeat nowhere)
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let title = "Pay the hall rent"
+        guard !store.snapshot.tasks.values.contains(where: { $0.title == title }) else { return }
+        let day: String = Days.add(store.today, -3)
+        guard let id = store.add(title: title, workstream: nil) else { return }
+        store.reload()
+        guard let t = store.task(id) else { return }
+        store.setRepeat(t, NexusCore.Repeat(freq: "month", on: [String(Int(day.suffix(2)) ?? 1)], from: day))
         store.reload()
         store.toast = nil
     }
@@ -1233,6 +1262,20 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestDryRun` (UITests/DryRunPadTests): a made-up build, "Wake-up shaker", with nothing on its bench yet: a test puts the
+    /// engine's own example on it. Started over each time.
+    static func dryRunBuild(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder, b = SharedBackend.shared, name = "Wake-up shaker"
+        if let v = try? b.call("workshopGet", [("id", .string(name))], folder: root), let folder = v["folder"]?.string {
+            for d in ["build", "code"] { try? FileManager.default.removeItem(at: root.appendingPathComponent(folder + "/" + d)) }
+        }
+        b.changed(nil)
+        _ = otherBuild(name, stage: "building", parts: [("motor", "Motor", 1), ("board", "Board", 1)], root)
+        b.changed(nil)
+        store.reload()
+    }
+
     /// one more made-up build with nothing but its parts, starting over each time: its project's id
     private static func otherBuild(_ name: String, stage: String, parts: [(id: String, name: String, have: Int)], _ root: URL) -> String {
         let b = SharedBackend.shared
@@ -1615,6 +1658,7 @@ enum TestHooks {
     /// The drafts, marked pieces and diagram tries an earlier run left are taken away, so every run starts fresh.
     static func economics(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: "nexus.econ.ch") // and on every chapter
         UserDefaults.standard.removeObject(forKey: "nexus.econ.tab") // opens on Paper 1, whichever tab the last run ended on
         let p = "classes/economics-hl", root = store.folder
         try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"), "id: economics-hl\nname: Economics HL\ncolor: amber\nstatus: active\n")

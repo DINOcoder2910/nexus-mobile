@@ -236,11 +236,13 @@ public enum MailBox {
         public var text: String
         public var draft: Bool
         public var attachments: [Attachment]
+        /// the invitation in it, for its card
+        public var invite: MailInvite.Ask?
         public init(id: String, from: String, fromAddr: String, mine: Bool, to: String, cc: String, replyTo: String, subject: String, messageId: String,
-                    references: String, at: Double, text: String, draft: Bool, attachments: [Attachment]) {
+                    references: String, at: Double, text: String, draft: Bool, attachments: [Attachment], invite: MailInvite.Ask? = nil) {
             self.id = id; self.from = from; self.fromAddr = fromAddr; self.mine = mine; self.to = to; self.cc = cc; self.replyTo = replyTo
             self.subject = subject; self.messageId = messageId; self.references = references; self.at = at; self.text = text; self.draft = draft
-            self.attachments = attachments
+            self.attachments = attachments; self.invite = invite
         }
     }
 
@@ -513,7 +515,7 @@ public enum MailBox {
             return Message(id: mid, from: m["from"]?.string ?? "", fromAddr: m["fromAddr"]?.string ?? "", mine: m["mine"]?.bool ?? false,
                            to: m["to"]?.string ?? "", cc: m["cc"]?.string ?? "", replyTo: m["replyTo"]?.string ?? "", subject: m["subject"]?.string ?? "",
                            messageId: m["messageId"]?.string ?? "", references: m["references"]?.string ?? "", at: m["at"]?.number ?? 0,
-                           text: text, draft: m["draft"]?.bool ?? false, attachments: atts)
+                           text: text, draft: m["draft"]?.bool ?? false, attachments: atts, invite: MailInvite.Ask(m["invite"]))
         }
         return Conversation(id: id, subject: v["subject"]?.string ?? "", labels: (v["labels"]?.array ?? []).compactMap(\.string),
                             starred: v["starred"]?.bool ?? false, messages: msgs, link: v["link"]?.string ?? "")

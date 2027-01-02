@@ -9450,6 +9450,19 @@ public func repeatFalls(freq: String, on: [String], until: String?, anchor: Stri
 })
 }
 /**
+ * The `from` a longer repeat gets when it is made on or for `base`: the first day it falls on from then (none: no such rule).
+ */
+public func repeatFirst(freq: String, on: String?, base: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_first(
+        FfiConverterString.lower(freq),
+        FfiConverterOptionString.lower(on),
+        FfiConverterString.lower(base),uniffiCallStatus
+    )
+})
+}
+/**
  * The first day it falls on from `from`, and whether that day is still live (not after `until`): JSON `{day, live}` or `null`.
  */
 public func repeatNext(freq: String, on: [String], until: String?, anchor: String?, from: String) -> String  {
@@ -9465,12 +9478,43 @@ public func repeatNext(freq: String, on: [String], until: String?, anchor: Strin
 })
 }
 /**
+ * Everything about one repeat on `day`, the longer ones (`2 weeks`, `month`, `year` …) too, which the functions above don't know the
+ * `from` of. `every`: JSON `{freq, on, until, from}` (`on` a string, number or list); `anchor`: the task's added day, else its first
+ * planned day; `ticked`: its `ticked:` list. JSON `null` when it is no rule, else `{long, next, live, falls, missed, tick, untick,
+ * done, rowDone, words}` (core repeat.rs `Rule`; the shared cases in dev/shared/repeat say what each is).
+ */
+public func repeatState(every: String, anchor: String?, ticked: [String], day: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_state(
+        FfiConverterString.lower(every),
+        FfiConverterOptionString.lower(anchor),
+        FfiConverterSequenceString.lower(ticked),
+        FfiConverterString.lower(day),uniffiCallStatus
+    )
+})
+}
+/**
  * The `ticked:` list after a tick (`done`) or untick of `day`.
  */
 public func repeatTicked(list: [String], day: String, done: Bool, today: String) -> [String]  {
     return try!  FfiConverterSequenceString.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_repeat_ticked(
+        FfiConverterSequenceString.lower(list),
+        FfiConverterString.lower(day),
+        FfiConverterBool.lower(done),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * The `ticked:` list after a tick or untick of `day` on a repeat longer than a week: its newest tick up to today always stays.
+ */
+public func repeatTickedLong(list: [String], day: String, done: Bool, today: String) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_ticked_long(
         FfiConverterSequenceString.lower(list),
         FfiConverterString.lower(day),
         FfiConverterBool.lower(done),
@@ -10605,10 +10649,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_repeat_falls() != 55562) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_first() != 8721) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_repeat_next() != 44979) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_state() != 58074) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_repeat_ticked() != 4491) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_ticked_long() != 56201) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_set_claude() != 31878) {

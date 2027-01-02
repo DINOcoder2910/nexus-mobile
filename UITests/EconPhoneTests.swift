@@ -1,4 +1,4 @@
-// covers: Sources/Study/{EconPaper1,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/{SharedBackend,GradesTable}.swift, @rustcore
+// covers: Sources/Study/{EconPaper1,EconChapterBar,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/{SharedBackend,GradesTable}.swift, @rustcore
 import XCTest
 
 /// EconTests on the iPhone (Dec 3 2026): Economics' page from More › Study, an answer marked, a diagram against its model, then the
@@ -31,8 +31,16 @@ final class EconPhoneTests: XCTestCase {
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
-            if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+        // Economics keeps its tabs and chapters over the list: a row scrolled under them counts as hittable, and the tap lands on a tab
+        let pinned = ["Diagrams", "econ-chapters"].map { app.buttons[$0].firstMatch }
+        var head: CGFloat { pinned.contains { !$0.exists } ? 0 : pinned.map { $0.frame.maxY }.max() ?? 0 }
+        while !(e.exists && e.isHittable && e.frame.minY >= head && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
+            if e.exists && head > 0 {
+                // by as much as it takes: a swipe jumps past it
+                let by = max(-260, min(260, (head + app.frame.height * 0.7) / 2 - e.frame.midY))
+                let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            } else if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
             sleep(1)
             tries += 1
         }
@@ -96,8 +104,38 @@ final class EconPhoneTests: XCTestCase {
     func testEconAndGradesOnTheIPhoneLight() { run(dark: false) }
     func testEconAndGradesOnTheIPhoneDark() { run(dark: true) }
 
-    func run(dark: Bool) {
-        let mode = dark ? "dark" : "light"
+    /// The chapter picked on the page, then Paper 2's practice sets, one opened in Learn (Jan 2 2027).
+    func testChaptersAndPaper2OnTheIPhone() {
+        openEconomics(dark: true)
+        el("econ-chapters").tap()
+        let part = app.buttons["Introduction and micro"].firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 5), "no micro part in the chapter menu")
+        part.tap()
+        let seven = app.buttons["Ch 7 Market power"].firstMatch
+        XCTAssertTrue(seven.waitForExistence(timeout: 5), "no Ch 7 in the chapter menu")
+        seven.tap()
+        XCTAssertTrue(words("Ch 7 · Market power").waitForExistence(timeout: 5), "no questions of Ch 7")
+        XCTAssertFalse(el("econ-q-q-3-1-b").exists, "a macro question shows under Ch 7")
+        shot("phone-econ-chapter-7")
+        app.buttons["Terms"].firstMatch.tap()
+        XCTAssertTrue(words("Ch 7 · Market power").waitForExistence(timeout: 5), "no terms of Ch 7")
+        shot("phone-econ-terms-7")
+        app.buttons["Paper 1"].firstMatch.tap()
+        tap("econ-paper2", "no way to Paper 2")
+        XCTAssertTrue(el("econ-p2-lede").waitForExistence(timeout: 10), "Paper 2 didn't open")
+        let set = el("econ-p2-econ-2.10-p2-mobile-merger")
+        XCTAssertTrue(set.waitForExistence(timeout: 10), "no set on market power")
+        XCTAssertFalse(el("econ-p2-econ-3.5-p2-energy-shock").exists, "a macro set shows under Ch 7")
+        shot("phone-econ-paper2")
+        set.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the set didn't open in Learn")
+        XCTAssertTrue(app.webViews.buttons["Start the test"].firstMatch.waitForExistence(timeout: 40), "the set's page stayed empty")
+        shot("phone-econ-paper2-set")
+    }
+
+    private func words(_ s: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label == %@", s)).firstMatch }
+
+    func openEconomics(dark: Bool) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
@@ -115,8 +153,20 @@ final class EconPhoneTests: XCTestCase {
         tap("study-page-economics-hl", "no Study page row for Economics HL")
         tap("study-econ", "no Paper 1 on Economics' Study page")
         XCTAssertTrue(el("econ-lede").waitForExistence(timeout: 15), "Economics didn't open")
+    }
+
+    func run(dark: Bool) {
+        let mode = dark ? "dark" : "light"
+        openEconomics(dark: dark)
         sleep(2)
         shot("phone-econ-home-\(mode)")
+        // macro only: this run's questions, diagrams and examples are its
+        el("econ-chapters").tap()
+        app.buttons["Macro"].firstMatch.tap()
+        let all = app.buttons["All of it, Ch 8 to 13"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 5), "no Macro in the chapter menu")
+        all.tap()
+        sleep(1)
 
         // an answer marked (the pad left empty: the marking says no diagram was drawn)
         tap("econ-q-q-3-1-b", "no business cycle question")

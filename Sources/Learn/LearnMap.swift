@@ -11,7 +11,17 @@ import SwiftUI
 final class LearnMap {
     static let shared = LearnMap()
 
-    struct Lesson: Hashable { var id: String; var title: String; var unit: String; var done: Bool; var minutes = 0 }
+    struct Lesson: Hashable {
+        var id: String
+        var title: String
+        var unit: String
+        var done: Bool
+        var minutes = 0
+        /// a practice paper to sit: the exam papers it is for and the units it covers
+        var test = false
+        var papers: [Int] = []
+        var covers: [String] = []
+    }
     struct Unit: Hashable { var code: String; var title: String; var lessons: [Lesson] }
     struct Course: Hashable {
         var units: [Unit] = []
@@ -49,10 +59,15 @@ final class LearnMap {
         let s = name.lowercased()
         return university.contains { s.contains($0) }
     }
-    /// the class has a Learn course (the backend's subject_of: economics, maths, chemistry, physics or a university course, by its name or folder)
+    /// a Spanish class: its Learn course is a few grammar lessons (the imperfect, the subjunctive), the laptop's learn/spanish
+    static func isSpanish(_ w: Workstream) -> Bool {
+        let s = (w.name + " " + w.folder).lowercased()
+        return ["spanish", "español", "espanol"].contains { s.contains($0) }
+    }
+    /// the class has a Learn course (the backend's subject_of: economics, maths, chemistry, physics, Spanish or a university course, by its name or folder)
     static func learnable(_ w: Workstream) -> Bool {
         let s = (w.name + " " + w.folder).lowercased()
-        return isUniversity(w) || ["econ", "math", "chem", "phys"].contains { s.contains($0) }
+        return isUniversity(w) || isSpanish(w) || ["econ", "math", "chem", "phys"].contains { s.contains($0) }
     }
 
     /// Reads the class's course for this version of the folder, unless it was read for it or is being read.
@@ -88,8 +103,14 @@ final class LearnMap {
             let code: String = text(u["code"])
             var lessons: [Lesson] = []
             for l in u["lessons"]?.array ?? [] {
-                lessons.append(Lesson(id: text(l["id"]), title: text(l["title"]), unit: code, done: l["done"]?.bool ?? false,
-                                      minutes: Int(l["minutes"]?.number ?? 0)))
+                var row = Lesson(id: text(l["id"]), title: text(l["title"]), unit: code, done: l["done"]?.bool ?? false,
+                                 minutes: Int(l["minutes"]?.number ?? 0))
+                if l["test"]?.bool == true {
+                    row.test = true
+                    row.papers = (l["papers"]?.array ?? []).compactMap(\.number).map { Int($0) }
+                    row.covers = (l["covers"]?.array ?? []).map { text($0) }
+                }
+                lessons.append(row)
             }
             c.units.append(Unit(code: code, title: text(u["title"]), lessons: lessons))
         }
