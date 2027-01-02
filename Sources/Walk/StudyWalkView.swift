@@ -166,8 +166,10 @@ struct StudyWalkView: View {
 
     private func question(_ item: StudyWalk.Item) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(walk.isComeback ? "Nexus asked again" : "Nexus asked").font(.nx(.footnote)).foregroundStyle(Kit.faint)
-            Text(StudyWalkText.marked(item.q))
+            Text(walk.isComeback ? "Nexus asked again" : item.reason.isEmpty ? "Nexus asked" : "Nexus asked · \(item.reason)")
+                .font(.nx(.footnote)).foregroundStyle(Kit.faint).accessibilityIdentifier("walk-asked")
+            // (a formula written for the laptop's maths is shown in words)
+            Text(StudyWalkText.marked(item.q.contains("$") && !item.say.isEmpty ? item.say : item.q))
                 .font(.nx(size: 24, .bold, display: true, relativeTo: .title2)).foregroundStyle(Kit.ink)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -215,6 +217,11 @@ struct StudyWalkPoints: View {
                     Text("Missing: ").foregroundStyle(Kit.ink) + Text(StudyWalkText.marked(p.text)).foregroundStyle(Kit.ink)
                         + Text(comesBack && i == missed.count - 1 ? ends(p.text) + "It comes back in about 10 minutes." : "").foregroundStyle(Kit.muted)
                 }
+            }
+            // what Nexus says about it, for reading along; the phone's own quick check only repeats the points above
+            if !result.add.isEmpty, !result.rough {
+                Text(StudyWalkText.marked(result.add)).font(.nx(.callout)).foregroundStyle(Kit.muted).lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("walk-why")
             }
             if result.rough {
                 Text("A quick check on the phone. Claude looks at it again when you're online.")

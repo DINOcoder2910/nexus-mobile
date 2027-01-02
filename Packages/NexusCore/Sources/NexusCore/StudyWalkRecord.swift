@@ -49,23 +49,35 @@ public struct StudyWalkRecord: Equatable, Sendable {
         public var key: String
         private var lesson: String
         private var item: String
-        private var said: String
+        private var said = ""
         private var row: [(String, JSONValue)]
 
         /// The list's own array, or the array in its answer. A row that lacks what a check needs is left alone.
         public static func list(_ v: JSONValue) -> [Rough] {
             let rows = v.array ?? v["items"]?.array ?? v["list"]?.array ?? v["marked"]?.array ?? v["records"]?.array ?? []
             return rows.compactMap { r in
-                guard r["by"]?.string == "rough", r["via"]?.string == "voice", let key = r["key"]?.string, let said = r["answer"]?.string, !said.isEmpty,
+                guard r["by"]?.string == "rough", r["via"]?.string == "voice", let key = r["key"]?.string,
                       let ws = r["ws"]?.string ?? r["id"]?.string, let lesson = r["question"]?["lesson"]?.string, let item = r["question"]?["item"]?.string,
                       let row = r.object else { return nil }
-                return Rough(ws: ws, key: key, lesson: lesson, item: item, said: said, row: row)
+                return Rough(ws: ws, key: key, lesson: lesson, item: item, said: r["answer"]?.string ?? "", row: row)
             }
+        }
+
+        /// The list leaves his words out; `markedGet` has the whole record.
+        public var get: [(String, JSONValue)] { [("id", .string(ws)), ("key", .string(key))] }
+
+        /// With the whole record; nil when it has no words to check.
+        public func whole(_ v: JSONValue) -> Rough? {
+            guard let said = v["answer"]?.string, !said.isEmpty, let row = v.object else { return nil }
+            var r = self
+            r.said = said
+            r.row = row
+            return r
         }
 
         /// What `walkCheck` takes (the backend finds the kind from the lesson and the item).
         public var check: [(String, JSONValue)] {
-            [("ws", .string(ws)), ("lesson", .string(lesson)), ("check", .string(item)), ("said", .string(said))]
+            [("ws", .string(ws)), ("lesson", .string(lesson)), ("item", .string(item)), ("said", .string(said))]
         }
 
         /// The same record marked by Claude, under the same key: its day, title and time stay.

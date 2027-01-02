@@ -372,7 +372,10 @@ final class StudyWalkSession: StudyWalkHands {
             defer { awake.end(); self?.recheck = false }
             guard let v = try? await Self.ask("markedList", [("by", .string("rough"))], folder) else { return }
             var wrote = false
-            for old in StudyWalkRecord.Rough.list(v).prefix(12) {
+            for listed in StudyWalkRecord.Rough.list(v).prefix(12) {
+                guard let all = try? await Self.ask("markedGet", listed.get, folder) else { break }
+                // (one with no words can't be checked: the rest still can)
+                guard let old = listed.whole(all) else { continue }
                 // (the first that fails ends it: there will be a next time)
                 guard let r = (try? await Self.job("walkCheck", old.check, folder, seconds: 30)).flatMap(StudyWalk.Result.init), !r.rough,
                       (try? await Self.ask("markedSave", old.save(r), folder)) != nil else { break }

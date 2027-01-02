@@ -377,10 +377,15 @@ final class StudyWalkTests: XCTestCase {
         XCTAssertEqual(StudyWalkRecord.question("chain", "Tariffs"), "Tariffs")
 
         let kept = JSONValue.object([("ws", .string("chemistry-hl")), ("key", .string("2027-01-02-ab"))] + r.args(at: "2027-01-02T09:14").filter { $0.0 != "id" })
-        let list = StudyWalkRecord.Rough.list(.object([("items", .array([kept, .object([("by", .string("claude"))])]))]))
+        // (the list leaves his words out: markedGet has them)
+        let row = JSONValue.object((kept.object ?? []).filter { $0.0 != "answer" })
+        let list = StudyWalkRecord.Rough.list(.object([("items", .array([row, .object([("by", .string("claude"))])]))]))
         XCTAssertEqual(list.count, 1)
-        XCTAssertEqual(JSONValue.object(list[0].check).text, #"{"ws":"chemistry-hl","lesson":"l1","check":"c1","said":"rates are equal"}"#)
-        let again = JSONValue.object(list[0].save(result(true, true)))
+        XCTAssertEqual(JSONValue.object(list[0].get).text, #"{"id":"chemistry-hl","key":"2027-01-02-ab"}"#)
+        XCTAssertNil(list[0].whole(row))
+        guard let whole = list[0].whole(kept) else { return XCTFail("the whole record has no words") }
+        XCTAssertEqual(JSONValue.object(whole.check).text, #"{"ws":"chemistry-hl","lesson":"l1","item":"c1","said":"rates are equal"}"#)
+        let again = JSONValue.object(whole.save(result(true, true)))
         XCTAssertEqual(again["key"]?.string, "2027-01-02-ab")
         XCTAssertEqual(again["by"]?.string, "claude")
         XCTAssertEqual(again["got"]?.number, 2)
