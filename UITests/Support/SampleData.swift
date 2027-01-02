@@ -18,7 +18,7 @@ extension XCUIElement {
 
 extension XCUIApplication {
     /// A screen by its link (Sources/Shell/ScreenNames.swift), for a test about what is on it and not about the way there; iOS may
-    /// ask "Open in Nexus?" first. False when `sign` isn't on screen within the time.
+    /// ask "Open in Nexus?" first. False when `sign` isn't on screen within the time. It starts the app anew: what was going on is over.
     func goStraight(to link: String, until sign: XCUIElement, timeout: TimeInterval = 30) -> Bool {
         open(URL(string: link.contains(":") ? link : "nexus://screen/" + link)!)
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"].firstMatch

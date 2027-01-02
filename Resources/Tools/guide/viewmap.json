@@ -363,6 +363,10 @@
       "label": "Evaluation"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
+     },
+     {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
@@ -631,6 +635,10 @@
       "label": "Study Block"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "study-walk"
+     },
+     {
       "to": "screen/studyPage",
       "label": ""
      },
@@ -655,6 +663,10 @@
       "label": ""
      },
      {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
+     },
+     {
       "to": "screen/studyTheme",
       "label": "Unit Detail"
      },
@@ -673,6 +685,14 @@
      {
       "to": "page/PaperPage",
       "label": "Paper"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/learn",
+      "label": "walk-lesson"
      },
      {
       "to": "page/LessonPlayerView",
@@ -747,6 +767,10 @@
       "label": "Evaluation"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
+     },
+     {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
@@ -809,10 +833,6 @@
      {
       "to": "page/PhysicsPaper1View",
       "label": "Physics Paper1"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
      },
      {
       "to": "page/MathsPrepHome",
@@ -1907,6 +1927,10 @@
       "label": "Evaluation"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
+     },
+     {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
@@ -2188,6 +2212,10 @@
       "label": "Evaluation"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
+     },
+     {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
@@ -2382,6 +2410,10 @@
      {
       "to": "page/Physics1BView",
       "label": "Physics1B"
+     },
+     {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
      },
      {
       "to": "page/MistakesGo",
@@ -2904,6 +2936,44 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/studyWalk",
+    "label": "Study Walk",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "study-walk"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/learn",
+      "label": "walk-lesson"
+     }
+    ],
+    "from": [
+     "page/ClassToolsSheet",
+     "screen/examPage",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Walk/StudyWalkView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/examPage",
     "label": "Exam",
     "group": "Opened from a page",
@@ -3049,6 +3119,10 @@
      {
       "to": "page/EconHome",
       "label": "Evaluation"
+     },
+     {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
      },
      {
       "to": "page/SpanishWritingList",
@@ -3701,7 +3775,7 @@
     "how": [
      "Sidebar",
      "Study",
-     "Learn the course"
+     "Learn"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3738,6 +3812,7 @@
      "screen/studyPage",
      "screen/studyTheme",
      "screen/studyUnit",
+     "screen/studyWalk",
      "screen/subject",
      "screen/time",
      "screen/workstream"
@@ -5925,6 +6000,28 @@
     ]
    },
    {
+    "id": "page/StudyWalkVoice",
+    "label": "Study Walk Voice (over Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Study Walk Voice"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ClassToolsSheet",
+     "page/StudyToolHost",
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyWalk"
+    ],
+    "files": [
+     "Sources/Walk/StudyWalkParts.swift"
+    ]
+   },
+   {
     "id": "page/PaperPage",
     "label": "Study › Paper",
     "group": "Opened from a page",
@@ -6946,6 +7043,10 @@
       "label": "Mastery"
      },
      {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
+     },
+     {
       "to": "page/MistakesWalk",
       "label": "Mistakes Walk"
      },
@@ -7030,6 +7131,14 @@
       "label": ""
      },
      {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/learn",
+      "label": "walk-lesson"
+     },
+     {
       "to": "page/EnglishWritePage",
       "label": "English Write"
      },
@@ -7040,10 +7149,6 @@
      {
       "to": "page/SpanishPaperView",
       "label": "Spanish Paper"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
      }
     ],
     "from": [
@@ -7136,6 +7241,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
      },
      {
       "to": "page/MathsDrillView",
@@ -7296,6 +7405,10 @@
      {
       "to": "page/MasteryView",
       "label": "Mastery"
+     },
+     {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
      },
      {
       "to": "page/MistakesWalk",
@@ -9321,6 +9434,10 @@
       "label": "Evaluation"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
+     },
+     {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
@@ -9594,6 +9711,10 @@
       "label": "Study Block"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "study-walk"
+     },
+     {
       "to": "screen/studyPage",
       "label": ""
      },
@@ -9618,6 +9739,10 @@
       "label": ""
      },
      {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
+     },
+     {
       "to": "screen/studyTheme",
       "label": "Unit Detail"
      },
@@ -9636,6 +9761,14 @@
      {
       "to": "page/PaperPage",
       "label": "Paper"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/learn",
+      "label": "walk-lesson"
      },
      {
       "to": "page/LessonPlayerView",
@@ -9710,6 +9843,10 @@
       "label": "Evaluation"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
+     },
+     {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
@@ -9772,10 +9909,6 @@
      {
       "to": "page/PhysicsPaper1View",
       "label": "Physics Paper1"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
      },
      {
       "to": "page/MathsPrepHome",
@@ -10886,6 +11019,10 @@
       "label": "Evaluation"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
+     },
+     {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
@@ -11167,6 +11304,10 @@
       "label": "Evaluation"
      },
      {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
+     },
+     {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
      },
@@ -11361,6 +11502,10 @@
      {
       "to": "page/Physics1BView",
       "label": "Physics1B"
+     },
+     {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
      },
      {
       "to": "page/MistakesGo",
@@ -11885,6 +12030,44 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/studyWalk",
+    "label": "Study Walk",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "study-walk"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/learn",
+      "label": "walk-lesson"
+     }
+    ],
+    "from": [
+     "page/ClassToolsSheet",
+     "screen/examPage",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Walk/StudyWalkView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/examPage",
     "label": "Exam",
     "group": "Opened from a page",
@@ -12030,6 +12213,10 @@
      {
       "to": "page/EconHome",
       "label": "Evaluation"
+     },
+     {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
      },
      {
       "to": "page/SpanishWritingList",
@@ -12689,7 +12876,7 @@
     "how": [
      "Tab bar",
      "Study",
-     "Learn the course"
+     "Learn"
     ],
     "presses": 2,
     "viaLink": true,
@@ -12726,6 +12913,7 @@
      "screen/studyPage",
      "screen/studyTheme",
      "screen/studyUnit",
+     "screen/studyWalk",
      "screen/subject",
      "screen/time",
      "screen/workstream"
@@ -14937,6 +15125,28 @@
     ]
    },
    {
+    "id": "page/StudyWalkVoice",
+    "label": "Study Walk Voice (over Study)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study Walk Voice"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/ClassToolsSheet",
+     "page/StudyToolHost",
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyWalk"
+    ],
+    "files": [
+     "Sources/Walk/StudyWalkParts.swift"
+    ]
+   },
+   {
     "id": "page/PaperPage",
     "label": "Study › Paper",
     "group": "Opened from a page",
@@ -15995,6 +16205,10 @@
       "label": "Mastery"
      },
      {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
+     },
+     {
       "to": "page/MistakesWalk",
       "label": "Mistakes Walk"
      },
@@ -16079,6 +16293,14 @@
       "label": ""
      },
      {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "screen/learn",
+      "label": "walk-lesson"
+     },
+     {
       "to": "page/EnglishWritePage",
       "label": "English Write"
      },
@@ -16089,10 +16311,6 @@
      {
       "to": "page/SpanishPaperView",
       "label": "Spanish Paper"
-     },
-     {
-      "to": "screen/learn",
-      "label": "Learn"
      }
     ],
     "from": [
@@ -16186,6 +16404,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "screen/studyWalk",
+      "label": "Study walk"
      },
      {
       "to": "page/MathsDrillView",
@@ -16346,6 +16568,10 @@
      {
       "to": "page/MasteryView",
       "label": "Mastery"
+     },
+     {
+      "to": "page/StudyWalkVoice",
+      "label": "Study Walk Voice"
      },
      {
       "to": "page/MistakesWalk",

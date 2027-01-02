@@ -64,6 +64,7 @@ final class TalkSession {
         // (one thing has the microphone at a time: the Browser's voice, WebVoice)
         LiveSession.shared.stop()
         WebVoice.shared.stop()
+        StudyWalkSession.shared.end()
         self.key = key
         gen += 1
         parts = []; waiting = ""; note = ""; error = ""

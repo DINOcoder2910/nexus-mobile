@@ -95,6 +95,8 @@ struct StudyShelfSections: View {
             add("practise", "econ-eval", "Evaluation", "angles, for and against, drills")
         }
         add("practise", "bank", "Question bank", "every past question, by unit")
+        // (the three with questions that can be answered aloud; the page itself says so for any other)
+        if econ || study.isChemistry || study.isPhysics { add("practise", "walk", "Study walk", "questions in your AirPods, answered out loud") }
         if maths { add("practise", "maths-drill", "No-calculator drill", "three-minute rounds") }
         if spanish { add("write", "es-writing", "Writing", "a piece to a prompt, marked") }
         if english {
@@ -418,6 +420,7 @@ struct StudyShelfSections: View {
         case "english-p2": return "pencil.line"
         case "econ-p1": return "chart.line.uptrend.xyaxis"
         case "physics": return "checklist"
+        case "walk": return "figure.walk"
         case "mistakes": return "arrow.uturn.backward.circle"
         case "cram": return "lightbulb"
         default: return key.hasPrefix("tool:") ? StudyTools.icon(String(key.dropFirst(5))) : "clock"
@@ -535,6 +538,9 @@ struct StudyShelfSections: View {
                 }
             }
             .accessibilityIdentifier("study-shelf-bank")
+        }
+        if tools.contains(where: { $0.key == "walk" }) {
+            host("walk") { row("Study walk", "questions in your AirPods, answered out loud", "figure.walk") }.accessibilityIdentifier("study-shelf-walk")
         }
         if maths {
             host("maths-drill") { row(MathsDrillRound.going(workstreamId) ? "Back to your drill round" : "No-calculator drill", MathsDrillRound.going(workstreamId) ? "still going" : "three-minute rounds", "gauge.with.dots.needle.67percent") }
