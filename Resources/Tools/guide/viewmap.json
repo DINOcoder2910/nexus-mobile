@@ -81,6 +81,10 @@
       "label": "Claude Memory"
      },
      {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      }
@@ -181,6 +185,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "from": [
@@ -208,6 +216,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "files": [
@@ -4415,6 +4427,27 @@
     ]
    },
    {
+    "id": "page/ChecklistPage",
+    "label": "Today › Checklist",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Checklist"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/TaskDetailView",
+     "screen/someday",
+     "screen/tasks",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Common/ChecklistSheets.swift"
+    ]
+   },
+   {
     "id": "page/EarlierConversations",
     "label": "Earlier Conversations (over Today)",
     "group": "Opened over a page",
@@ -4551,6 +4584,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "from": [
@@ -9034,6 +9071,10 @@
       "label": "Claude Memory"
      },
      {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      }
@@ -9136,6 +9177,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "from": [
@@ -9164,6 +9209,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "files": [
@@ -13414,6 +13463,27 @@
     ]
    },
    {
+    "id": "page/ChecklistPage",
+    "label": "Today › Checklist",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Checklist"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/TaskDetailView",
+     "screen/someday",
+     "screen/tasks",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Common/ChecklistSheets.swift"
+    ]
+   },
+   {
     "id": "page/EarlierConversations",
     "label": "Earlier Conversations (over Today)",
     "group": "Opened over a page",
@@ -13552,6 +13622,10 @@
      {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
      }
     ],
     "from": [

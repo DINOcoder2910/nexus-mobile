@@ -31,6 +31,8 @@ struct CaptureSheet: View {
     @State private var keyPicked = false
     @State private var est: String?
     @State private var estPicked = false
+    /// the checklist whose items go in as subtasks (ChecklistSheets.swift)
+    @State private var list: String?
     @State private var added: [String] = []
     @State private var pickingDue = false
     @State private var pickingPlan = false
@@ -107,6 +109,8 @@ struct CaptureSheet: View {
         // a meeting's Capture is always sorted with the meeting (Claude reads it beside the recording)
         if kindPick == "sort" || start.recording != nil { return "sort" }
         if photo != nil { return kindPick == "idea" ? "idea" : "sort" }
+        // (a checklist picked says it: its items go under a task)
+        if kindPick == nil && list != nil { return "task" }
         return kindPick ?? (guess.said ? guess.kind : "sort")
     }
     /// sorted because nothing said otherwise
@@ -130,7 +134,7 @@ struct CaptureSheet: View {
     }
     private var askProj: Bool { isNote && proj == nil && !projPicked && toProj.ask && !projects.isEmpty }
     /// A line that can plan days: typed here with nothing said about what it is ("task:", a kind or a project picked, a photo, a meeting)
-    private var canStretch: Bool { canIdea && kindPick == nil && !guess.said && photo == nil && start.recording == nil && !projPicked }
+    private var canStretch: Bool { canIdea && kindPick == nil && list == nil && !guess.said && photo == nil && start.recording == nil && !projPicked }
     /// "add to wallet", in the line or in the Claude field: it goes to the Wallet and nowhere else (Sources/Wallet/WalletIn.swift). Asked
     /// before anything that files, plans or sends the line.
     private var wallet: WalletCatch.Says {
@@ -315,6 +319,7 @@ struct CaptureSheet: View {
     var body: some View {
         NavigationStack {
             page
+            .modifier(ChecklistLeaves(kind: kindPick, photo: photo != nil, picked: $list))
             .fullScreenCover(isPresented: $snapping) {
                 SnapCamera { image in
                     snapping = false
@@ -572,6 +577,7 @@ struct CaptureSheet: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("capture-chips")
             }
+            if list != nil { CaptureChecklistChip(picked: $list) }
             ForEach(Array(parsed.subtasksToAdd.enumerated()), id: \.offset) { _, s in
                 HStack(spacing: 8) {
                     Circle().strokeBorder(Kit.faint, lineWidth: 1.5).frame(width: 11, height: 11)
@@ -664,6 +670,7 @@ struct CaptureSheet: View {
                     ForEach(estOptions, id: \.self) { Text($0).tag(Optional($0)) }
                 }
             } label: { fieldLabel(effEst ?? "Estimate", icon: "clock", on: effEst != nil) }
+            CaptureChecklistMenu(picked: $list) { fieldLabel(list ?? "Checklist", icon: "checklist", on: list != nil) }
         }
     }
 
@@ -1162,7 +1169,13 @@ struct CaptureSheet: View {
         let p = parsed
         guard p.kind == .task, p.ok else { return }
         let ws = effWorkstream
-        guard let got = store.addParsed(p, workstream: ws, parent: parent, due: effDue, plan: effPlan, key: effKey, est: effEst) else { return }
+        let made: (id: String, subs: Int)?
+        if let l = store.checklist(list) {
+            made = store.addParsed(p, list: l, workstream: ws, parent: parent, due: effDue, plan: effPlan, key: effKey, est: effEst)
+        } else {
+            made = store.addParsed(p, workstream: ws, parent: parent, due: effDue, plan: effPlan, key: effKey, est: effEst)
+        }
+        guard let got = made else { return }
         let id = got.id, subs = got.subs
         added.append(subs == 0 ? p.title : subs == 1 ? "\(p.title) (+1 subtask)" : "\(p.title) (+\(subs) subtasks)")
         // the Claude field with a task added as typed: Claude gets the words and which task it is
@@ -1170,6 +1183,7 @@ struct CaptureSheet: View {
         if !said.isEmpty { claudeAsk = nil; ClaudeChatSession.ask("\(said)\n(“It” and “here” mean what the same capture just made: the task “\(p.title)” (id \(id)).)") }
         if let onAdded { onAdded(id, p.title); dismiss(); return }
         title = ""
+        list = nil
         due = nil; duePicked = false
         key = false; keyPicked = false
         est = nil; estPicked = false
