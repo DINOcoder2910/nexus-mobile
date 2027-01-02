@@ -31,6 +31,7 @@ enum BackendClaude {
     static func ask(system: String, content: [ClaudeBlock], model: String, maxTokens: Int = 8192, part: String? = nil, fileID: String = #fileID) async throws -> (String, String) {
         let prompt = content.compactMap { if case .text(let t) = $0 { return t }; return nil }.joined(separator: "\n")
         if prompt.hasPrefix(MyToolTurn.mark) { return try await MyToolTurn.shared.ask(system: system, content: content, model: model) }
+        if let marked = TestHooks.redPenReply(system + prompt) { return (marked, "demo") }
         if demo {
             try? await Task.sleep(for: .milliseconds(600))
             return (demoReply(prompt), "demo")

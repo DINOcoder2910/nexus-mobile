@@ -158,6 +158,10 @@ struct PractiseNowSection: View {
             } else {
                 label.foregroundStyle(.secondary)
             }
+        case let at where at.hasPrefix("marked:"):
+            // a marked answer that lost marks, outside the bank: the oldest one due (practice.rs)
+            NavigationLink { MarkedPage(workstreamId: workstreamId, key: String(at.dropFirst(7))) } label: { label }
+                .accessibilityIdentifier("practise-marked")
         case let at where at.hasPrefix("maths"):
             NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: { label }
         default:

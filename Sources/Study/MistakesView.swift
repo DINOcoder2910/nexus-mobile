@@ -32,7 +32,7 @@ struct MistakesView: View {
                     Section {
                         if folds.shows("questions", size) {
                             ForEach(s.items) { i in
-                                NavigationLink { BankQuestionView(workstreamId: workstreamId, paper: i.paper, q: i.q) } label: { itemRow(i) }
+                                NavigationLink { MistakePage(workstreamId: workstreamId, item: i) } label: { itemRow(i) }
                                     .accessibilityIdentifier("mistake-row")
                             }
                         }
@@ -93,7 +93,7 @@ struct MistakesView: View {
                 .accessibilityIdentifier("mistakes-redo-go")
             }
             ForEach(s.redos) { i in
-                NavigationLink { BankQuestionView(workstreamId: workstreamId, paper: i.paper, q: i.q) } label: { itemRow(i) }
+                NavigationLink { MistakePage(workstreamId: workstreamId, item: i) } label: { itemRow(i) }
                     .accessibilityIdentifier("mistakes-redo")
             }
         } header: {
@@ -108,7 +108,7 @@ struct MistakesView: View {
             Image(systemName: i.kind == "review" ? "clock.arrow.circlepath" : i.kind == "redo" ? "arrow.counterclockwise" : "exclamationmark.circle")
                 .foregroundStyle(i.due ? Theme.accent : Kit.faint).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(BankRow.qName(i.q)).font(.nx(.body))
+                Text(i.name).font(.nx(.body)).lineLimit(2)
                 Text(MistakeStack.detail(i)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
             }
             Spacer(minLength: 6)
@@ -170,7 +170,7 @@ struct MistakesWalk: View {
 
     var body: some View {
         if let i = current {
-            BankQuestionView(workstreamId: workstreamId, paper: i.paper, q: i.q)
+            MistakePage(workstreamId: workstreamId, item: i)
                 .id(i.id)
                 .safeAreaInset(edge: .bottom) {
                     HStack(spacing: 12) {

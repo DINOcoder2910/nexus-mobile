@@ -142,6 +142,7 @@ private struct PracticeWork: View {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 20) {
                                 PracticeMarks(run: run, item: item, keys: keys)
+                                RedPenSetButton(run: run, item: item)
                                 PracticeAnswer(run: run, item: item)
                             }
                             .padding(16)
@@ -167,6 +168,7 @@ private struct PracticeWork: View {
                     question
                     if marking {
                         PracticeMarks(run: run, item: item, keys: keys).id("marks")
+                        RedPenSetButton(run: run, item: item)
                         PracticeAnswer(run: run, item: item)
                     }
                 }

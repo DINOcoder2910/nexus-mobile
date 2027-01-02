@@ -95,7 +95,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFelt") { feltHard(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExams") { exams(store, set: true); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoExams") { exams(store, set: false); return }
-        if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); redPenSeed(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBankDemo") { bankDemo(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
