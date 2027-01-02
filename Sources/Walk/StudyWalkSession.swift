@@ -426,8 +426,8 @@ final class StudyWalkSession: StudyWalkHands {
         walk = w
         if stage != .run && stage != .before {
             StudyWalkDemo.play(w, demo, to: stage)
-            level = on && stage != .paused ? 0.55 : 0
             show()
+            level = phase == .asking || phase == .listening || phase == .telling ? 0.55 : 0
             return
         }
         w.begin(StudyWalkDemo.items, now: now)

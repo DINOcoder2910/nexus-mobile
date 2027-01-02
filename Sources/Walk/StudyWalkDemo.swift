@@ -60,8 +60,8 @@ enum StudyWalkDemo {
     }
 
     static let subjects: [StudyWalk.Subject] = [
-        .init(id: "chemistry-hl", name: "Chemistry HL", count: 142, minutes: 130), .init(id: "economics-hl", name: "Economics HL", count: 191, minutes: 210),
-        .init(id: "physics-hl", name: "Physics HL", count: 54, minutes: 48),
+        .init(id: "chemistry-hl", name: "Chemistry HL", count: 116, minutes: 86), .init(id: "economics-hl", name: "Economics HL", count: 178, minutes: 178),
+        .init(id: "physics-hl", name: "Physics HL", count: 48, minutes: 39),
     ]
 
     /// The walk brought to where a picture is taken, on a clock of its own: two right answers, 11 minutes, then the third question.

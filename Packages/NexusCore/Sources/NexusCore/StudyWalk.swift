@@ -246,7 +246,7 @@ public final class StudyWalk {
         case .asking: return "Asking"
         case .listening: return said.isEmpty ? "Your turn" : "Listening"
         case .checking: return "Checking your answer"
-        case .telling: return "Going over it"
+        case .telling: return result?.right == true ? "Yes, that's it" : "Explaining what you missed"
         case .done: return "Walk finished"
         case .paused:
             switch pausedWhy {
