@@ -153,7 +153,7 @@ final class ReminderCenter {
                 // a birthday or another yearly date of someone's, once, its own days ahead, with the deadlines (their switch, their time)
                 if rules.deadlines {
                     let dates = PeopleDates.notices(dated.people(), today: today, nowMinute: nowMinute, minute: DayLayout.minutes(rules.deadlineAt) ?? 510, told: told)
-                    made = Array(made.prefix(Reminders.most - dates.count)) + dates
+                    made = Array(made.prefix(max(0, Reminders.most - dates.count))) + dates
                 }
                 if let expiry { made += InstallExpiry.notices(expiry: expiry, now: now, device: device, calendar: c) }
                 // a focus mode that will be on then and doesn't let it through: it still comes, quietly (no sound, no banner)
