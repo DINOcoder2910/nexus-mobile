@@ -14,6 +14,8 @@ final class RedPenRun: Identifiable {
     var picked: Int?
     /// said after the marks come or change (the board draws them again)
     @ObservationIgnored var changed: () -> Void = {}
+    /// said when the marking failed, in words (`failed` has them too, for whoever still shows this)
+    @ObservationIgnored var stopped: (String) -> Void = { _ in }
 
     init(_ workstreamId: String, record: RedPen.Record? = nil) {
         self.workstreamId = workstreamId
@@ -47,9 +49,14 @@ final class RedPenRun: Identifiable {
                 guard let r = RedPen.Record(v) else { throw ClaudeError("Claude's marks could not be read. Try again.") }
                 record = r
                 wrote(store)
+                busy = nil
                 changed()
-            } catch { failed = Self.words(error) }
-            busy = nil
+            } catch {
+                let words = Self.words(error)
+                busy = nil
+                failed = words
+                stopped(words)
+            }
         }
     }
 

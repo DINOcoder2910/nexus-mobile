@@ -121,12 +121,12 @@ struct RedPenPointRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: press) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: point.right ? "checkmark" : "xmark").font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(point.right ? Theme.accent : Theme.late).frame(width: 20)
+                    Image(systemName: point.unsure ? "questionmark" : point.right ? "checkmark" : "xmark").font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(tone).frame(width: 20)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(point.said.isEmpty ? point.need : point.said).font(.nx(.callout)).foregroundStyle(.primary)
                         let under: String = RedPen.beside(point)
-                        if !under.isEmpty { Text(under).font(.nx(.caption)).foregroundStyle(point.right ? Kit.muted : Theme.late) }
+                        if !under.isEmpty { Text(under).font(.nx(.caption)).foregroundStyle(point.right && !point.unsure ? Kit.muted : tone) }
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 6)
@@ -136,16 +136,17 @@ struct RedPenPointRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("redpen-point-\(at + 1)")
-            .accessibilityValue(point.right ? "right" : "lost")
+            .accessibilityValue(point.unsure ? "not read" : point.right ? "right" : "lost")
             if open { more }
         }
     }
+
+    private var tone: Color { point.unsure ? Theme.dynamic(Tok.warn) : point.right ? Theme.accent : Theme.late }
 
     private var more: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Needed: " + point.need).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("redpen-need")
             if !point.why.isEmpty { Text(point.why).font(.nx(.callout)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
-            if point.unsure { Text("Claude could not read this for certain.").font(.nx(.caption)).foregroundStyle(Theme.dynamic(Tok.warn)) }
             HStack(spacing: 8) {
                 Text("Your marks").font(.nx(.caption)).foregroundStyle(Kit.muted)
                 ForEach(Array(0...Swift.max(1, Int(point.of))), id: \.self) { n in

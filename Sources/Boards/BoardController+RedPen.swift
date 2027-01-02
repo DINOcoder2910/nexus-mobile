@@ -14,6 +14,10 @@ import NexusCore
     var shown: RedPenRun?
     weak var card: UIViewController?
     var later: DispatchWorkItem?
+    /// the answer shown has come out from under the card (once, so he can move the board after)
+    var revealed = false
+    /// the pages that stay light on a dark board, as the marks were last drawn for
+    var lightPages: [CGRect] = []
     var marking = false
 }
 
@@ -71,6 +75,11 @@ extension BoardController {
             self.redPenKeep(run)
             self.redPenDraw()
         }
+        // (the card shows a failure's words itself; closed, they would be lost)
+        run.stopped = { [weak self, weak run] words in
+            guard let self, self.redPen.card == nil || self.redPen.shown !== run else { return }
+            self.tell(words)
+        }
         redPenShow(run)
         run.mark(store, args)
     }
@@ -105,9 +114,13 @@ extension BoardController {
                 let records: [RedPen.Record] = items.compactMap { RedPen.Record($0) }
                 RedPenRun.wrote(store, subject, records)
                 redPenLoad()
-                let missed: Int = items.count - records.count
+                let missed: [JSONValue] = items.filter { RedPen.Record($0) == nil }
                 var words = "\(RedPen.marks(v["got"]?.number ?? 0)) of \(RedPen.marks(v["of"]?.number ?? 0)) marks. Tap a red or green mark to see why."
-                if missed > 0 { words += " \(missed) question\(missed == 1 ? "" : "s") could not be marked." }
+                if let first = missed.first {
+                    let one: String = first["q"]?.string.map { "Question " + QuestionName.of($0).replacingOccurrences(of: "Question ", with: "") } ?? "1 question"
+                    words += " \(missed.count == 1 ? one : "\(missed.count) questions") could not be marked"
+                    words += first["error"]?.string.map { ": " + $0 } ?? "."
+                }
                 tell(words)
             } catch { tell(RedPenRun.words(error)) }
             redPen.marking = false
@@ -205,6 +218,7 @@ extension BoardController {
         redPen.views.forEach { $0.removeFromSuperview() }
         redPen.views = []
         guard !redPen.hidden, !redPen.runs.isEmpty else { return }
+        redPen.lightPages = redPenLightPages
         syncStrokes()
         var boxes: [String: CGRect] = [:]
         for s in content.strokes {
@@ -226,12 +240,19 @@ extension BoardController {
             let heights: [CGFloat] = lines.values.map(\.height).sorted()
             let scale: CGFloat = min(max(heights[heights.count / 2] / 34, 0.6), 2)
             let end: CGFloat = lines.values.map(\.maxX).max() ?? 0
-            let made: [RedMarkView] = r.points.indices.map { RedMarkView(r.points[$0], scale: scale) }
-            let spots = RedPen.spots(r.points, line: { lines[$0] }, ink: solid, right: end + 320 * scale, gap: 12 * scale) { made[$0].bounds.size }
+            let first: CGRect? = r.points.compactMap { $0.line.flatMap { lines[$0] } }.first
+            let light: Bool = first.map { b in redPen.lightPages.contains { $0.contains(CGPoint(x: b.midX, y: b.midY)) } } ?? false
+            let made: [RedMarkView] = r.points.indices.map { RedMarkView(r.points[$0], scale: scale, light: light) }
+            let piece: (RedPen.Point) -> CGRect? = { p in
+                let b = p.ids.compactMap { boxes[$0] }.reduce(CGRect.null) { $0.union($1) }
+                return b.isNull ? nil : b
+            }
+            let spots = RedPen.spots(r.points, line: { lines[$0] }, piece: piece, ink: solid, right: end + 320 * scale, gap: 12 * scale) { made[$0].bounds.size }
             for s in spots {
                 let v = made[s.point]
                 v.run = run
                 v.at = s.point
+                v.reach = r.points[s.point].line.flatMap { lines[$0] }.map { $0.union(s.box) } ?? s.box
                 v.place(s, offset: offset)
                 v.accessibilityIdentifier = "red-mark-\(s.point + 1)"
                 overWorld.addSubview(v)
@@ -239,6 +260,44 @@ extension BoardController {
                 solid.append(s.box)
             }
         }
+        if penDown { if !redPen.revealed, redPen.shown?.record != nil { redPenInkChanged() } } else { redPenReveal() }
+    }
+
+    /// On a dark board: the printed pages and pictures that stay light (the laptop's `lightPages`).
+    private var redPenLightPages: [CGRect] {
+        guard boardIsDark else { return [] }
+        let pages: [CGRect] = pdfsInverted ? [] : pdfs.values.flatMap(\.frames)
+        return pages + content.items.filter { $0.type == "image" }.map { box(of: $0) }
+    }
+
+    /// The board went dark or light, or a page came: the marks over it take its colours.
+    func redPenPagesChanged() {
+        guard !redPen.runs.isEmpty, redPen.lightPages != redPenLightPages else { return }
+        redPenInkChanged()
+    }
+
+    /// The answer shown comes out from under the card (iPad, at the right) or the sheet (iPhone, the lower half), once.
+    private func redPenReveal() {
+        guard !redPen.revealed, redPen.card != nil, let run = redPen.shown else { return }
+        let marks: [RedMarkView] = redPen.views.filter { $0.run === run }
+        guard !marks.isEmpty else { return }
+        redPen.revealed = true
+        var area: CGRect = marks.reduce(CGRect.null) { $0.union($1.reach) }
+        var room = CGRect(x: 0, y: topInset, width: view.bounds.width, height: .greatestFiniteMagnitude)
+        if Device.isPhone {
+            room.size.height = max(120, view.bounds.height / 2 - topInset - 24)
+            // (one he pressed is the one to see)
+            if let on = marks.first(where: { $0.at == run.picked }) { area = CGRect(x: area.minX, y: on.reach.minY, width: area.width, height: on.reach.height) }
+        } else { room.size.width -= view.safeAreaInsets.right + 380 + 32 }
+        guard let to = RedPen.reveal(area, from: visibleBoard.origin, zoom: canvas.zoomScale, room: room) else { return }
+        if to.zoom < canvas.zoomScale {
+            canvas.zoomScale = max(canvas.minimumZoomScale, to.zoom)
+            updateContentSize()
+            sharpenText()
+            writing?.rescale()
+            bar.refresh()
+        }
+        scroll(toBoard: to.from)
     }
 
     /// A tap on a mark (the marks take no touches themselves, so the board scrolls and writes under them as ever).
@@ -258,8 +317,12 @@ extension BoardController {
     func redPenShow(_ run: RedPenRun) {
         guard let store else { return }
         if redPen.card != nil, redPen.shown === run { return }
+        let picked = run.picked
         redPenClose()
+        run.picked = picked
         redPen.shown = run
+        redPen.revealed = false
+        defer { redPenReveal() }
         let close: () -> Void = { [weak self] in self?.redPenClose() }
         let host = UIHostingController(rootView: AnyView(RedPenBoardCard(run: run, close: close).environment(store).tint(Theme.accent)))
         redPen.card = host
@@ -331,20 +394,26 @@ struct RedPenBoardCard: View {
 final class RedMarkView: UIView {
     weak var run: RedPenRun?
     var at = 0
+    /// its line and itself, in board units
+    var reach = CGRect.null
     private let ring = CAShapeLayer()
     private let ink: UIColor
+    private let light: Bool
 
-    init(_ p: RedPen.Point, scale k: CGFloat) {
-        ink = p.right ? Kit.ui.accent : Theme.uiDynamic(Tok.late)
+    /// `light`: over a printed page that stays light on a dark board
+    init(_ p: RedPen.Point, scale k: CGFloat, light: Bool) {
+        ink = p.unsure ? Theme.uiDynamic(Tok.warn) : p.right ? Kit.ui.accent : Theme.uiDynamic(Tok.late)
+        self.light = light
         super.init(frame: .zero)
         isUserInteractionEnabled = false
+        if light { overrideUserInterfaceStyle = .light }
         let words = RedPen.beside(p)
-        let sign = UIImageView(image: UIImage(systemName: p.right ? "checkmark" : "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17 * k, weight: .bold)))
+        let sign = UIImageView(image: UIImage(systemName: p.unsure ? "questionmark" : p.right ? "checkmark" : "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17 * k, weight: .bold)))
         sign.tintColor = ink
         sign.sizeToFit()
         addSubview(sign)
         var size = sign.bounds.size
-        if p.right {
+        if p.right || p.unsure {
             if !words.isEmpty {
                 let l = label(words, UIFont.nx(14 * k, .semibold), width: 160 * k)
                 l.center = CGPoint(x: l.bounds.midX, y: max(l.bounds.height, size.height) / 2)
@@ -364,13 +433,20 @@ final class RedMarkView: UIView {
             size = CGSize(width: w, height: y + h)
         }
         bounds = CGRect(origin: .zero, size: size)
+        if light {
+            // the words can run past the page's edge onto the dark board, so they bring the page's colour (white under its shade, setDim)
+            let back = UIView(frame: bounds.insetBy(dx: -4 * k, dy: -4 * k))
+            back.backgroundColor = UIColor(white: 0.85, alpha: 1)
+            back.layer.cornerRadius = 6 * k
+            insertSubview(back, at: 0)
+        }
         ring.fillColor = nil
         ring.lineWidth = 2.4 * k
         ring.lineCap = .round
         layer.addSublayer(ring)
         isAccessibilityElement = true
         accessibilityTraits = .button
-        accessibilityLabel = p.right ? (words.isEmpty ? "Right" : "Right, " + words) : RedPen.lostWords(p.lost) + ": " + words
+        accessibilityLabel = RedPen.says(p)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -391,23 +467,29 @@ final class RedMarkView: UIView {
 
     func place(_ s: RedPen.Spot, offset: CGPoint) {
         frame = s.box.offsetBy(dx: offset.x, dy: offset.y)
-        guard let r = s.ring else { return }
+        guard !s.rings.isEmpty else { return }
         // drawn by hand: a loop that doesn't quite meet where it began
-        let b = r.offsetBy(dx: -s.box.minX, dy: -s.box.minY)
         let path = UIBezierPath()
-        for i in 0...48 {
-            let t: CGFloat = CGFloat(i) / 48
-            let a: CGFloat = -2.0 + t * 2 * .pi * 1.03
-            let grow: CGFloat = 1 + 0.035 * t
-            let p = CGPoint(x: b.midX + b.width / 2 * grow * cos(a), y: b.midY + b.height / 2 * grow * sin(a))
-            if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        for r in s.rings {
+            let b = r.offsetBy(dx: -s.box.minX, dy: -s.box.minY)
+            for i in 0...48 {
+                let t: CGFloat = CGFloat(i) / 48
+                let a: CGFloat = -2.0 + t * 2 * .pi * 1.03
+                let grow: CGFloat = 1 + 0.035 * t
+                let p = CGPoint(x: b.midX + b.width / 2 * grow * cos(a), y: b.midY + b.height / 2 * grow * sin(a))
+                if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+            }
         }
         ring.path = path.cgPath
-        ring.strokeColor = ink.resolvedColor(with: traitCollection).cgColor
+        colourRing()
     }
 
     override func didMoveToSuperview() {
         super.didMoveToSuperview()
-        ring.strokeColor = ink.resolvedColor(with: traitCollection).cgColor
+        colourRing()
+    }
+
+    private func colourRing() {
+        ring.strokeColor = ink.resolvedColor(with: light ? UITraitCollection(userInterfaceStyle: .light) : traitCollection).cgColor
     }
 }

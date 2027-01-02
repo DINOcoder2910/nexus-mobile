@@ -125,6 +125,7 @@ extension BoardController {
     /// laptop (Dec 13: typed text turned white on a white PDF page and couldn't be read). Inverted pages are dark, so not then.
     func markTextOnPages() {
         let pages: [CGRect] = boardIsDark && !pdfsInverted ? pdfs.values.flatMap(\.frames) : []
+        redPenPagesChanged()
         for v in itemViews.values {
             guard let t = v as? TextBlockView else { continue }
             let r = t.frame.offsetBy(dx: -offset.x, dy: -offset.y)
