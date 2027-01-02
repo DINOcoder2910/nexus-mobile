@@ -67,6 +67,19 @@ public enum SchoolStretch {
         return max(today, Days.add(AppsResults.decision(s.raw)?.at ?? AppsResults.resultsDay(s.raw)?.on ?? today, 7))
     }
 
+    /// The day still ahead that closes at the school: its deadline until it is sent, then, once he is in and has not said yes, the day
+    /// to reply by. Nil once that is over, and for a school he only considers.
+    public static func closesOn(_ s: School, today: String) -> String? {
+        switch phase(s) {
+        case .before: return s.deadline.flatMap { $0 >= today ? $0 : nil }
+        case .answered:
+            guard AppsResults.decision(s.raw)?.result == "admitted", committed(s) == nil else { return nil }
+            let reply = replyDay(s, today: today)
+            return reply >= today ? reply : nil
+        case .considering, .sent: return nil
+        }
+    }
+
     /// The day term starts: the offer's, else the next 20 August.
     public static func termDay(_ s: School, today: String) -> String {
         if let d = AppsResults.offer(s.raw)?.start { return d }
