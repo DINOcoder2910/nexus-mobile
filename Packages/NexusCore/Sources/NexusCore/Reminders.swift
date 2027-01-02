@@ -71,7 +71,7 @@ public struct ReminderEvent: Equatable {
 }
 
 public struct Reminder: Equatable {
-    public enum Kind: String { case deadline, plan, event, install, remind, paying }
+    public enum Kind: String { case deadline, plan, event, install, remind, paying, date }
     /// Stable for the same notice, so scheduling again replaces it instead of adding one.
     public var id: String
     public var kind: Kind
@@ -84,6 +84,8 @@ public struct Reminder: Equatable {
     public var taskIds: [String]
     /// What it tells, by the laptop's keys (a digest's `dl:`/`dk:` keys): once shown, pass them back as `told`.
     public var keys: [String] = []
+    /// what tapping it opens, when that isn't a task (a person's page: PeopleDates)
+    public var link: String?
 }
 
 public enum Reminders {

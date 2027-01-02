@@ -314,6 +314,7 @@ struct NoticesScreen: View {
         switch n.kind {
         case "event": go("nexus://calendar")
         case "paying": go("nexus://paying")
+        case "date": if let l = n.link { go(l) }
         case "claude", "sweep": openClaude()
         case "timer": go("nexus://screen/time")
         case "live": go("nexus://recordings")

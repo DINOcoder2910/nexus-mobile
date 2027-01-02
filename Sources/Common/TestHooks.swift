@@ -2014,8 +2014,11 @@ enum TestHooks {
     }
 
     /// `-NexusTestPerson`: sample data, then a People group (kind person) with Ms Lee, a counsellor: one session note and a decision
-    /// in her notes (UITests/WorkstreamsAndPlannerTests: Sessions and Decisions on a person's page).
+    /// in her notes (UITests/WorkstreamsAndPlannerTests: Sessions and Decisions on a person's page; PersonDatesTests, in dark).
     static func person(_ store: NexusStore) {
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDark") {
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.windows.forEach { $0.overrideUserInterfaceStyle = .dark } }
+        }
         if !store.snapshot.isDataFolder { store.makeSample() }
         guard store.workstream("ms-lee") == nil else { return }
         let files: [(String, String)] = [

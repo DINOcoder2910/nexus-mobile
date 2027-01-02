@@ -508,6 +508,12 @@ struct RootView: View {
             AppServices.calendar.periodColors = colors
             AppServices.calendar.timetable = t
         }
+        // people's birthdays and other yearly dates, on their pages: all-day rows in the Calendar
+        .task(id: store.snapshot.loadedAt) {
+            let asked = PersonDates.Files(store)
+            let people = await Task.detached(priority: .utility) { asked.people() }.value
+            if !Task.isCancelled { AppServices.calendar.people = people }
+        }
         .task {
             AppServices.start()
             CardStore.shared.use(store)
@@ -611,6 +617,10 @@ struct RootView: View {
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
             // a class opens the page the sidebar and Subjects open (its old page has no Study, Notebooks or Files)
             if kind == "school" { screen = .school(id) } else if w.kind == "class" { screen = .subject(id) } else { screen = .workstream(id) }
+            return
+        case .person(let who)?:
+            // a birthday in the Calendar or its reminder: their People page, else their Brain page
+            if store.workstream(who) != nil { screen = .workstream(who) } else { showPage(.brainTopic(who)) }
             return
         case .project(let id)?:
             // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them

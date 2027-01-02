@@ -29,7 +29,7 @@ final class ReminderCenter {
     @ObservationIgnored private var lastKey = ""
     @ObservationIgnored private let delegate = NoticeDelegate()
     /// the notices this center schedules (their ids start so): the only ones it removes
-    nonisolated static let prefixes = ["dl:", "pl:", "ev:", "rm:", "pay:"]
+    nonisolated static let prefixes = ["dl:", "pl:", "ev:", "rm:", "pay:", "date:"]
     nonisolated private static let tellLock = NSLock()
     static let category = "nexus.task"
     /// a linked event that began: Start timer
@@ -52,6 +52,7 @@ final class ReminderCenter {
         delegate.onCalendar = { WindowRouter.shared.link = URL(string: "nexus://calendar") }
         delegate.onPage = { link in WindowRouter.shared.link = PageAlerts.tap(link) }
         delegate.onNotices = { WindowRouter.shared.link = URL(string: "nexus://notices") }
+        delegate.onPerson = { WindowRouter.shared.link = URL(string: $0) }
         delegate.onPaying = { WindowRouter.shared.link = URL(string: "nexus://paying") }
         delegate.onDone = { [weak self] id in
             guard let store = self?.store, let t = store.task(id), !t.isDone(on: store.today) else { return }
@@ -128,13 +129,14 @@ final class ReminderCenter {
         for (k, at) in pending where at <= t0 { shown[k] = today }
         pending = pending.filter { $0.value > t0 }
         let cutoff = Days.add(today, -21)
-        // (a charge can be told weeks before it: its key is kept until it is past)
-        let charges = Days.add(today, -Paying.toldDays)
-        shown = shown.filter { $0.value >= ($0.key.hasPrefix("pay:") ? charges : cutoff) }
+        // (a charge and a birthday can be told weeks before: their keys are kept until they are past)
+        let long = Days.add(today, -max(Paying.toldDays, PeopleDates.toldDays))
+        shown = shown.filter { $0.value >= ($0.key.hasPrefix("pay:") || $0.key.hasPrefix("date:") ? long : cutoff) }
         UserDefaults.standard.set(shown, forKey: "reminders.shown")
         let snapshot = store.snapshot, folder = store.folder, rules = settings, told = Set(shown.keys), dayStart = Days.dayStartHour
         let timing = Set(TimeTracker.shared.running.map(\.task))
         let evs = events(from: today)
+        let dated = PersonDates.Files(store)
         // this sideloaded install stops in a few days: 9:00 two days before and on the last morning (Sources/Common/ThisInstall.swift)
         let expiry = ThisInstall.expiry, device = Device.name
         planRound += 1
@@ -147,6 +149,11 @@ final class ReminderCenter {
                 if let pay = try? SharedBackend.shared.call("paying", [], folder: folder) {
                     let charges = Paying.notices(pay, today: today, nowMinute: nowMinute, minute: DayLayout.minutes(rules.deadlineAt) ?? 510, told: told)
                     made = Array(made.prefix(Reminders.most - charges.count)) + charges
+                }
+                // a birthday or another yearly date of someone's, once, its own days ahead, with the deadlines (their switch, their time)
+                if rules.deadlines {
+                    let dates = PeopleDates.notices(dated.people(), today: today, nowMinute: nowMinute, minute: DayLayout.minutes(rules.deadlineAt) ?? 510, told: told)
+                    made = Array(made.prefix(max(0, Reminders.most - dates.count))) + dates
                 }
                 if let expiry { made += InstallExpiry.notices(expiry: expiry, now: now, device: device, calendar: c) }
                 // a focus mode that will be on then and doesn't let it through: it still comes, quietly (no sound, no banner)
@@ -189,6 +196,7 @@ final class ReminderCenter {
             if let first = r.taskIds.first { content.userInfo = ["task": first] }
             if r.kind == .event { content.userInfo = ["event": true] }
             if r.kind == .paying { content.userInfo = ["paying": true] }
+            if let page = r.link { content.userInfo = ["person": page] }
             if r.kind == .event, let first = r.taskIds.first {
                 content.userInfo = ["event": true, "timer": first]
                 content.categoryIdentifier = Self.startCategory
@@ -199,14 +207,14 @@ final class ReminderCenter {
                 content.sound = nil
                 content.subtitle = "Waited: \(held[i]) is on"
             }
-            if r.kind == .deadline || r.kind == .paying, let fire = c.date(from: when) { for k in r.keys { pending[k] = fire.timeIntervalSince1970 } }
+            if r.kind == .deadline || r.kind == .paying || r.kind == .date, let fire = c.date(from: when) { for k in r.keys { pending[k] = fire.timeIntervalSince1970 } }
             let request = UNNotificationRequest(identifier: r.id, content: content,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
             center.add(request)
             if let fire = c.date(from: when) {
                 let mode: String? = i < held.count ? held[i] : nil
                 told.append(NoticeEntry(nid: r.id, at: NoticeBook.ms(fire), kind: r.kind == .install ? "nexus" : r.kind.rawValue,
-                                        title: r.title, body: r.body, tasks: r.taskIds, held: mode, source: "plan"))
+                                        title: r.title, body: r.body, tasks: r.taskIds, held: mode, source: "plan", link: r.link))
             }
         }
         NoticeBook.shared.plan(told, source: "plan")
@@ -391,6 +399,8 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
     var onCalendar: (@MainActor () -> Void)?
     var onNotices: (@MainActor () -> Void)?
     var onPaying: (@MainActor () -> Void)?
+    /// a birthday or another date of someone's: their page
+    var onPerson: (@MainActor (String) -> Void)?
     var onPage: (@MainActor (String) -> Void)?
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
@@ -411,6 +421,7 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
         }
         if response.actionIdentifier == Self.timer, let id = info["timer"] as? String { await MainActor.run { onTimer?(id) }; return }
         if info["event"] as? Bool == true { await MainActor.run { onCalendar?() }; return }
+        if let page = info["person"] as? String { await MainActor.run { onPerson?(page) }; return }
         if info["paying"] as? Bool == true { await MainActor.run { onPaying?() }; return }
         if info["notices"] as? Bool == true { await MainActor.run { onNotices?() }; return }
         if let link = info["page"] as? String { await MainActor.run { onPage?(link) }; return }

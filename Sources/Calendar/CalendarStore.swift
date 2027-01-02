@@ -16,6 +16,8 @@ struct CalEvent: Identifiable {
     let location: String?
     /// One of the laptop's study blocks (its notes say "this event follows your plan"): a planned task copied to the calendar.
     let block: Bool
+    /// a person's birthday or other yearly date (PeopleDates): the link to their page, which a press opens. Read only, no event behind it.
+    var person: String?
 
     /// The title the Calendar screen draws: a study block is marked as one.
     var shownTitle: String { block ? "Study block · " + title : title }
@@ -26,9 +28,9 @@ struct CalEvent: Identifiable {
         return "\(start.formatted(date: .omitted, time: .shortened)) – \(end.formatted(date: .omitted, time: .shortened))"
     }
 
-    /// What tapping it opens: the system's event sheet, or nothing for a timetable period.
-    var sheet: EventSheet? { event.map { .show($0) } }
-    var isPeriod: Bool { event == nil }
+    /// What tapping it opens: the system's event sheet, the page of the person whose date it is, or nothing for a timetable period.
+    var sheet: EventSheet? { event.map { .show($0) } ?? person.map { .page($0) } }
+    var isPeriod: Bool { event == nil && person == nil }
 
     /// The days it touches (`YYYY-MM-DD`).
     var days: [String] { DayLayout.days(start: start, end: end) }
@@ -84,6 +86,11 @@ final class CalendarStore {
     /// A period's colour when the timetable gives none: its subject's, so Physics is the same blue in the Calendar as everywhere else.
     var periodColors: [String: Color] = [:] {
         didSet { if periodColors != oldValue { cache = [:]; bump() } }
+    }
+
+    /// Everyone with a yearly date on their page (set as the timetable is): all-day rows, worked out and written nowhere.
+    var people: [PeopleDates.Person] = [] {
+        didSet { if people != oldValue { bump() } }
     }
 
     @ObservationIgnored private var cache: [String: [CalEvent]] = [:]
@@ -209,6 +216,7 @@ final class CalendarStore {
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAllDay") { list += Self.testAllDay(from: first, through: last) }
         #endif
+        list += dates(from: first, through: last, beside: list)
         list.sort(by: Self.before)
         if cache.count > 40 { cache = [:] }
         cache[key] = list
@@ -227,6 +235,19 @@ final class CalendarStore {
                                 color: p.slot.color.map { Self.color(hex: $0) } ?? periodColors[p.slot.title] ?? Self.color(hex: Timetable.color), calendarName: "Timetable", location: p.slot.place, block: false))
         }
         return out
+    }
+
+    /// People's birthdays and other yearly dates as read-only all-day events, less those a calendar shown here already has.
+    private func dates(from first: String, through last: String, beside list: [CalEvent]) -> [CalEvent] {
+        if people.isEmpty { return [] }
+        var told: [(day: String, title: String)] = []
+        for e in list where e.allDay { for d in e.days { told.append((d, e.title)) } }
+        return PeopleDates.events(people, from: first, through: last, told: told).compactMap { d -> CalEvent? in
+            guard let day = Days.date(d.day), let next = Days.date(Days.add(d.day, 1)) else { return nil }
+            return CalEvent(id: "date|" + d.key, event: nil, title: d.title, start: day, end: next.addingTimeInterval(-60), allDay: true,
+                            color: Self.color(hex: PeopleDates.color), calendarName: PeopleDates.calendarName, location: nil, block: false,
+                            person: PeopleDates.link(ws: d.ws, name: d.person))
+        }
     }
 
     #if targetEnvironment(simulator)
