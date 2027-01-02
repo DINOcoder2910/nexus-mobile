@@ -5,6 +5,7 @@
    "id": "circular-flow",
    "title": "Circular flow of income",
    "units": [
+    "1.1",
     "3.1"
    ],
    "check": [
@@ -239,9 +240,31 @@
    ]
   },
   {
+   "id": "ppc-cost",
+   "title": "Increasing and constant opportunity cost",
+   "units": [
+    "1.1"
+   ],
+   "check": [
+    "Axes: two goods (consumer goods and capital goods)",
+    "A PPC bowed out from the origin, meeting both axes",
+    "A straight-line PPC for constant opportunity cost",
+    "Two points, A and B, on the bowed curve",
+    "Dashes to both axes: what is gained (K1 to K2) and what is given up (C1 to C2)"
+   ],
+   "explain": "On a PPC all resources are fully and efficiently used, so moving from A to B raises output of capital goods from K1 to K2 only by lowering output of consumer goods from C1 to C2: the opportunity cost. The curve is bowed out because resources are not equally suited to both goods, so each extra unit costs more. If they were, the cost would be constant and the PPC a straight line.",
+   "cues": [
+    "opportunity cost",
+    "PPC",
+    "trade-off",
+    "choice"
+   ]
+  },
+  {
    "id": "ppc-growth",
    "title": "Economic growth on a PPC",
    "units": [
+    "1.1",
     "3.3"
    ],
    "check": [
@@ -383,6 +406,383 @@
     "budget deficit",
     "government borrowing",
     "interest rates"
+   ]
+  },
+  {
+   "id": "indirect-tax",
+   "title": "An indirect (specific) tax",
+   "units": [
+    "2.6",
+    "2.7"
+   ],
+   "check": [
+    "Axes: price and quantity",
+    "D and S with equilibrium P1, Q1",
+    "S shifted up by the tax to S + tax (parallel)",
+    "Consumers pay Pc, producers keep Pp; the vertical gap is the tax",
+    "Quantity falls Q1 to Q2; tax revenue and welfare loss identified"
+   ],
+   "explain": "A specific tax shifts supply up by the amount of the tax, from S to S + tax. The new equilibrium is at Q2, where consumers pay Pc and producers keep Pp; the gap Pc − Pp is the tax per unit. Revenue is the tax times Q2. Consumers pay Pc − P1 of each unit's tax and producers P1 − Pp: the more inelastic side pays more. The triangle between Q2 and Q1 is the welfare loss.",
+   "cues": [
+    "indirect tax",
+    "specific tax",
+    "excise",
+    "tax on",
+    "incidence"
+   ]
+  },
+  {
+   "id": "subsidy",
+   "title": "A subsidy to producers",
+   "units": [
+    "2.6",
+    "2.7"
+   ],
+   "check": [
+    "D and S with equilibrium P1, Q1",
+    "S shifted down by the subsidy to S − subsidy",
+    "Consumers pay Pc (lower), producers receive Pp (higher)",
+    "Quantity rises Q1 to Q2",
+    "Cost to the government = subsidy × Q2"
+   ],
+   "explain": "A subsidy per unit lowers firms' costs, shifting supply down from S to S − subsidy. Quantity rises from Q1 to Q2; consumers pay Pc, below P1, and producers receive Pp, above it; the gap is the subsidy per unit. It costs the government the subsidy times Q2, more than the gain to buyers and sellers together, so there is a welfare loss unless it corrects a positive externality.",
+   "cues": [
+    "subsidy",
+    "subsidise",
+    "subsidies"
+   ]
+  },
+  {
+   "id": "max-price",
+   "title": "A maximum price (price ceiling)",
+   "units": [
+    "2.6"
+   ],
+   "check": [
+    "D and S with equilibrium P1, Q1",
+    "Pmax drawn BELOW equilibrium",
+    "Quantity supplied Qs and demanded Qd at Pmax",
+    "The shortage Qd − Qs labelled",
+    "Consequences named (queues, black markets, lower quality)"
+   ],
+   "explain": "A maximum price below equilibrium raises quantity demanded to Qd and cuts quantity supplied to Qs: a shortage of Qd − Qs. Only Qs is traded, so there is a welfare loss, and the good is rationed by queues, waiting lists or favouritism, with black markets selling above Pmax.",
+   "cues": [
+    "maximum price",
+    "price ceiling",
+    "price cap",
+    "rent control"
+   ]
+  },
+  {
+   "id": "min-price",
+   "title": "A minimum price (price floor)",
+   "units": [
+    "2.6"
+   ],
+   "check": [
+    "D and S with equilibrium P1, Q1",
+    "Pmin drawn ABOVE equilibrium",
+    "Quantity demanded Qd and supplied Qs at Pmin",
+    "The surplus Qs − Qd labelled",
+    "Who buys the surplus and what it costs (Pmin × surplus)"
+   ],
+   "explain": "A minimum price above equilibrium cuts quantity demanded to Qd and raises quantity supplied to Qs: a surplus of Qs − Qd. If the government buys it, it pays Pmin × (Qs − Qd) and must store or destroy it. Consumers pay more and consume less. In a labour market the same picture is a minimum wage, and the surplus is unemployment.",
+   "cues": [
+    "minimum price",
+    "price floor",
+    "price support",
+    "minimum wage"
+   ]
+  },
+  {
+   "id": "negative-externality",
+   "title": "A negative production externality",
+   "units": [
+    "2.7"
+   ],
+   "check": [
+    "Axes: costs and benefits, quantity",
+    "MPB = MSB sloping down",
+    "MPC and MSC above it (the gap is the external cost)",
+    "Qm where MPC = MPB, Q* where MSC = MSB (Q* < Qm)",
+    "The welfare loss triangle between Q* and Qm"
+   ],
+   "explain": "Firms produce where marginal private cost equals marginal private benefit, at Qm. But production imposes an external cost on third parties, so marginal social cost is above MPC. The socially optimal output is Q*, where MSC = MSB. The market over-produces by Qm − Q*, and each of those units costs society more than it is worth: the triangle between MSC and MSB is the welfare loss. A tax equal to the external cost moves output to Q*.",
+   "cues": [
+    "negative externality",
+    "pollution",
+    "external cost",
+    "carbon",
+    "overproduction"
+   ]
+  },
+  {
+   "id": "positive-externality",
+   "title": "A positive consumption externality",
+   "units": [
+    "2.7"
+   ],
+   "check": [
+    "MPB and MSB above it (the gap is the external benefit)",
+    "MPC = MSC sloping up",
+    "Qm where MPB = MPC, Q* where MSB = MSC (Q* > Qm)",
+    "The welfare loss triangle between Qm and Q*",
+    "A policy named (subsidy, provision, regulation, information)"
+   ],
+   "explain": "Consumers buy where marginal private benefit equals marginal cost, at Qm. But consumption also benefits third parties, so marginal social benefit is above MPB, and the optimum is Q*, where MSB = MSC. The market under-consumes by Q* − Qm; the triangle between MSB and MSC is the welfare loss. A subsidy, free provision or rules push consumption towards Q*.",
+   "cues": [
+    "positive externality",
+    "merit good",
+    "external benefit",
+    "vaccination",
+    "education",
+    "underconsumption"
+   ]
+  },
+  {
+   "id": "monopoly",
+   "title": "Monopoly against perfect competition",
+   "units": [
+    "2.10"
+   ],
+   "check": [
+    "Downward-sloping D = AR",
+    "MR below D, twice as steep",
+    "MC (= AC here) and output Qm where MR = MC",
+    "Price Pm read from D above Qm; abnormal profit shown",
+    "Competitive output Qpc where P = MC, and the welfare loss between"
+   ],
+   "explain": "The monopolist maximises profit where MR = MC, at Qm, and charges the highest price the demand curve allows for that output, Pm. Because Pm is above MC, it is not allocatively efficient: a competitive market would produce Qpc at a price equal to MC. The monopolist earns abnormal profit (Pm − AC) × Qm, kept in the long run by barriers to entry, and the triangle between Qm and Qpc is the welfare loss.",
+   "cues": [
+    "monopoly",
+    "market power",
+    "monopolist",
+    "abnormal profit",
+    "supernormal profit"
+   ]
+  },
+  {
+   "id": "free-trade-imports",
+   "title": "Free trade: a country that imports",
+   "units": [
+    "4.1"
+   ],
+   "check": [
+    "Domestic D and S",
+    "World price Pw drawn BELOW the domestic equilibrium, as a horizontal line",
+    "Quantity supplied at home Q1 and quantity demanded Q2, both read at Pw",
+    "Imports labelled as the distance Q1 to Q2",
+    "The price without trade marked for comparison"
+   ],
+   "explain": "Without trade the price is Pd. The world price Pw is lower, so home buyers can import at Pw and no home firm can charge more. Home supply falls to Q1 and demand rises to Q2; the gap Q2 − Q1 is imported. Consumers gain more than home producers lose, so total welfare rises.",
+   "cues": [
+    "free trade",
+    "imports",
+    "world price",
+    "international trade",
+    "gains from trade"
+   ]
+  },
+  {
+   "id": "free-trade-exports",
+   "title": "Free trade: a country that exports",
+   "units": [
+    "4.1"
+   ],
+   "check": [
+    "Domestic D and S",
+    "World price Pw drawn ABOVE the domestic equilibrium, as a horizontal line",
+    "Quantity demanded at home Q1 and quantity supplied Q2, both read at Pw",
+    "Exports labelled as the distance Q1 to Q2",
+    "The price without trade marked for comparison"
+   ],
+   "explain": "Without trade the price is Pd. The world price Pw is higher, so home producers can sell abroad at Pw and home buyers must pay it too. Demand at home falls to Q1 and supply rises to Q2; the gap Q2 − Q1 is exported. Producers gain more than home consumers lose, so total welfare rises.",
+   "cues": [
+    "free trade",
+    "exports",
+    "world price",
+    "international trade",
+    "export revenue"
+   ]
+  },
+  {
+   "id": "comparative-advantage",
+   "title": "Comparative advantage on two PPCs",
+   "units": [
+    "4.1"
+   ],
+   "check": [
+    "The same two goods on the axes for both countries",
+    "A straight-line PPC for each country, from its two maximum outputs",
+    "Different slopes, so different opportunity costs",
+    "The flatter PPC named as the country with the comparative advantage in the good on the horizontal axis",
+    "What each country specialises in"
+   ],
+   "explain": "Each PPC is a straight line, so opportunity cost is constant. Country A can make 120 wheat or 60 cloth: 1 cloth costs 2 wheat. Country B can make 40 wheat or 50 cloth: 1 cloth costs 0.8 wheat. B gives up less wheat, so it has the comparative advantage in cloth and A has it in wheat, even though A can make more of both. If each specialises and they trade between 0.8 and 2 wheat per cloth, both consume beyond their own PPC.",
+   "cues": [
+    "comparative advantage",
+    "opportunity cost",
+    "specialisation",
+    "specialization",
+    "absolute advantage"
+   ]
+  },
+  {
+   "id": "quota",
+   "title": "An import quota",
+   "units": [
+    "4.2",
+    "4.3"
+   ],
+   "check": [
+    "Domestic D and S, world price Pw below equilibrium",
+    "Supply with the quota: S shifted right by the quota, above Pw",
+    "New price P2 where S + quota meets D",
+    "Home output Q3 and consumption Q4 at P2, with the quota as the gap",
+    "Quota rent labelled, and who receives it"
+   ],
+   "explain": "With free trade the country imports Q2 − Q1 at Pw. A quota allows only a fixed quantity in, so above Pw supply is the home supply curve plus the quota. The shortage at Pw pushes the price up to P2. Home firms expand to Q3, consumers cut back to Q4, and imports equal the quota. The rectangle (P2 − Pw) × quota is the quota rent: it goes to whoever holds the import licences, not to the government. The two triangles are the welfare loss.",
+   "cues": [
+    "quota",
+    "import limit",
+    "protectionism",
+    "protection",
+    "trade barrier"
+   ]
+  },
+  {
+   "id": "production-subsidy",
+   "title": "A subsidy to home producers of an import",
+   "units": [
+    "4.2",
+    "4.3"
+   ],
+   "check": [
+    "Domestic D and S, world price Pw below equilibrium",
+    "S shifted down (right) to S − subsidy",
+    "Consumers still pay Pw and still buy Q2",
+    "Home output rises Q1 to Q3, so imports shrink to Q3 to Q2",
+    "Cost to the government = subsidy × Q3; one welfare-loss triangle"
+   ],
+   "explain": "The country imports Q2 − Q1 at the world price Pw. A subsidy lowers home firms' costs, so home supply shifts to S − subsidy and output rises to Q3. The price stays at Pw because imports are still available at it, so consumption stays at Q2 and imports shrink to Q2 − Q3. The government pays the subsidy on all Q3 units. There is one welfare-loss triangle, for output made at home at more than the world price; no consumption is lost.",
+   "cues": [
+    "subsidy",
+    "subsidies",
+    "protection",
+    "domestic producers",
+    "trade barrier"
+   ]
+  },
+  {
+   "id": "tariff",
+   "title": "A tariff on imports",
+   "units": [
+    "4.2",
+    "4.3"
+   ],
+   "check": [
+    "Domestic D and S",
+    "World price Pw below the domestic equilibrium, imports Q1 to Q2 at Pw",
+    "Pw + tariff drawn above Pw",
+    "Domestic supply rises to Q3, demand falls to Q4, imports shrink to Q3 to Q4",
+    "Tariff revenue and the two welfare-loss triangles identified"
+   ],
+   "explain": "With free trade the country buys at the world price Pw: domestic firms supply Q1, consumers demand Q2, and Q2 − Q1 is imported. A tariff raises the domestic price to Pw + t. Domestic supply rises to Q3, demand falls to Q4, and imports shrink to Q4 − Q3. The government gains the tariff times imports; domestic producers gain; consumers lose more than both together: the two triangles are inefficient domestic production and lost consumption.",
+   "cues": [
+    "tariff",
+    "import duty",
+    "protectionism",
+    "protection",
+    "trade barrier"
+   ]
+  },
+  {
+   "id": "currency-appreciation",
+   "title": "A currency appreciates",
+   "units": [
+    "4.5",
+    "4.6"
+   ],
+   "check": [
+    "Axes: price of the currency in another currency, quantity of the currency",
+    "D and S of the currency",
+    "D shifting right (or S left) with a cause named",
+    "The exchange rate rising e1 to e2",
+    "Effects named (exports dearer, imports cheaper)"
+   ],
+   "explain": "Higher interest rates (or more exports, or inward investment) raise demand for the currency, shifting D right from D1 to D2. The exchange rate rises from e1 to e2: an appreciation. Exports become dearer abroad and imports cheaper at home, so net exports and AD tend to fall and inflation eases.",
+   "cues": [
+    "exchange rate",
+    "appreciation",
+    "appreciate",
+    "currency",
+    "demand for the"
+   ]
+  },
+  {
+   "id": "fixed-rate",
+   "title": "Keeping a fixed exchange rate",
+   "units": [
+    "4.5"
+   ],
+   "check": [
+    "Axes: price of the currency in another currency, quantity of the currency",
+    "The fixed rate as a horizontal line through the first equilibrium",
+    "D shifting left (or S right), with a cause",
+    "The excess supply at the fixed rate labelled Q2 to Q1",
+    "The central bank buying that amount with its reserves"
+   ],
+   "explain": "The rate is fixed at e*, where D1 and S meet. Demand for the currency falls to D2. At e* only Q2 is demanded but Q1 is still supplied, so there is an excess supply that would push a floating rate down to e2. To hold e*, the central bank buys the excess Q1 − Q2 with its foreign reserves. It could also raise interest rates to attract money, or limit imports and capital outflows.",
+   "cues": [
+    "fixed exchange rate",
+    "peg",
+    "devaluation",
+    "reserves",
+    "central bank"
+   ]
+  },
+  {
+   "id": "j-curve",
+   "title": "The J-curve",
+   "units": [
+    "4.6"
+   ],
+   "check": [
+    "Vertical axis: current account balance, with zero marked and surplus above it",
+    "Horizontal axis: time",
+    "Starts in DEFICIT, with the depreciation marked",
+    "Falls first (PEDx + PEDm < 1), then rises (PEDx + PEDm > 1)",
+    "Ends above where it started"
+   ],
+   "explain": "The country starts with a current account deficit. When the currency depreciates, import prices rise at once, but contracts and habits hold quantities almost fixed: demand is inelastic, PEDx + PEDm is below 1, and the deficit grows. Over time buyers switch and exporters expand, so demand becomes more elastic. Once PEDx + PEDm is above 1 the Marshall-Lerner condition is met and the balance improves, passing its starting point.",
+   "cues": [
+    "J-curve",
+    "Marshall-Lerner",
+    "depreciation",
+    "devaluation",
+    "current account"
+   ]
+  },
+  {
+   "id": "poverty-cycle",
+   "title": "A poverty cycle",
+   "units": [
+    "4.9"
+   ],
+   "check": [
+    "At least four stages, each really causing the next",
+    "Arrows all going one way round",
+    "The last stage leads back to the first",
+    "No axes",
+    "One place marked where a policy could break it"
+   ],
+   "explain": "Low incomes leave little to save. Low saving means little investment in physical and human capital, so productivity stays low, and low productivity keeps incomes low. The cycle repeats unless something from outside breaks a link: aid, a cheap loan, free schooling or foreign investment.",
+   "cues": [
+    "poverty cycle",
+    "poverty trap",
+    "barriers to development",
+    "low income",
+    "development"
    ]
   }
  ]
