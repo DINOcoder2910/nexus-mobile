@@ -8,6 +8,7 @@ struct TravelView: View {
     enum Part: String { case money, translate, phrases }
 
     @Environment(\.space) private var space
+    @Environment(NexusStore.self) private var store
     @AppStorage("travel.part") private var kept = Part.money.rawValue
 
     private var part: Binding<Part> {
@@ -21,6 +22,10 @@ struct TravelView: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .padding(.vertical, space.compact ? 4 : 8)
                 .frame(maxWidth: .infinity)
+            // the trip he is on, or that starts within two weeks (as Today's line)
+            if let t = TripsModel.shared.current(store), TripRules.line(t.rules, today: TripsModel.day(t, store), packed: 0, of: 0) != nil {
+                TripWayBack(trip: t, words: "This trip: \(t.name)")
+            }
             switch part.wrappedValue {
             case .money: TravelMoneyPart()
             case .translate: TravelTalkPart()
@@ -28,6 +33,7 @@ struct TravelView: View {
             }
         }
         .background(Kit.page)
+        .task(id: store.snapshot.loadedAt) { await TripsModel.shared.load(store) }
         .navigationTitle("Travel")
         .phoneName("Travel", taken: 60)
         .navigationBarTitleDisplayMode(.inline)

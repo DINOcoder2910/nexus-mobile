@@ -160,6 +160,7 @@ struct TodayView: View {
             ShutdownStrip()
             NowBandView(v: v, width: listWidth - 2 * space.colPad)
             WalletTodayLine(go: go)
+            TripTodayLine(go: go)
         }
         .padding(.horizontal, space.colPad)
         list(v)
@@ -186,6 +187,7 @@ struct TodayView: View {
             ShutdownStrip()
             ClassCard(calm: true)
             WalletTodayLine(go: go)
+            TripTodayLine(go: go)
         }
         .padding(.horizontal, 12)
         .padding(.top, 8).padding(.bottom, 2)
@@ -342,6 +344,7 @@ struct TodayView: View {
             ShutdownStrip()
             ClassCard()
             WalletTodayLine(go: go)
+            TripTodayLine(go: go)
             if let n = v.next { NextUpCard(task: n, v: v) }
         }
         .padding(.horizontal, space.colPad)

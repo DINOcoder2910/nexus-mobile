@@ -55,6 +55,16 @@ public enum Spending {
         public var day: Double?
         public var now: Bool
         public var sum: Sum
+        /// its place's clock, as an IANA zone
+        public var zone: String? = nil
+        /// more words its booking mails hold, with commas between
+        public var words: String? = nil
+        /// the task with its packing list
+        public var packing: String? = nil
+        /// the mail conversations he said aren't this trip's
+        public var mailsHidden: [String] = []
+        /// what the trip's page works with
+        public var rules: TripRules.Trip { TripRules.Trip(name: name, start: start, end: end, zone: zone, words: words) }
     }
 
     public struct Entry: Identifiable, Equatable, Sendable {
@@ -134,9 +144,11 @@ public enum Spending {
 
     private static func trip(_ v: JSONValue) -> Trip? {
         guard let id = v["id"]?.string else { return nil }
+        func filled(_ k: String) -> String? { v[k]?.string.flatMap { $0.isEmpty ? nil : $0 } }
         return Trip(id: id, name: v["name"]?.string ?? id, start: v["start"]?.string ?? "", end: v["end"]?.string ?? "",
                     currency: v["currency"]?.string ?? "", days: Int(v["days"]?.number ?? 0), soFar: Int(v["soFar"]?.number ?? 0),
-                    day: v["day"]?.number, now: v["now"]?.bool ?? false, sum: sum(v))
+                    day: v["day"]?.number, now: v["now"]?.bool ?? false, sum: sum(v), zone: filled("zone"), words: filled("words"),
+                    packing: filled("packing"), mailsHidden: (v["mails_hidden"]?.array ?? []).compactMap(\.string))
     }
 
     private static func worth(_ v: JSONValue?) -> Worth? {

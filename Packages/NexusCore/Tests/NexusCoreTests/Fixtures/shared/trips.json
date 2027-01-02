@@ -1,0 +1,436 @@
+{
+ "about": "What a trip's page works out, on the laptop (desktop/src/trips/rules.ts) and the iPad and iPhone (NexusCore TripRules.swift). Invented trips only: this folder is copied to a public repository. plan: each day of the trip with its rows as [event id, start, end, till] on the trip's clock.",
+ "standing": [
+  {
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "today": "2026-12-16",
+   "is": "In 12 days"
+  },
+  {
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "today": "2026-12-26",
+   "is": "In 2 days"
+  },
+  {
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "today": "2026-12-27",
+   "is": "Tomorrow"
+  },
+  {
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "today": "2026-12-28",
+   "is": "Day 1 of 10"
+  },
+  {
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "today": "2027-01-02",
+   "is": "Day 6 of 10"
+  },
+  {
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "today": "2027-01-06",
+   "is": "Last day"
+  },
+  {
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "today": "2027-01-07",
+   "is": "Over"
+  },
+  {
+   "trip": {
+    "name": "Open day",
+    "start": "2027-02-01",
+    "end": "2027-02-01"
+   },
+   "today": "2027-02-01",
+   "is": "Today"
+  }
+ ],
+ "current": {
+  "trips": [
+   {
+    "name": "Porto",
+    "start": "2026-06-01",
+    "end": "2026-06-05"
+   },
+   {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   {
+    "name": "Sintra",
+    "start": "2027-01-03",
+    "end": "2027-01-04"
+   },
+   {
+    "name": "Oslo",
+    "start": "2027-03-01",
+    "end": "2027-03-08"
+   }
+  ],
+  "on": [
+   [
+    "2026-05-01",
+    "Porto"
+   ],
+   [
+    "2026-07-01",
+    "Lisbon"
+   ],
+   [
+    "2026-12-30",
+    "Lisbon"
+   ],
+   [
+    "2027-01-03",
+    "Sintra"
+   ],
+   [
+    "2027-01-05",
+    "Lisbon"
+   ],
+   [
+    "2027-02-01",
+    "Oslo"
+   ],
+   [
+    "2027-04-01",
+    "Oslo"
+   ]
+  ]
+ },
+ "plan": [
+  {
+   "about": "from India, on Tokyo's clock: 3h30 ahead, so a late evening is the next day and one after the last night is out",
+   "here": "Asia/Kolkata",
+   "trip": {
+    "name": "Osaka",
+    "start": "2027-03-01",
+    "end": "2027-03-03",
+    "zone": "Asia/Tokyo"
+   },
+   "events": [
+    {
+     "id": "museum",
+     "title": "Museum",
+     "day": "2027-03-01",
+     "endDay": "2027-03-01",
+     "start": "07:00",
+     "end": "09:00",
+     "allDay": false
+    },
+    {
+     "id": "call",
+     "title": "Late call",
+     "day": "2027-03-01",
+     "endDay": "2027-03-01",
+     "start": "21:00",
+     "end": "22:00",
+     "allDay": false
+    },
+    {
+     "id": "before",
+     "title": "Flight lands",
+     "day": "2027-02-28",
+     "endDay": "2027-02-28",
+     "start": "21:30",
+     "end": "22:00",
+     "allDay": false
+    },
+    {
+     "id": "out",
+     "title": "Home again",
+     "day": "2027-03-03",
+     "endDay": "2027-03-03",
+     "start": "21:00",
+     "end": "22:00",
+     "allDay": false
+    },
+    {
+     "id": "no",
+     "title": "Not going",
+     "day": "2027-03-02",
+     "endDay": "2027-03-02",
+     "start": "10:00",
+     "end": "11:00",
+     "allDay": false,
+     "myStatus": "declined"
+    },
+    {
+     "id": "night",
+     "title": "Night bus",
+     "day": "2027-03-01",
+     "endDay": "2027-03-01",
+     "start": "19:00",
+     "end": "23:30",
+     "allDay": false
+    },
+    {
+     "id": "hotel",
+     "title": "Hotel",
+     "day": "2027-02-28",
+     "endDay": "2027-03-02",
+     "start": null,
+     "end": null,
+     "allDay": true
+    },
+    {
+     "id": "free",
+     "title": "Free day",
+     "day": "2027-03-03",
+     "endDay": "2027-03-03",
+     "start": null,
+     "end": null,
+     "allDay": true
+    }
+   ],
+   "is": [
+    [
+     "2027-03-01",
+     [
+      [
+       "hotel",
+       null,
+       null,
+       "2027-03-02"
+      ],
+      [
+       "before",
+       "01:00",
+       "01:30",
+       null
+      ],
+      [
+       "museum",
+       "10:30",
+       "12:30",
+       null
+      ],
+      [
+       "night",
+       "22:30",
+       "03:00",
+       "2027-03-02"
+      ]
+     ]
+    ],
+    [
+     "2027-03-02",
+     [
+      [
+       "call",
+       "00:30",
+       "01:30",
+       null
+      ]
+     ]
+    ],
+    [
+     "2027-03-03",
+     [
+      [
+       "free",
+       null,
+       null,
+       null
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "about": "no place said: this device's own clock",
+   "here": "Asia/Kolkata",
+   "trip": {
+    "name": "Goa",
+    "start": "2027-04-10",
+    "end": "2027-04-11",
+    "zone": null
+   },
+   "events": [
+    {
+     "id": "b",
+     "title": "Beach",
+     "day": "2027-04-11",
+     "endDay": "2027-04-11",
+     "start": "09:00",
+     "end": "10:00",
+     "allDay": false
+    },
+    {
+     "id": "a",
+     "title": "Airport",
+     "day": "2027-04-11",
+     "endDay": "2027-04-11",
+     "start": "06:00",
+     "end": null,
+     "allDay": false
+    }
+   ],
+   "is": [
+    [
+     "2027-04-10",
+     []
+    ],
+    [
+     "2027-04-11",
+     [
+      [
+       "a",
+       "06:00",
+       null,
+       null
+      ],
+      [
+       "b",
+       "09:00",
+       "10:00",
+       null
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "passes": [
+  {
+   "about": "its day is in the trip",
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "fields": {
+    "type": "flight",
+    "start": "2026-12-28T09:10"
+   },
+   "is": true
+  },
+  {
+   "about": "a stay that began before and reaches in",
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "fields": {
+    "type": "hotel",
+    "start": "2026-12-27T15:00",
+    "end": "2026-12-29T11:00"
+   },
+   "is": true
+  },
+  {
+   "about": "only an end",
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "fields": {
+    "type": "hotel",
+    "end": "2027-01-06"
+   },
+   "is": true
+  },
+  {
+   "about": "named for it, another day",
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "fields": {
+    "type": "event",
+    "trip": "lisbon ",
+    "start": "2026-11-01"
+   },
+   "is": true
+  },
+  {
+   "about": "the day after",
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "fields": {
+    "type": "flight",
+    "start": "2027-01-07T01:00"
+   },
+   "is": false
+  },
+  {
+   "about": "no day and no name",
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "fields": {
+    "type": "event",
+    "place": "Fado night"
+   },
+   "is": false
+  }
+ ],
+ "search": [
+  {
+   "about": "a plain name",
+   "trip": {
+    "name": "Lisbon",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "is": "subject:(booking OR booked OR reservation OR confirmation OR confirmed OR itinerary OR ticket OR tickets OR e-ticket OR voucher OR \"boarding pass\" OR \"check-in\") {Lisbon} after:2026/04/02 before:2027/01/07"
+  },
+  {
+   "about": "years and small words go, his own are added once",
+   "trip": {
+    "name": "Family trip to Lisbon 2026",
+    "words": "Porto, lisbon, Hotel Azul",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "is": "subject:(booking OR booked OR reservation OR confirmation OR confirmed OR itinerary OR ticket OR tickets OR e-ticket OR voucher OR \"boarding pass\" OR \"check-in\") {Lisbon Porto \"Hotel Azul\"} after:2026/04/02 before:2027/01/07"
+  },
+  {
+   "about": "nothing to look for",
+   "trip": {
+    "name": "Summer trip",
+    "start": "2026-12-28",
+    "end": "2027-01-06"
+   },
+   "is": ""
+  }
+ ]
+}

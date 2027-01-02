@@ -212,6 +212,7 @@ struct GoAnywhereSheet: View {
             laptopChats = chats
             // his own tools, by name
             await MyTools.shared.load(store)
+            await TripsModel.shared.load(store)
             // each class's Learn lessons (the laptop's Ctrl K has them: entry.ts learnPlaces)
             let version = "\(store.snapshot.loadedAt.timeIntervalSince1970)"
             for w in store.snapshot.workstreams.values where !w.finished && StudyLibrary.shared.study(w.id) != nil {
@@ -652,6 +653,10 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
         if s.isDataFolder { place("spending", "Spending", "yensign.circle", .spending, sub: "what you spent, by month and by trip, and receipts", also: "money spend spent expense expenses receipt receipts trip trips cost") }
+        if s.isDataFolder {
+            place("trips", "Trips", "globe", .trips(""), sub: "a page for each trip: its days, packing, bookings, spending", also: "trip travel holiday packing itinerary")
+            for t in TripsModel.shared.trips { place("trip-\(t.id)", t.name, "globe", .trips(t.id), sub: "Trip · \(Days.label(t.start)) to \(Days.label(t.end))", also: "trip") }
+        }
         if s.isDataFolder { place("paying", "What I pay for", "creditcard", .paying, sub: "subscriptions, free trials, what charges next", also: "money subscription subscriptions trial trials renew renewal cancel bills paying") }
         if s.isDataFolder { place("invoices", "Invoices", "doc.text", .invoices, sub: "quotes and invoices, what is unpaid, what is late", also: "money invoice quote quotes bill bills client paid unpaid") }
         if s.isDataFolder { place("budget", "University budget", "chart.pie", .budget, sub: "add what you spent, the month, what each school costs", also: "money spend spending spent expense university cost offers pays") }

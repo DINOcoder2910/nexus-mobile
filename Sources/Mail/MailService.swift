@@ -446,6 +446,8 @@ final class MailFake {
         case "mailList", "mailCached":
             let view = arg("view").isEmpty ? "inbox" : arg("view")
             let q = arg("q").lowercased()
+            // a trip's booking mails (`-NexusTestTrips`)
+            if TestHooks.tripSample && q.hasPrefix("subject:(booking") { return TestHooks.tripMails }
             let sorted = threads.sorted { latest($0) > latest($1) }
             if view == "drafts" && q.isEmpty {
                 return .object([("items", .array(sorted.filter { $0.msgs.contains { $0.draft } }.map { row($0, draft: "r1") } + leftDrafts)), ("next", .null)])

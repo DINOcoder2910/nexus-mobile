@@ -286,6 +286,9 @@ enum Screen: Hashable, Codable {
     case paying
     /// Money › Spending: everything he spent, by month and trip, and a receipt's photo read (Sources/Money/SpendingView.swift; backend spending.rs)
     case spending
+    /// A page for each trip: its days, passes, packing, booking mails and spending; "" is the trip he is on, else a trip's id
+    /// (Sources/Trips; nexus desktop/src/trips)
+    case trips(String)
     /// Money › Invoices: each quote and invoice and where it stands (Sources/Money/BillsSection.swift; backend bills.rs)
     case invoices
     /// Money › University, at the monthly budget (Sources/Money/UniversityView.swift; backend unimoney.rs)
@@ -696,6 +699,7 @@ struct RootView: View {
         // the notice before a trial or a yearly plan charges
         case "paying": screen = .paying
         case "spending": screen = .spending
+        case "trips": screen = .trips(url.pathComponents.dropFirst().joined(separator: "/"))
         case "invoices": screen = .invoices
         // the syllabus's review (Undo of Make the course, the open PDF's Make a course from it), over the pages opened from it
         case "syllabus": if Device.isPhone { screen = .syllabus } else { openOnTop(.syllabus) }
@@ -1432,6 +1436,8 @@ struct RootView: View {
         case .budget: return "Money › University (the monthly budget, what each school costs and what pays for it: income/university.yaml)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .spending: return "Money › Spending (everything he spent, by month and by trip, in the home currency: income/university.yaml and trips.yaml)"
+        // (never the passes on it)
+        case .trips: return "Trips (a page for each trip: its days from the calendar, packing task, booking mails, spending: trips.yaml)"
         case .paying: return "Money › What I pay for (subscriptions and free trials, their next charges and what a year costs: income/subscriptions.yaml)"
         case .invoices: return "Money › Invoices (quotes and invoices, what is unpaid and what is late: income/bills.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
@@ -1665,6 +1671,7 @@ struct RootView: View {
             case .money: MoneyView()
             case .paying: MoneyView(part: .inOut, side: .paying)
             case .spending: MoneyView(part: .inOut, side: .spending)
+            case .trips(let id): TripsView(id: id, go: go)
             case .invoices: MoneyView(part: .inOut, side: .invoices)
             case .budget: MoneyView(part: .inOut, side: .university, adding: true)
             case .voice: MyVoiceView()

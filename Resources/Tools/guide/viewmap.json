@@ -21,6 +21,10 @@
       "label": ""
      },
      {
+      "to": "screen/trips",
+      "label": ""
+     },
+     {
       "to": "page/ExamsSheet",
       "label": "Exams"
      },
@@ -139,6 +143,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
+     },
+     {
       "to": "page/PlaceTasksList",
       "label": "Place Tasks List"
      },
@@ -161,7 +169,8 @@
      "screen/dayPage",
      "screen/home",
      "screen/ideas",
-     "screen/subject"
+     "screen/subject",
+     "screen/trips"
     ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
@@ -613,6 +622,10 @@
      {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
      },
      {
       "to": "page/SyncActivityView",
@@ -3343,7 +3356,8 @@
      }
     ],
     "from": [
-     "screen/today"
+     "screen/today",
+     "screen/trips"
     ],
     "files": [
      "Sources/Wallet/WalletView.swift"
@@ -3354,8 +3368,14 @@
     "id": "screen/travel",
     "label": "Travel",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar",
+     "Today",
+     "Trips",
+     "Travel"
+    ],
+    "presses": 3,
+    "viaLink": true,
     "links": [
      {
       "to": "page/TravelCurrencyPick",
@@ -3369,6 +3389,9 @@
       "to": "page/TravelCamera",
       "label": "Travel Camera"
      }
+    ],
+    "from": [
+     "screen/trips"
     ],
     "files": [
      "Sources/Travel/TravelView.swift"
@@ -3598,6 +3621,47 @@
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/trips",
+    "label": "Trips",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Trips"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "screen/travel",
+      "label": "Travel"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "screen/wallet",
+      "label": ""
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
+     }
+    ],
+    "from": [
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Trips/TripsView.swift"
     ],
     "goAnywhere": true
    },
@@ -4527,7 +4591,8 @@
      "page/TaskDetailView",
      "screen/someday",
      "screen/tasks",
-     "screen/today"
+     "screen/today",
+     "screen/trips"
     ],
     "files": [
      "Sources/Common/ChecklistSheets.swift"
@@ -4606,6 +4671,26 @@
     ],
     "files": [
      "Sources/Screens/PlannerPhone.swift"
+    ]
+   },
+   {
+    "id": "page/SecondZonePick",
+    "label": "Second Zone Pick (over Calendar)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Calendar",
+     "Second Zone Pick"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/calendar",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Calendar/SecondZone.swift"
     ]
    },
    {
@@ -5886,6 +5971,10 @@
      {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
      },
      {
       "to": "page/SyncActivityView",
@@ -8220,8 +8309,15 @@
     "id": "page/TravelCurrencyPick",
     "label": "Travel Currency Pick (over Travel)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar",
+     "Today",
+     "Trips",
+     "Travel",
+     "Travel Currency Pick"
+    ],
+    "presses": 4,
+    "viaLink": true,
     "from": [
      "screen/travel"
     ],
@@ -8233,8 +8329,15 @@
     "id": "page/TravelShowPage",
     "label": "Travel Show (over Travel)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar",
+     "Today",
+     "Trips",
+     "Travel",
+     "Travel Show"
+    ],
+    "presses": 4,
+    "viaLink": true,
     "from": [
      "screen/travel"
     ],
@@ -8246,8 +8349,15 @@
     "id": "page/TravelCamera",
     "label": "Travel Camera (over Travel)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar",
+     "Today",
+     "Trips",
+     "Travel",
+     "Travel Camera"
+    ],
+    "presses": 4,
+    "viaLink": true,
     "links": [
      {
       "to": "page/TravelPhoto",
@@ -8367,7 +8477,8 @@
      "screen/invoices",
      "screen/money",
      "screen/paying",
-     "screen/spending"
+     "screen/spending",
+     "screen/trips"
     ],
     "files": [
      "Sources/Money/SpendSheet.swift"
@@ -9095,8 +9206,16 @@
     "id": "page/TravelPhoto",
     "label": "Travel Photo (over Travel Camera (over Travel))",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar",
+     "Today",
+     "Trips",
+     "Travel",
+     "Travel Camera",
+     "Travel Photo"
+    ],
+    "presses": 5,
+    "viaLink": true,
     "from": [
      "page/TravelCamera"
     ],
@@ -9164,6 +9283,10 @@
      },
      {
       "to": "screen/wallet",
+      "label": ""
+     },
+     {
+      "to": "screen/trips",
       "label": ""
      },
      {
@@ -9286,6 +9409,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
+     },
+     {
       "to": "page/PlaceTasksList",
       "label": "Place Tasks List"
      },
@@ -9308,7 +9435,8 @@
      "screen/dayPage",
      "screen/home",
      "screen/ideas",
-     "screen/subject"
+     "screen/subject",
+     "screen/trips"
     ],
     "files": [
      "Sources/Calendar/CalendarView.swift"
@@ -9769,6 +9897,10 @@
      {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
      },
      {
       "to": "page/SyncActivityView",
@@ -12521,7 +12653,8 @@
      }
     ],
     "from": [
-     "screen/today"
+     "screen/today",
+     "screen/trips"
     ],
     "files": [
      "Sources/Wallet/WalletView.swift"
@@ -12532,8 +12665,14 @@
     "id": "screen/travel",
     "label": "Travel",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Today",
+     "Trips",
+     "Travel"
+    ],
+    "presses": 3,
+    "viaLink": true,
     "links": [
      {
       "to": "page/TravelCurrencyPick",
@@ -12547,6 +12686,9 @@
       "to": "page/TravelCamera",
       "label": "Travel Camera"
      }
+    ],
+    "from": [
+     "screen/trips"
     ],
     "files": [
      "Sources/Travel/TravelView.swift"
@@ -12779,6 +12921,47 @@
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/trips",
+    "label": "Trips",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Trips"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/TripSheet",
+      "label": "Trip"
+     },
+     {
+      "to": "screen/travel",
+      "label": "Travel"
+     },
+     {
+      "to": "screen/calendar",
+      "label": ""
+     },
+     {
+      "to": "screen/wallet",
+      "label": ""
+     },
+     {
+      "to": "page/ChecklistPage",
+      "label": "Checklist"
+     }
+    ],
+    "from": [
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Trips/TripsView.swift"
     ],
     "goAnywhere": true
    },
@@ -13719,7 +13902,8 @@
      "page/TaskDetailView",
      "screen/someday",
      "screen/tasks",
-     "screen/today"
+     "screen/today",
+     "screen/trips"
     ],
     "files": [
      "Sources/Common/ChecklistSheets.swift"
@@ -13800,6 +13984,26 @@
     ],
     "files": [
      "Sources/Screens/PlannerPhone.swift"
+    ]
+   },
+   {
+    "id": "page/SecondZonePick",
+    "label": "Second Zone Pick (over Calendar)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Calendar",
+     "Second Zone Pick"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SettingsPage",
+     "screen/calendar",
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Calendar/SecondZone.swift"
     ]
    },
    {
@@ -15084,6 +15288,10 @@
      {
       "to": "page/PartsGallery",
       "label": "Parts Gallery"
+     },
+     {
+      "to": "page/SecondZonePick",
+      "label": "Second Zone Pick"
      },
      {
       "to": "page/SyncActivityView",
@@ -17473,8 +17681,15 @@
     "id": "page/TravelCurrencyPick",
     "label": "Travel Currency Pick (over Travel)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Today",
+     "Trips",
+     "Travel",
+     "Travel Currency Pick"
+    ],
+    "presses": 4,
+    "viaLink": true,
     "from": [
      "screen/travel"
     ],
@@ -17486,8 +17701,15 @@
     "id": "page/TravelShowPage",
     "label": "Travel Show (over Travel)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Today",
+     "Trips",
+     "Travel",
+     "Travel Show"
+    ],
+    "presses": 4,
+    "viaLink": true,
     "from": [
      "screen/travel"
     ],
@@ -17499,8 +17721,15 @@
     "id": "page/TravelCamera",
     "label": "Travel Camera (over Travel)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Today",
+     "Trips",
+     "Travel",
+     "Travel Camera"
+    ],
+    "presses": 4,
+    "viaLink": true,
     "links": [
      {
       "to": "page/TravelPhoto",
@@ -17625,7 +17854,8 @@
      "screen/invoices",
      "screen/money",
      "screen/paying",
-     "screen/spending"
+     "screen/spending",
+     "screen/trips"
     ],
     "files": [
      "Sources/Money/SpendSheet.swift"
@@ -18365,8 +18595,16 @@
     "id": "page/TravelPhoto",
     "label": "Travel Photo (over Travel Camera (over Travel))",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Today",
+     "Trips",
+     "Travel",
+     "Travel Camera",
+     "Travel Photo"
+    ],
+    "presses": 5,
+    "viaLink": true,
     "from": [
      "page/TravelCamera"
     ],

@@ -22,12 +22,6 @@ struct SpendingView: View {
     @State private var problem: String?
     @State private var width: CGFloat = 0
     @State private var all = false
-    // the line
-    @State private var line = ""
-    @State private var read: Spending.Reading?
-    @State private var readFor = ""
-    @State private var saving = false
-    @FocusState private var typing: Bool
     // what is open over it
     @State private var draft: SpendDraft?
     @State private var tripOpen: TripOpen?
@@ -41,8 +35,6 @@ struct SpendingView: View {
     private var phone: Bool { Device.isPhonePage(across) }
     private var edge: CGFloat { phone ? 0 : 14 }
     private var writable: Bool { store.snapshot.readOnlyReason == nil }
-    private var words: String { line.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var ready: Bool { !saving && !words.isEmpty }
 
     var body: some View {
         ScrollView {
@@ -50,7 +42,10 @@ struct SpendingView: View {
                 MoneySideSwitch(side: $side)
                 if let problem { ProblemNote(what: "Couldn’t read your spending", details: problem, action: { Task { await load() } }) }
                 if let page {
-                    if writable { box }
+                    if writable {
+                        SpendLine(added: { if by == .month { month = nil } }, receipt: { draft = SpendDraft(picture: $0, today: store.today) })
+                            .frame(maxWidth: 620, alignment: .leading)
+                    }
                     shown(page)
                     links
                 } else if problem == nil {
@@ -67,8 +62,15 @@ struct SpendingView: View {
         .scrollDismissesKeyboard(.immediately)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: "\(store.snapshot.loadedAt)|\(by == .month ? month ?? "" : "trip " + (trip ?? ""))") { await load() }
-        .task(id: line) { await readLine() }
         .refreshable { await load() }
+        // a trip's page: "All spending" opens on that trip
+        .onChange(of: TripsModel.shared.spendingOn, initial: true) { _, id in
+            guard let id else { return }
+            TripsModel.shared.spendingOn = nil
+            trip = id
+            by = .trip
+            all = false
+        }
         .modifier(SpendOver(draft: $draft, page: page))
         .sheet(item: $tripOpen) { t in
             TripSheet(trip: t.trip, currencies: Spending.currencies(t.trip?.currency ?? "", page)) { id in
@@ -98,63 +100,6 @@ struct SpendingView: View {
 
     /// the trip he is on, else the newest
     private var firstTrip: String? { page.flatMap { p in (p.trips.first { $0.now } ?? p.trips.first)?.id } }
-
-    // MARK: the line
-
-    private var box: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                TextField("lunch 1200 yen", text: $line)
-                    .submitLabel(.done)
-                    .textFieldStyle(.kit)
-                    .autocorrectionDisabled()
-                    .focused($typing)
-                    .onSubmit { spend() }
-                    .accessibilityLabel("What you spent")
-                    .accessibilityIdentifier("spend-line")
-                Button { spend() } label: { Text("Add").frame(minHeight: 30) }
-                    .mainButton()
-                    .fixedSize()
-                    .disabled(!ready)
-                    .accessibilityIdentifier("spend-add")
-            }
-            if let read, readFor == words, !words.isEmpty {
-                Text(Spending.words(read)).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink).monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("spend-reading")
-            } else if readFor == words, !words.isEmpty {
-                Text("Add what it cost, like “lunch 1200 yen”.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            }
-            ReceiptButtons { draft = SpendDraft(picture: $0, today: store.today) }
-        }
-        .frame(maxWidth: 620, alignment: .leading)
-    }
-
-    private func readLine() async {
-        let asked = words
-        guard !asked.isEmpty else { read = nil; readFor = ""; return }
-        try? await Task.sleep(for: .milliseconds(120))
-        if Task.isCancelled { return }
-        let r = await SpendIn.read(.line, asked, store)
-        if Task.isCancelled { return }
-        read = r
-        readFor = asked
-    }
-
-    private func spend() {
-        guard ready else { return }
-        saving = true
-        typing = false
-        let asked = words
-        Task {
-            // words it can't read stay in the box, and the bar says how to write them
-            if await SpendIn.run("uniSpend", [("line", .string(asked))] + SpendIn.always(), store) != nil {
-                line = ""
-                if by == .month { month = nil }
-            }
-            saving = false
-        }
-    }
 
     // MARK: a month or a trip
 
@@ -238,6 +183,7 @@ struct SpendingView: View {
                 }
             }
             Text(Spending.when(t)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            TripWayBack(trip: t, words: "Open the trip")
         }
     }
 

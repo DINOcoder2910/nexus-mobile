@@ -208,6 +208,7 @@ final class CalendarStore {
         }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAllDay") { list += Self.testAllDay(from: first, through: last) }
+        if TestHooks.tripSample { list += TestHooks.tripEvents(ek, from: first, through: last) }
         #endif
         list.sort(by: Self.before)
         if cache.count > 40 { cache = [:] }

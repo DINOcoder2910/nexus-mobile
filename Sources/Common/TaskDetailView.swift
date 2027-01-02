@@ -442,6 +442,8 @@ struct TaskDetailView: View {
                 if !kids.isEmpty { Text("\(kids.filter(\.done).count) of \(kids.count) done").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
             }
             PanelChecklist(task: t)
+            // a trip's packing list: back to the trip's page
+            if let trip = TripsModel.shared.trip(packedBy: t.id) { TripWayBack(trip: trip) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("panel-subtasks")

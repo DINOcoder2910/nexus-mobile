@@ -144,8 +144,7 @@ struct SpendSheet: View {
             .accessibilityLabel("The receipt, larger")
             .accessibilityIdentifier("spend-receipt")
             if reading {
-                ProgressView().controlSize(.small)
-                Text("Reading the receipt").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                LoadingNote(what: "Reading the receipt", now: true)
             } else if !new {
                 Spacer(minLength: 0)
                 Button("Take the photo off") { photo = nil; photoOff = true }.buttonStyle(.borderless).font(.nx(.subheadline)).frame(minHeight: 44)
@@ -246,6 +245,8 @@ struct TripSheet: View {
     @State private var start: Date
     @State private var end: Date
     @State private var currency: String
+    @State private var zone: String
+    @State private var words: String
     @State private var saving = false
     @State private var removing = false
 
@@ -256,6 +257,8 @@ struct TripSheet: View {
         _start = State(initialValue: trip.flatMap { Days.date($0.start) } ?? now)
         _end = State(initialValue: trip.flatMap { Days.date($0.end) } ?? now.addingTimeInterval(6 * 86400))
         _currency = State(initialValue: trip?.currency ?? "")
+        _zone = State(initialValue: trip?.zone ?? "")
+        _words = State(initialValue: trip?.words ?? "")
     }
 
     private var ready: Bool { !saving && !name.trimmingCharacters(in: .whitespaces).isEmpty && SpendSheet.iso(start) <= SpendSheet.iso(end) }
@@ -273,7 +276,18 @@ struct TripSheet: View {
                         ForEach(money, id: \.self) { Text("\($0), \(TravelMoney.name($0))").tag($0) }
                     }
                     .accessibilityIdentifier("trip-currency")
+                    Picker("Its clock", selection: $zone) {
+                        Text("Same as here").tag("")
+                        ForEach(places, id: \.zone) { Text($0.name).tag($0.zone) }
+                    }
+                    .accessibilityIdentifier("trip-zone")
                 } footer: { Text("What you spent on these days joins the trip. During it, a number with no currency is in this one.") }
+                Section {
+                    TextField("Kyoto, the hotel’s name", text: $words)
+                        .autocorrectionDisabled()
+                        .accessibilityLabel("Words in its booking mails")
+                        .accessibilityIdentifier("trip-words")
+                } header: { Text("Words in its booking mails") } footer: { Text("Its page finds them by its name and these, with commas between.") }
                 if trip != nil {
                     Section { Button("Remove this trip", role: .destructive) { removing = true }.accessibilityIdentifier("trip-gone") }
                 }
@@ -288,11 +302,22 @@ struct TripSheet: View {
                 Button("Remove the trip", role: .destructive) { send([("gone", .bool(true))]) }
             }
         }
-        .presentationDetents([.height(480), .large])
+        .presentationDetents([.large])
+    }
+
+    /// every place the clocks know, and the trip's own when it is another
+    private var places: [(zone: String, name: String)] {
+        let known = Zones.places.map { (zone: $0.zone, name: $0.name) }
+        guard !zone.isEmpty, !known.contains(where: { $0.zone == zone }) else { return known }
+        return [(zone: zone, name: Zones.placeName(zone))] + known
     }
 
     private func save() {
-        send([("name", .string(name.trimmingCharacters(in: .whitespaces))), ("start", .string(SpendSheet.iso(start))), ("end", .string(SpendSheet.iso(end))), ("currency", .string(currency))])
+        let said = words.trimmingCharacters(in: .whitespaces)
+        var args: [(String, JSONValue)] = [("name", .string(name.trimmingCharacters(in: .whitespaces))), ("start", .string(SpendSheet.iso(start)))]
+        args += [("end", .string(SpendSheet.iso(end))), ("currency", .string(currency))]
+        args += [("zone", zone.isEmpty ? .null : .string(zone)), ("words", said.isEmpty ? .null : .string(said))]
+        send(args)
     }
     private func send(_ args: [(String, JSONValue)]) {
         saving = true
