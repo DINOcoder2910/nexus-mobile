@@ -2328,6 +2328,10 @@
       "label": "Physics Run"
      },
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -2342,6 +2346,10 @@
      {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/SpanishAddCardSheet",
@@ -3725,6 +3733,7 @@
     ],
     "from": [
      "page/ClassToolsSheet",
+     "page/EconPaper2View",
      "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
@@ -4702,6 +4711,9 @@
      }
     ],
     "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
      "screen/examPage",
      "screen/study",
      "screen/studyPage",
@@ -4902,6 +4914,10 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -4914,8 +4930,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -6814,6 +6838,10 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -6826,8 +6854,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -7194,6 +7230,10 @@
       "label": "Study Block"
      },
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -7206,8 +7246,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -7478,6 +7526,34 @@
     ]
    },
    {
+    "id": "page/EconPaper2View",
+    "label": "A class › Study › Econ Paper2",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Study",
+     "Econ Paper2"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     }
+    ],
+    "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconChapterBar.swift"
+    ]
+   },
+   {
     "id": "page/EconWriteView",
     "label": "A class › Study › Econ Write",
     "group": "Opened from a page",
@@ -7563,6 +7639,28 @@
     ],
     "files": [
      "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconListView",
+    "label": "A class › Study › Econ List",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Study",
+     "Econ List"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconChapterBar.swift"
     ]
    },
    {
@@ -11307,6 +11405,10 @@
       "label": "Physics Run"
      },
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -11321,6 +11423,10 @@
      {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/SpanishAddCardSheet",
@@ -12713,6 +12819,7 @@
     ],
     "from": [
      "page/ClassToolsSheet",
+     "page/EconPaper2View",
      "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
@@ -13704,6 +13811,9 @@
      }
     ],
     "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
      "screen/examPage",
      "screen/study",
      "screen/studyPage",
@@ -13904,6 +14014,10 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -13916,8 +14030,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -15863,6 +15985,10 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -15875,8 +16001,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -16244,6 +16378,10 @@
       "label": "Study Block"
      },
      {
+      "to": "page/EconPaper2View",
+      "label": "Econ Paper2"
+     },
+     {
       "to": "page/EconWriteView",
       "label": "Econ Write"
      },
@@ -16256,8 +16394,16 @@
       "label": "Econ Diagram"
      },
      {
+      "to": "page/DeckView",
+      "label": "Deck"
+     },
+     {
       "to": "page/EconDrillView",
       "label": "Econ Drill"
+     },
+     {
+      "to": "page/EconListView",
+      "label": "Econ List"
      },
      {
       "to": "page/LessonPlayerView",
@@ -16533,6 +16679,34 @@
     ]
    },
    {
+    "id": "page/EconPaper2View",
+    "label": "A class › Study › Econ Paper2",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Econ Paper2"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     }
+    ],
+    "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconChapterBar.swift"
+    ]
+   },
+   {
     "id": "page/EconWriteView",
     "label": "A class › Study › Econ Write",
     "group": "Opened from a page",
@@ -16618,6 +16792,28 @@
     ],
     "files": [
      "Sources/Study/EconPaper1.swift"
+    ]
+   },
+   {
+    "id": "page/EconListView",
+    "label": "A class › Study › Econ List",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Study",
+     "Econ List"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClassToolsSheet",
+     "page/EconHome",
+     "page/StudyToolHost",
+     "screen/studyPage"
+    ],
+    "files": [
+     "Sources/Study/EconChapterBar.swift"
     ]
    },
    {

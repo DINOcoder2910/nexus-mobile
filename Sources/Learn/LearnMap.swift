@@ -11,7 +11,17 @@ import SwiftUI
 final class LearnMap {
     static let shared = LearnMap()
 
-    struct Lesson: Hashable { var id: String; var title: String; var unit: String; var done: Bool; var minutes = 0 }
+    struct Lesson: Hashable {
+        var id: String
+        var title: String
+        var unit: String
+        var done: Bool
+        var minutes = 0
+        /// a practice paper to sit: the exam papers it is for and the units it covers
+        var test = false
+        var papers: [Int] = []
+        var covers: [String] = []
+    }
     struct Unit: Hashable { var code: String; var title: String; var lessons: [Lesson] }
     struct Course: Hashable {
         var units: [Unit] = []
@@ -88,8 +98,14 @@ final class LearnMap {
             let code: String = text(u["code"])
             var lessons: [Lesson] = []
             for l in u["lessons"]?.array ?? [] {
-                lessons.append(Lesson(id: text(l["id"]), title: text(l["title"]), unit: code, done: l["done"]?.bool ?? false,
-                                      minutes: Int(l["minutes"]?.number ?? 0)))
+                var row = Lesson(id: text(l["id"]), title: text(l["title"]), unit: code, done: l["done"]?.bool ?? false,
+                                 minutes: Int(l["minutes"]?.number ?? 0))
+                if l["test"]?.bool == true {
+                    row.test = true
+                    row.papers = (l["papers"]?.array ?? []).compactMap(\.number).map { Int($0) }
+                    row.covers = (l["covers"]?.array ?? []).map { text($0) }
+                }
+                lessons.append(row)
             }
             c.units.append(Unit(code: code, title: text(u["title"]), lessons: lessons))
         }
