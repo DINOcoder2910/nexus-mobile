@@ -41,6 +41,11 @@ struct AddToNexusIntent: AppIntent {
             await sync.backgroundCycle(store)
             return .result(dialog: IntentDialog(stringLiteral: "\(line.words)."))
         }
+        // "lunch 1200 yen": money spent, logged as the Capture box does
+        if !k.said, let paid = await SpendIn.read(.capture, text, store), await SpendIn.log(text, store) {
+            await sync.backgroundCycle(store)
+            return .result(dialog: IntentDialog(stringLiteral: "Logged \(Spending.words(paid))."))
+        }
         if !k.said {
             // the one Capture box's way: Claude sorts it (a short wait: Siri can't hold on for long)
             let r = await SortIt.run(words: text, photo: nil, voice: true, folder: store.folder, wait: 20)

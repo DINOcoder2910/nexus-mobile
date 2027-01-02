@@ -4,7 +4,7 @@ import NexusCore
 /// Money on the iPad and iPhone in its new layout (Dec 28 2026; nexus `desktop/src/income/`, docs/data-format.md "Money streams" and "What
 /// is being tried"): one bar with the four parts (Ideas, Samples, Messages, In and out), Find, and the part's own look; under it the part
 /// fills the page. Ideas are pictures, a list with the open one beside it, stages or the one table (MoneyIdeasPart), Messages is the one
-/// table with the message beside it (MoneyMessages), In and out what came in, the invoices (BillsSection), What I pay for and University (the month's budget and what the schools cost). An idea opens on its own page
+/// table with the message beside it (MoneyMessages), In and out what came in, the invoices (BillsSection), Spending (everything he spent, by month and trip), What I pay for and University (the month's budget and what the schools cost). An idea opens on its own page
 /// (MoneyIdeaPage). MoneyModel reads and writes; what is worked out is the backend's, given its words by NexusCore MoneyIdeas and
 /// MoneyTried. Spacing comes from `space`, so Compact is the same page a little tighter.
 struct MoneyView: View {
@@ -22,6 +22,8 @@ struct MoneyView: View {
     /// the invoices, and the one open over any part
     @State private var desk = BillsDesk()
     @State private var width: CGFloat = 0
+    /// the month Spending and University show, kept as he goes from one to the other; nil is this one
+    @State private var month: String?
 
     /// University opened to type what he just spent: the iPhone's box has the cursor at once
     private let adding: Bool
@@ -64,8 +66,9 @@ struct MoneyView: View {
             switch side {
             case .earned: earned
             case .invoices: BillsSection(side: $side, desk: desk, slim: slim)
+            case .spending: SpendingView(side: $side, month: $month)
             case .paying: PayingView(side: $side)
-            case .university: UniversityView(side: $side, adding: adding)
+            case .university: UniversityView(side: $side, month: $month, adding: adding)
             }
         } else if !model.ready {
             start

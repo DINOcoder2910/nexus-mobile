@@ -39,6 +39,33 @@ enum TravelReader {
         }.value
     }
 
+    /// A receipt's words, a row of it on each line (NexusCore ReceiptRows joins a label and its amount), in Japanese and English. With no
+    /// language correction: it "mends" numbers and short codes, and the numbers are what counts.
+    static func receipt(_ picture: UIImage) async throws -> String {
+        try await Task.detached(priority: .userInitiated) {
+            guard let cg = upright(picture) else { throw Trouble.picture }
+            let req = VNRecognizeTextRequest()
+            req.recognitionLevel = .accurate
+            req.usesLanguageCorrection = false
+            let known: [String] = (try? req.supportedRecognitionLanguages()) ?? []
+            req.recognitionLanguages = ["ja-JP", "en-US"].filter { known.contains($0) }
+            try VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
+            let w = Double(cg.width), h = Double(cg.height)
+            var pieces: [ReceiptRows.Piece] = []
+            for o in req.results ?? [] {
+                guard let text = o.topCandidates(1).first?.string else { continue }
+                // (Vision counts from the foot, 0...1; the corners follow the writing when the photo leans)
+                let run: Double = Double(o.topRight.x - o.topLeft.x) * w
+                let rise: Double = Double(o.topLeft.y - o.topRight.y) * h
+                let sideX: Double = Double(o.topLeft.x - o.bottomLeft.x) * w
+                let sideY: Double = Double(o.topLeft.y - o.bottomLeft.y) * h
+                pieces.append(ReceiptRows.Piece(text: text, x: Double(o.boundingBox.midX) * w, y: (1 - Double(o.boundingBox.midY)) * h,
+                                                width: hypot(run, rise), height: hypot(sideX, sideY), lean: run > 1 ? rise / run : 0))
+            }
+            return ReceiptRows.text(pieces)
+        }.value
+    }
+
     /// Whether a line is plainly in his language already, for two languages with the same letters.
     static func isIn(_ code: String, _ text: String) -> Bool {
         guard text.count >= 8 else { return false }

@@ -51,6 +51,7 @@ extension Screen {
         case "notices": return .notices
         case "money": return .money
         case "paying": return .paying
+        case "spending": return .spending
         case "invoices": return .invoices
         case "budget": return .budget
         case "books": return .books

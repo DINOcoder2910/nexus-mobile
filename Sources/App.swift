@@ -284,6 +284,8 @@ enum Screen: Hashable, Codable {
     case money
     /// Money › What I pay for: every subscription and free trial (Sources/Money/PayingView.swift; backend paying.rs)
     case paying
+    /// Money › Spending: everything he spent, by month and trip, and a receipt's photo read (Sources/Money/SpendingView.swift; backend spending.rs)
+    case spending
     /// Money › Invoices: each quote and invoice and where it stands (Sources/Money/BillsSection.swift; backend bills.rs)
     case invoices
     /// Money › University, at the monthly budget (Sources/Money/UniversityView.swift; backend unimoney.rs)
@@ -693,6 +695,7 @@ struct RootView: View {
         case "money": screen = .money
         // the notice before a trial or a yearly plan charges
         case "paying": screen = .paying
+        case "spending": screen = .spending
         case "invoices": screen = .invoices
         // the syllabus's review (Undo of Make the course, the open PDF's Make a course from it), over the pages opened from it
         case "syllabus": if Device.isPhone { screen = .syllabus } else { openOnTop(.syllabus) }
@@ -1428,6 +1431,7 @@ struct RootView: View {
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .budget: return "Money › University (the monthly budget, what each school costs and what pays for it: income/university.yaml)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .spending: return "Money › Spending (everything he spent, by month and by trip, in the home currency: income/university.yaml and trips.yaml)"
         case .paying: return "Money › What I pay for (subscriptions and free trials, their next charges and what a year costs: income/subscriptions.yaml)"
         case .invoices: return "Money › Invoices (quotes and invoices, what is unpaid and what is late: income/bills.yaml)"
         case .clients: return "Clients (what the people he builds apps for say and asked for, and their versions: clients/)"
@@ -1660,6 +1664,7 @@ struct RootView: View {
             case .history: ActionsView()
             case .money: MoneyView()
             case .paying: MoneyView(part: .inOut, side: .paying)
+            case .spending: MoneyView(part: .inOut, side: .spending)
             case .invoices: MoneyView(part: .inOut, side: .invoices)
             case .budget: MoneyView(part: .inOut, side: .university, adding: true)
             case .voice: MyVoiceView()
