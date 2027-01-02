@@ -1,0 +1,250 @@
+{
+ "about": "Checklists he keeps: checklists/<Name>.md, one bullet an item (docs/data-format.md \"Checklists\"). Core core/src/checklist.rs and the iPad Checklists.swift both pass these.",
+ "starters": [
+  {
+   "name": "Packing",
+   "text": "- Passport, tickets and money\n- Phone and laptop chargers\n- Plug adapter\n- Clothes\n  - Underwear and socks\n  - Something warm\n  - Something smart\n- Toothbrush and wash bag\n- Medicines\n- Headphones\n- Water bottle\n"
+  },
+  {
+   "name": "Exam bag",
+   "text": "- ID or candidate card\n- Two black pens\n- Pencil, ruler and eraser\n- Calculator, charged and allowed for this paper\n- Clear water bottle\n- Watch\n- Check the room and the start time\n"
+  },
+  {
+   "name": "IA hand-in",
+   "text": "- Check it against the criteria (45m)\n- Word count under the limit\n- Every source cited and in the bibliography\n- Figures and tables numbered and labelled\n- No name or school in it\n- Read the PDF once from start to end (30m)\n- Upload it and check that it opens\n"
+  }
+ ],
+ "read": [
+  {
+   "name": "bullets, depth and estimates",
+   "text": "# Packing\n\nFor any trip.\n\n- Passport\n- Clothes\n  - Socks\n    - Warm ones\n  - Coat\n* Charger (30m)\n- [x] Snacks (1h 30m)\n\nBuy the rest there.\n",
+   "items": [
+    {
+     "title": "Passport",
+     "depth": 0
+    },
+    {
+     "title": "Clothes",
+     "depth": 0
+    },
+    {
+     "title": "Socks",
+     "depth": 1
+    },
+    {
+     "title": "Warm ones",
+     "depth": 2
+    },
+    {
+     "title": "Coat",
+     "depth": 1
+    },
+    {
+     "title": "Charger",
+     "depth": 0,
+     "est": "30m"
+    },
+    {
+     "title": "Snacks",
+     "depth": 0,
+     "est": "1h30m"
+    }
+   ]
+  },
+  {
+   "name": "tabs, CRLF, a wide indent and a jump in depth",
+   "text": "- A\r\n\t- B\r\n        - C\r\n- D\r\n",
+   "items": [
+    {
+     "title": "A",
+     "depth": 0
+    },
+    {
+     "title": "B",
+     "depth": 1
+    },
+    {
+     "title": "C",
+     "depth": 2
+    },
+    {
+     "title": "D",
+     "depth": 0
+    }
+   ]
+  },
+  {
+   "name": "the first item indented counts as the top",
+   "text": "  - A\n  - B\n    - C\n",
+   "items": [
+    {
+     "title": "A",
+     "depth": 0
+    },
+    {
+     "title": "B",
+     "depth": 0
+    },
+    {
+     "title": "C",
+     "depth": 1
+    }
+   ]
+  },
+  {
+   "name": "words in brackets that are no estimate stay",
+   "text": "- Jacket (warm)\n- Read (2)\n- (30m)\n- Call by fri at 5\n",
+   "items": [
+    {
+     "title": "Jacket (warm)",
+     "depth": 0
+    },
+    {
+     "title": "Read (2)",
+     "depth": 0
+    },
+    {
+     "title": "(30m)",
+     "depth": 0
+    },
+    {
+     "title": "Call by fri at 5",
+     "depth": 0
+    }
+   ]
+  },
+  {
+   "name": "nothing in it",
+   "text": "Just words\n-\n-  \n",
+   "items": []
+  }
+ ],
+ "typed": [
+  {
+   "name": "typed lines need no dash",
+   "text": "Passport\nClothes\n  Socks\n\n- Charger (45m)\n",
+   "items": [
+    {
+     "title": "Passport",
+     "depth": 0
+    },
+    {
+     "title": "Clothes",
+     "depth": 0
+    },
+    {
+     "title": "Socks",
+     "depth": 1
+    },
+    {
+     "title": "Charger",
+     "depth": 0,
+     "est": "45m"
+    }
+   ]
+  }
+ ],
+ "write": [
+  {
+   "name": "a new list",
+   "old": null,
+   "items": [
+    {
+     "title": "Clothes",
+     "depth": 0
+    },
+    {
+     "title": "Socks",
+     "depth": 1
+    },
+    {
+     "title": "Charger",
+     "depth": 0,
+     "est": "30m"
+    }
+   ],
+   "text": "- Clothes\n  - Socks\n- Charger (30m)\n"
+  },
+  {
+   "name": "his words before and after the items stay",
+   "old": "# Packing\n\nFor any trip.\n\n- Old\n  - Older\n\nBuy the rest there.\n",
+   "items": [
+    {
+     "title": "New",
+     "depth": 0
+    }
+   ],
+   "text": "# Packing\n\nFor any trip.\n\n- New\n\nBuy the rest there.\n"
+  }
+ ],
+ "add": [
+  {
+   "name": "what the task has is left alone, whatever its case, with what is under it; the rest is added",
+   "has": [
+    "passport",
+    "CLOTHES"
+   ],
+   "items": [
+    {
+     "title": "Passport",
+     "depth": 0
+    },
+    {
+     "title": "Clothes",
+     "depth": 0
+    },
+    {
+     "title": "Socks",
+     "depth": 1
+    },
+    {
+     "title": "Charger",
+     "depth": 0,
+     "est": "30m"
+    },
+    {
+     "title": "Cable",
+     "depth": 1
+    }
+   ],
+   "added": [
+    {
+     "title": "Charger",
+     "depth": 0,
+     "est": "30m"
+    },
+    {
+     "title": "Cable",
+     "depth": 1
+    }
+   ],
+   "skipped": 2
+  }
+ ],
+ "names": [
+  {
+   "typed": " Exam bag ",
+   "name": "Exam bag"
+  },
+  {
+   "typed": "Trip: Goa/Kerala?",
+   "name": "Trip Goa Kerala"
+  },
+  {
+   "typed": "..hidden",
+   "name": "hidden"
+  },
+  {
+   "typed": "Ends with a dot.",
+   "name": "Ends with a dot"
+  },
+  {
+   "typed": "  ",
+   "name": null
+  },
+  {
+   "typed": "///",
+   "name": null
+  }
+ ]
+}

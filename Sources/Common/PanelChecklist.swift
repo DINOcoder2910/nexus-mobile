@@ -5,7 +5,7 @@ import NexusCore
 /// it sits, each line typed into and read the way capture reads one ("q1-5 by thu 30m" is due Thursday, half an hour). With a
 /// keyboard: Return keeps the line and goes to the add line, Backspace on an empty line takes it out, Tab and Shift-Tab nest it
 /// under the one above or bring it back out, Option-Up / Option-Down move it. By touch, the ⋯ at a line's end (or holding it) has
-/// the same moves. Every move is one Undo.
+/// the same moves. Every move is one Undo. Beside the add line, Checklist adds a list he keeps (ChecklistSheets.swift).
 struct PanelChecklist: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
@@ -114,8 +114,8 @@ struct PanelChecklist: View {
                     .font(.nx(.subheadline)).focused($focus, equals: Self.add).autocorrectionDisabled().submitLabel(.next)
                     .onSubmit(addIt)
                     .accessibilityIdentifier("subtask-add")
+                ChecklistMenu(task: task)
             }
-            .padding(.vertical, 5)
             if focus == Self.add, let c = chips(addText) {
                 Text(c).font(.nx(.caption)).foregroundStyle(Theme.accent).padding(.leading, 26)
             }
