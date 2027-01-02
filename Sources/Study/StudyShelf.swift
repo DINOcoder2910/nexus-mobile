@@ -60,7 +60,7 @@ struct StudyShelfSections: View {
         let workstreamId = study.workstream.id
         let spanish = SpanishLibrary.shared.workstream(workstreamId) != nil, english = EnglishLibrary.shared.workstream(workstreamId) != nil
         let econ = Econ.has(store, study.workstream), maths = MathsPrepLibrary.isMaths(study.workstream.name)
-        let learnCourse = econ || maths || study.isChemistry || study.isPhysics
+        let learnCourse = econ || maths || study.isChemistry || study.isPhysics || LearnMap.isSpanish(study.workstream)
         var t: [Tool] = []
         func add(_ g: String, _ k: String, _ title: String, _ sub: String) { t.append(Tool(key: k, group: g, title: title, sub: sub)) }
         if learnCourse {
@@ -425,9 +425,9 @@ struct StudyShelfSections: View {
     }
 
     private var learn: Bool { spanish || english || learnCourse }
-    /// a subject with a Learn course (the laptop's learn/registry.ts learnSubjectOf: economics, maths, chemistry, physics, and the
+    /// a subject with a Learn course (the laptop's learn/registry.ts learnSubjectOf: economics, maths, chemistry, physics, Spanish, and the
     /// university courses Nexus teaches from scratch)
-    private var learnCourse: Bool { econ || maths || study.isChemistry || study.isPhysics || LearnMap.isUniversity(study.workstream) }
+    private var learnCourse: Bool { econ || maths || study.isChemistry || study.isPhysics || LearnMap.isUniversity(study.workstream) || LearnMap.isSpanish(study.workstream) }
     private var practise: Bool { spanish || english || econ || bank }
     private var write: Bool { spanish || english || econ }
 

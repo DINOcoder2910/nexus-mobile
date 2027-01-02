@@ -49,10 +49,15 @@ final class LearnMap {
         let s = name.lowercased()
         return university.contains { s.contains($0) }
     }
-    /// the class has a Learn course (the backend's subject_of: economics, maths, chemistry, physics or a university course, by its name or folder)
+    /// a Spanish class: its Learn course is a few grammar lessons (the imperfect, the subjunctive), the laptop's learn/spanish
+    static func isSpanish(_ w: Workstream) -> Bool {
+        let s = (w.name + " " + w.folder).lowercased()
+        return ["spanish", "español", "espanol"].contains { s.contains($0) }
+    }
+    /// the class has a Learn course (the backend's subject_of: economics, maths, chemistry, physics, Spanish or a university course, by its name or folder)
     static func learnable(_ w: Workstream) -> Bool {
         let s = (w.name + " " + w.folder).lowercased()
-        return isUniversity(w) || ["econ", "math", "chem", "phys"].contains { s.contains($0) }
+        return isUniversity(w) || isSpanish(w) || ["econ", "math", "chem", "phys"].contains { s.contains($0) }
     }
 
     /// Reads the class's course for this version of the folder, unless it was read for it or is being read.

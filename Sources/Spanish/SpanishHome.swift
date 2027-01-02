@@ -417,6 +417,8 @@ struct SpanishHomeContent: View {
 struct SpanishSkillsPage: View {
     let workstreamId: String
     var onPractise: (String) -> Void
+    @Environment(NexusStore.self) private var store
+    @State private var lesson: String?
     var body: some View {
         let d = SpanishLibrary.shared.data(workstreamId)
         let sh = SpanishCheck.solidShare(d.stats, d.status)
@@ -425,10 +427,13 @@ struct SpanishSkillsPage: View {
                 Text("\(sh.solid) of \(sh.of) taught skills solid · \(d.entries.count) \(d.entries.count == 1 ? "sentence" : "sentences") checked. Tap a skill's status to change what has been taught.")
                     .font(.nx(.footnote)).foregroundStyle(.secondary)
             }
-            SpanishSkillsList(workstreamId: workstreamId, onPractise: onPractise)
+            SpanishSkillsList(workstreamId: workstreamId, onPractise: onPractise, onLesson: { lesson = $0 })
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Skills")
+        .navigationDestination(item: $lesson) { id in
+            if let w = store.workstream(workstreamId) { LearnView(workstream: w, at: id) }
+        }
     }
 }
 

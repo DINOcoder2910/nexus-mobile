@@ -99,9 +99,13 @@ struct SpanishHistoryList: View {
 struct SpanishSkillsList: View {
     let workstreamId: String
     var onPractise: (String) -> Void
+    /// opens a skill's lesson in Learn (its id)
+    var onLesson: (String) -> Void = { _ in }
     @Environment(NexusStore.self) private var store
     var lib: SpanishLibrary { .shared }
 
+    /// the skills Learn has a lesson for (the laptop's screens/study/Spanish.tsx)
+    static let lessons = ["verb.imperfecto": "spanish-G.1-imperfecto", "tense.past": "spanish-G.1-which-past", "verb.subjuntivo": "spanish-G.2-subjuntivo"]
     static let statusLabel = ["taught": "taught", "reteach": "teach again", "not-yet": "not yet"]
 
     var body: some View {
@@ -149,6 +153,11 @@ struct SpanishSkillsList: View {
             }
             HStack(spacing: 14) {
                 if d.noteFiles.contains(note) { SpanishFileLink(title: "Notes", path: note) }
+                if let lesson = Self.lessons[s.id] {
+                    Button("Lesson") { onLesson(lesson) }
+                        .font(.nx(.callout))
+                        .accessibilityIdentifier("spanish-lesson-\(s.id)")
+                }
                 if status != "not-yet" {
                     Button(status == "reteach" ? "Teach me" : "Practise") {
                         onPractise(status == "reteach" ? "Teach me \(s.name.lowercased()) (\(s.id)) from scratch." : "Let's practise \(s.name.lowercased()) (\(s.id)).")
